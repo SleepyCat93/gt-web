@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { login } from '../api/auth';
+import { AuthError, login } from '../api/auth';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -19,7 +19,8 @@ export default function LoginPage() {
       const from = (location.state as { from?: string } | null)?.from ?? '/';
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo entrar');
+      // A failed fetch (no network, server down) is a TypeError, not an AuthError.
+      setError(err instanceof AuthError ? err.message : 'No hay conexión con el servidor.');
     } finally {
       setBusy(false);
     }

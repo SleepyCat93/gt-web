@@ -36,6 +36,18 @@ describe('auth', () => {
     expect(calls[0].body).toEqual({ email: 'a@b.es', password: 'x' });
   });
 
+  it('tells a lockout and a server error apart from a wrong password', async () => {
+    fakeFetch(() => ({ status: 429, body: {} }));
+    await expect(login('x', 'y')).rejects.toThrow('Demasiados intentos');
+    fakeFetch(() => ({ status: 502, body: {} }));
+    await expect(login('x', 'y')).rejects.toThrow('No se puede conectar con el servidor');
+  });
+
+  it('treats a non-JSON (proxy) error page as no connection', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad Gateway</html>', { status: 400 })));
+    await expect(login('x', 'y')).rejects.toThrow('No se puede conectar con el servidor');
+  });
+
   it('rejects wrong credentials', async () => {
     fakeFetch(() => ({ status: 400, body: { errors: [] } }));
     await expect(login('x', 'y')).rejects.toThrow('Usuario o contraseña incorrectos');

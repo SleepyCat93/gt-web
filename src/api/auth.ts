@@ -40,6 +40,16 @@ function pickTokens(body: unknown): TokenPair {
   };
 }
 
+/** What to tell the user for a failed sign-in, by HTTP status. */
+export function loginErrorMessage(status: number, body: unknown): string {
+  // A proxy error page (HTML) means wger itself was not reached.
+  if (body === null || status === 502 || status === 503 || status === 504)
+    return 'No se puede conectar con el servidor. Inténtalo más tarde.';
+  if (status === 400 || status === 401) return 'Usuario o contraseña incorrectos';
+  if (status === 403 || status === 429) return 'Demasiados intentos. Espera unos minutos y vuelve a probar.';
+  return `Error inesperado (código ${status}).`;
+}
+
 export async function login(username: string, password: string): Promise<void> {
   const field = username.includes('@') ? 'email' : 'username';
   const res = await fetch('/allauth/app/v1/auth/login', {
@@ -50,9 +60,7 @@ export async function login(username: string, password: string): Promise<void> {
   });
   const body: unknown = await res.json().catch(() => null);
   const tokens = pickTokens(body);
-  if (!res.ok || !tokens.access_token) {
-    throw new AuthError('Usuario o contraseña incorrectos');
-  }
+  if (!res.ok || !tokens.access_token) throw new AuthError(loginErrorMessage(res.status, body));
   accessToken = tokens.access_token;
   writeRefresh(tokens.refresh_token ?? null);
 }
