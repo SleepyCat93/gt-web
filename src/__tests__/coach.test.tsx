@@ -56,7 +56,7 @@ it('lets a trainer work as a client and come back', async () => {
   renderAt('/clientes');
   expect((await screen.findAllByRole('link', { name: 'Clientes' })).length).toBeGreaterThan(0);
   const row = (await screen.findByText('Ana López')).closest('li')!;
-  await user.click(within(row).getByRole('button', { name: 'Trabajar como' }));
+  await user.click(within(row).getByRole('button', { name: /^Trabajar como/ }));
 
   expect(await screen.findByRole('status')).toHaveTextContent('Trabajando como Ana López');
   expect(getActingAs()).toEqual({ id: 21, name: 'Ana López' });
@@ -76,7 +76,7 @@ it('hides the weight form while working as a client', async () => {
   await login('coach', '123456');
   const user = userEvent.setup();
   renderAt('/clientes');
-  await user.click(within((await screen.findByText('cliente2')).closest('li')!).getByRole('button', { name: 'Trabajar como' }));
+  await user.click(within((await screen.findByText('cliente2')).closest('li')!).getByRole('button', { name: /^Trabajar como/ }));
   await user.click((await screen.findAllByRole('link', { name: 'Check-In' }))[0]);
   expect(await screen.findByText('El peso solo lo puede registrar cliente2.')).toBeInTheDocument();
   expect(screen.queryByLabelText('Peso (kg)')).not.toBeInTheDocument();

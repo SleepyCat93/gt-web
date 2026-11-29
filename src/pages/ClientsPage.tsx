@@ -47,7 +47,7 @@ export default function ClientsPage() {
                   {current ? (
                     <span className="muted small">Trabajando ahora</span>
                   ) : (
-                    <button className="small" onClick={() => workAs(c.client, name)}>
+                    <button className="small" aria-label={`Trabajar como ${name}`} onClick={() => workAs(c.client, name)}>
                       Trabajar como
                     </button>
                   )}
