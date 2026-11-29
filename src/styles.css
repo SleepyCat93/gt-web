@@ -41,7 +41,7 @@ button.ghost { background: transparent; color: var(--text); border: 1px solid va
 .row label { flex: 1; min-width: 120px; }
 .grow { flex: 1; }
 .topbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.topbar .day { flex: 1; text-align: center; margin: 0; text-transform: capitalize; }
+.topbar .day { flex: 1; text-align: center; margin: 0; }
 .totals .kcal { font-size: 1.1rem; }
 .totals .kcal strong { font-size: 2rem; }
 .totals .macros { display: flex; gap: 12px; flex-wrap: wrap; color: var(--muted); margin-top: 4px; }

@@ -23,6 +23,13 @@ describe('auth', () => {
     expect(calls[1].auth).toBe('Bearer A1');
   });
 
+  it("never sends cookies, so wger's web session cannot trigger CSRF", async () => {
+    fakeFetch(() => ({ body: { meta: { access_token: 'A', refresh_token: 'R' } } }));
+    await login('u', 'p');
+    await api('/api/v2/x/');
+    for (const call of vi.mocked(fetch).mock.calls) expect(call[1]?.credentials).toBe('omit');
+  });
+
   it('logs in by email', async () => {
     const calls = fakeFetch(() => ({ body: { meta: { access_token: 'A', refresh_token: 'R' } } }));
     await login('a@b.es', 'x');
@@ -59,18 +66,26 @@ describe('auth', () => {
 describe('ensureDiary', () => {
   it('creates the hidden plan and the four meals the first time', async () => {
     let nextMeal = 10;
+    const newId = () => `meal-${nextMeal++}`;
     const calls = fakeFetch((url, init) => {
       if (url.pathname === '/api/v2/nutritionplan/' && !init.method) return { body: page([]) };
-      if (url.pathname === '/api/v2/nutritionplan/') return { body: { id: 7, description: 'Diario GT', only_logging: true } };
+      if (url.pathname === '/api/v2/nutritionplan/') return { body: { id: 'plan-uuid', description: 'Diario GT', only_logging: true } };
       if (url.pathname === '/api/v2/meal/' && !init.method) return { body: page([]) };
       if (url.pathname === '/api/v2/meal/') {
         const b = JSON.parse(String(init.body));
-        return { body: { id: nextMeal++, ...b } };
+        return { body: { id: newId(), ...b } };
       }
     });
     const diary = await ensureDiary();
-    expect(diary.planId).toBe(7);
+    expect(diary.planId).toBe('plan-uuid');
     expect(diary.meals.map((m) => m.name)).toEqual([...MEAL_NAMES]);
+    // wger's meal API takes a time, not an order.
+    expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/meal/').map((c) => c.body)).toEqual([
+      { plan: 'plan-uuid', name: 'Desayuno', time: '08:00' },
+      { plan: 'plan-uuid', name: 'Comida', time: '14:00' },
+      { plan: 'plan-uuid', name: 'Merienda', time: '18:00' },
+      { plan: 'plan-uuid', name: 'Cena', time: '21:00' },
+    ]);
     expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/nutritionplan/')?.body).toEqual({
       description: 'Diario GT',
       only_logging: true,
@@ -80,12 +95,12 @@ describe('ensureDiary', () => {
   it('reuses an existing plan and meals', async () => {
     const calls = fakeFetch((url) => {
       if (url.pathname === '/api/v2/nutritionplan/')
-        return { body: page([{ id: 3, description: 'Otro', only_logging: false }, { id: 7, description: 'Diario GT', only_logging: true }]) };
+        return { body: page([{ id: 'p3', description: 'Otro', only_logging: false }, { id: 'p7', description: 'Diario GT', only_logging: true }]) };
       if (url.pathname === '/api/v2/meal/')
-        return { body: page(MEAL_NAMES.map((name, i) => ({ id: i + 1, plan: 7, order: i + 1, name }))) };
+        return { body: page(MEAL_NAMES.map((name, i) => ({ id: `m${i}`, plan: 'p7', name, time: null }))) };
     });
     const diary = await ensureDiary();
-    expect(diary.planId).toBe(7);
+    expect(diary.planId).toBe('p7');
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 });

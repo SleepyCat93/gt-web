@@ -1,5 +1,5 @@
 import { api, type Page } from './client';
-import { dayToInstant } from '../lib/date';
+import { logInstant } from '../lib/date';
 
 export interface WeightUnit {
   id: number;
@@ -22,17 +22,19 @@ export interface Ingredient {
   license_author?: string | null;
 }
 
+/** wger 2.8 uses UUID strings for plan, meal and log ids. */
 export interface Meal {
-  id: number;
-  plan: number;
-  order: number;
+  id: string;
+  plan: string;
   name: string;
+  /** "HH:MM" or "HH:MM:SS"; null on meals created elsewhere. */
+  time: string | null;
 }
 
 export interface LogItem {
   id: string;
-  plan: number;
-  meal: number | null;
+  plan: string;
+  meal: string | null;
   ingredient: number;
   weight_unit: number | null;
   datetime: string;
@@ -40,7 +42,7 @@ export interface LogItem {
 }
 
 interface Plan {
-  id: number;
+  id: string;
   description: string;
   only_logging: boolean;
 }
@@ -48,9 +50,16 @@ interface Plan {
 /** The hidden plan the client never sees: wger needs one to log food. */
 export const DIARY_PLAN_NAME = 'Diario GT';
 export const MEAL_NAMES = ['Desayuno', 'Comida', 'Merienda', 'Cena'] as const;
+/** Default time of each meal; wger orders and dates log entries by it. */
+export const MEAL_TIMES: Record<(typeof MEAL_NAMES)[number], string> = {
+  Desayuno: '08:00',
+  Comida: '14:00',
+  Merienda: '18:00',
+  Cena: '21:00',
+};
 
 export interface Diary {
-  planId: number;
+  planId: string;
   meals: Meal[];
 }
 
@@ -66,20 +75,21 @@ export async function ensureDiary(): Promise<Diary> {
   }
   const existing = await api<Page<Meal>>(`/api/v2/meal/?plan=${plan.id}&limit=100`);
   const meals: Meal[] = [];
-  for (const [order, name] of MEAL_NAMES.entries()) {
+  for (const name of MEAL_NAMES) {
     const found = existing.results.find((m) => m.name === name);
     meals.push(
       found ??
         (await api<Meal>('/api/v2/meal/', {
           method: 'POST',
-          body: JSON.stringify({ plan: plan.id, name, order: order + 1 }),
+          body: JSON.stringify({ plan: plan.id, name, time: MEAL_TIMES[name] }),
         })),
     );
   }
+  // The four GT meals in their fixed order (wger's meal API has no order field).
   return { planId: plan.id, meals };
 }
 
-export async function getDayLog(planId: number, day: string): Promise<LogItem[]> {
+export async function getDayLog(planId: string, day: string): Promise<LogItem[]> {
   const page = await api<Page<LogItem>>(
     `/api/v2/nutritiondiary/?plan=${planId}&datetime__date=${day}&limit=200`,
   );
@@ -107,8 +117,9 @@ export async function findByBarcode(code: string): Promise<Ingredient | null> {
 }
 
 export function addLogItem(input: {
-  planId: number;
-  mealId: number;
+  planId: string;
+  mealId: string;
+  mealTime: string | null;
   ingredientId: number;
   amount: number;
   weightUnitId: number | null;
@@ -122,7 +133,7 @@ export function addLogItem(input: {
       ingredient: input.ingredientId,
       amount: input.amount,
       weight_unit: input.weightUnitId,
-      datetime: dayToInstant(input.day),
+      datetime: logInstant(input.day, input.mealTime),
     }),
   });
 }

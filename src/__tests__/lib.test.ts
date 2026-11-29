@@ -1,4 +1,4 @@
-import { addDays, dayString, dayToInstant } from '../lib/date';
+import { addDays, dayString, dayToInstant, formatDay, logInstant } from '../lib/date';
 import { grams, itemTotals, sum } from '../lib/nutrients';
 import type { Ingredient } from '../api/nutrition';
 
@@ -21,6 +21,15 @@ describe('dates', () => {
   it('moves across months', () => {
     expect(addDays('2026-11-30', 1)).toBe('2026-12-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+  it('logs today at the current time and other days at the meal time', () => {
+    const now = new Date(2026, 10, 29, 19, 30);
+    expect(logInstant('2026-11-29', '08:00', now)).toBe(now.toISOString());
+    const past = new Date(logInstant('2026-11-28', '21:00', now));
+    expect([dayString(past), past.getHours(), past.getMinutes()]).toEqual(['2026-11-28', 21, 0]);
+  });
+  it('capitalises only the first letter of the day', () => {
+    expect(formatDay('2026-11-28')).toMatch(/^Sábado, 28 de noviembre$/);
   });
   it('logs at local noon so the day never shifts', () => {
     const instant = new Date(dayToInstant('2026-11-29'));

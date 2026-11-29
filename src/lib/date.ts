@@ -11,17 +11,24 @@ export function addDays(day: string, n: number): string {
   return dayString(new Date(y, m - 1, d + n));
 }
 
-/** Noon of that local day, as an ISO instant, so time zones never shift the day. */
-export function dayToInstant(day: string): string {
+/** A local day and "HH:MM" time as an ISO instant (noon when no time is given). */
+export function dayToInstant(day: string, time: string | null = null): string {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d, 12, 0, 0).toISOString();
+  const [hh, mm] = (time ?? '12:00').split(':').map(Number);
+  return new Date(y, m - 1, d, hh || 0, mm || 0, 0).toISOString();
+}
+
+/** When to log food: now if it is today, otherwise that day at the meal's time. */
+export function logInstant(day: string, mealTime: string | null, now: Date = new Date()): string {
+  return day === dayString(now) ? now.toISOString() : dayToInstant(day, mealTime);
 }
 
 export function formatDay(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('es-ES', {
+  const text = new Date(y, m - 1, d).toLocaleDateString('es-ES', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   });
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

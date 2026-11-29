@@ -3,7 +3,7 @@ import { ensureDiary, getDayLog, getIngredient, type Ingredient } from './api/nu
 
 export const keys = {
   diary: ['diary'] as const,
-  day: (planId: number, day: string) => ['day', planId, day] as const,
+  day: (planId: string, day: string) => ['day', planId, day] as const,
   ingredient: (id: number) => ['ingredient', id] as const,
 };
 
@@ -11,9 +11,9 @@ export function useDiary() {
   return useQuery({ queryKey: keys.diary, queryFn: ensureDiary, staleTime: Infinity });
 }
 
-export function useDayLog(planId: number | undefined, day: string) {
+export function useDayLog(planId: string | undefined, day: string) {
   return useQuery({
-    queryKey: keys.day(planId ?? 0, day),
+    queryKey: keys.day(planId ?? '', day),
     queryFn: () => getDayLog(planId!, day),
     enabled: planId !== undefined,
   });

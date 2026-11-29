@@ -56,7 +56,8 @@ export default function AddFoodPage() {
     mutationFn: () =>
       addLogItem({
         planId: diary.data!.planId,
-        mealId: Number(mealId),
+        mealId,
+        mealTime: meal?.time ?? null,
         ingredientId: picked!.id,
         amount: Number(amount.replace(',', '.')),
         weightUnitId: unitId,
@@ -143,6 +144,9 @@ export default function AddFoodPage() {
             </button>
           )}
         </form>
+        {!cameraScanSupported() && (
+          <p className="muted small">Este navegador no puede escanear con la cámara: escribe el código.</p>
+        )}
         {scanning && <BarcodeScanner onCode={(c) => void lookup(c)} onClose={() => setScanning(false)} />}
         {barcodeMiss && (
           <p className="error" role="alert">

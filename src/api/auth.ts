@@ -44,6 +44,7 @@ export async function login(username: string, password: string): Promise<void> {
   const field = username.includes('@') ? 'email' : 'username';
   const res = await fetch('/allauth/app/v1/auth/login', {
     method: 'POST',
+    credentials: 'omit',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ [field]: username, password }),
   });
@@ -74,6 +75,7 @@ export function refreshAccess(): Promise<string | null> {
     try {
       const res = await fetch('/allauth/app/v1/tokens/refresh', {
         method: 'POST',
+        credentials: 'omit',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: refresh }),
       });

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,7 +8,9 @@ import { MEAL_NAMES } from '../api/nutrition';
 import { dayString } from '../lib/date';
 import { fakeFetch, page } from './fakeWger';
 
-const meals = MEAL_NAMES.map((name, i) => ({ id: i + 1, plan: 7, order: i + 1, name }));
+const PLAN = '7c1d6a3e-0000-4000-8000-000000000007';
+const mealId = (i: number) => `00000000-0000-4000-8000-00000000000${i + 1}`;
+const meals = MEAL_NAMES.map((name, i) => ({ id: mealId(i), plan: PLAN, name, time: null }));
 const tortilla = {
   id: 50,
   name: 'Tortilla de patatas',
@@ -24,7 +26,7 @@ const tortilla = {
 function wger(log: unknown[] = []) {
   return fakeFetch((url, init) => {
     if (url.pathname === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
-    if (url.pathname === '/api/v2/nutritionplan/') return { body: page([{ id: 7, description: 'Diario GT', only_logging: true }]) };
+    if (url.pathname === '/api/v2/nutritionplan/') return { body: page([{ id: PLAN, description: 'Diario GT', only_logging: true }]) };
     if (url.pathname === '/api/v2/meal/') return { body: page(meals) };
     if (url.pathname === '/api/v2/nutritiondiary/' && init.method === 'POST') return { status: 201, body: { id: 'new', ...JSON.parse(String(init.body)) } };
     if (url.pathname === '/api/v2/nutritiondiary/') return { body: page(log) };
@@ -60,12 +62,22 @@ it('sends signed-out visitors to the login page, with the source link', () => {
 });
 
 it('shows today with the four meals and sums what was logged', async () => {
-  wger([{ id: 'a', plan: 7, meal: 1, ingredient: 50, weight_unit: null, datetime: '', amount: '150' }]);
+  wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '', amount: '150' }]);
   await login('cliente1', '123456');
   renderAt('/');
   for (const name of MEAL_NAMES) expect(await screen.findByRole('heading', { name })).toBeInTheDocument();
   await waitFor(() => expect(screen.getByTestId('day-kcal')).toHaveTextContent('300'));
-  expect(screen.getByText('Tortilla de patatas')).toBeInTheDocument();
+  // The food shows under its meal, not just in the day total.
+  const breakfast = screen.getByRole('region', { name: 'Desayuno' });
+  expect(within(breakfast).getByText('Tortilla de patatas')).toBeInTheDocument();
+  expect(within(breakfast).getByText('300 kcal')).toBeInTheDocument();
+});
+
+it('tells the user when the browser cannot scan with the camera', async () => {
+  wger();
+  await login('cliente1', '123456');
+  renderAt(`/add/${dayString()}/${mealId(0)}`);
+  expect(await screen.findByText(/no puede escanear con la cámara/)).toBeInTheDocument();
 });
 
 it('finds a food by barcode and logs it in the chosen meal', async () => {
@@ -73,7 +85,7 @@ it('finds a food by barcode and logs it in the chosen meal', async () => {
   await login('cliente1', '123456');
   const user = userEvent.setup();
   const today = dayString();
-  renderAt(`/add/${today}/1`);
+  renderAt(`/add/${today}/${mealId(0)}`);
   await screen.findByRole('heading', { name: 'Añadir a Desayuno' });
   await user.type(screen.getByLabelText('Código de barras'), '8480000107206');
   await user.click(screen.getByRole('button', { name: 'Buscar' }));
@@ -82,14 +94,14 @@ it('finds a food by barcode and logs it in the chosen meal', async () => {
   await user.click(screen.getByRole('button', { name: 'Añadir a Desayuno' }));
   await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')).toBe(true));
   const post = calls.find((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')!;
-  expect(post.body).toMatchObject({ plan: 7, meal: 1, ingredient: 50, amount: 100, weight_unit: null });
+  expect(post.body).toMatchObject({ plan: PLAN, meal: mealId(0), ingredient: 50, amount: 100, weight_unit: null });
 });
 
 it('says so when a barcode is unknown', async () => {
   wger();
   await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt(`/add/${dayString()}/2`);
+  renderAt(`/add/${dayString()}/${mealId(1)}`);
   await screen.findByRole('heading', { name: 'Añadir a Comida' });
   await user.type(screen.getByLabelText('Código de barras'), '0000');
   await user.click(screen.getByRole('button', { name: 'Buscar' }));
@@ -100,7 +112,7 @@ it('shows brand and kcal in search results', async () => {
   wger();
   await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt(`/add/${dayString()}/1`);
+  renderAt(`/add/${dayString()}/${mealId(0)}`);
   await user.type(await screen.findByLabelText('Buscar alimento'), 'tortilla');
   expect(await screen.findByText('Mercadona · 200 kcal/100 g')).toBeInTheDocument();
 });

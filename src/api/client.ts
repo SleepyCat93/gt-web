@@ -11,6 +11,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const send = (token: string | null) =>
     fetch(path, {
       ...init,
+      // Never send wger's session cookie: with it DRF uses session auth and demands CSRF.
+      credentials: 'omit',
       headers: {
         Accept: 'application/json',
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
