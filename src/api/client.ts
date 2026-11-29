@@ -1,5 +1,16 @@
 import { AuthError, getAccess, refreshAccess } from './auth';
 
+/** A non-2xx answer from wger, with its status and JSON body when there is one. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    path: string,
+    readonly body: unknown,
+  ) {
+    super(`Error ${status} en ${path}`);
+  }
+}
+
 export interface Page<T> {
   count: number;
   next: string | null;
@@ -28,7 +39,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     res = await send(fresh);
   }
   if (res.status === 401) throw new AuthError('Sesión caducada');
-  if (!res.ok) throw new Error(`Error ${res.status} en ${path}`);
+  if (!res.ok) throw new ApiError(res.status, path, await res.json().catch(() => null));
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

@@ -4,6 +4,7 @@ import { createSavedMeal, deleteSavedMeal, type FoodPortion, type Ingredient } f
 import { keys, useIngredients, useSavedMeals } from '../hooks';
 import FoodPicker from '../components/FoodPicker';
 import AmountForm from '../components/AmountForm';
+import IngredientForm from '../components/IngredientForm';
 import { savedMealSummary } from '../components/SavedMealRow';
 import { grams, itemTotals, sum } from '../lib/nutrients';
 
@@ -24,6 +25,8 @@ export default function SavedMealsPage() {
   const [picked, setPicked] = useState<Ingredient | null>(null);
   // Two taps to delete (no browser dialog: some embedded browsers block it).
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [newFood, setNewFood] = useState(false);
+  const [createdFood, setCreatedFood] = useState<string | null>(null);
 
   const reset = () => {
     setBuilding(false);
@@ -75,8 +78,37 @@ export default function SavedMealsPage() {
   return (
     <>
       <header className="topbar">
-        <h1 className="day">Alimentos · Comidas guardadas</h1>
+        <h1 className="day">Alimentos</h1>
       </header>
+
+      {newFood ? (
+        <IngredientForm
+          onCreated={(ing) => {
+            setNewFood(false);
+            setCreatedFood(ing.name);
+          }}
+          onCancel={() => setNewFood(false)}
+        />
+      ) : (
+        <div className="card">
+          <button
+            className="add"
+            onClick={() => {
+              setCreatedFood(null);
+              setNewFood(true);
+            }}
+          >
+            + Nuevo alimento
+          </button>
+          {createdFood && (
+            <p className="muted" role="status">
+              Guardado «{createdFood}». Ya lo puedes buscar al añadir comida.
+            </p>
+          )}
+        </div>
+      )}
+
+      <h2 className="section-title">Comidas guardadas</h2>
 
       {building ? (
         <section className="card" aria-label="Nueva comida">

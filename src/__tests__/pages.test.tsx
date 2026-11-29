@@ -26,8 +26,16 @@ const tortilla = {
 const SAVED = 'saved-plan';
 const avena = { id: 'sm1', plan: SAVED, name: 'Avena con leche', time: null };
 
+/** Status the fake wger answers to POST /api/v2/ingredient/ (405 = feature off). */
+let ingredientPostStatus = 201;
+
 function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
   return fakeFetch((url, init) => {
+    if (url.pathname === '/api/v2/language/') return { body: page([{ id: 4, short_name: 'es' }]) };
+    if (url.pathname === '/api/v2/ingredient/' && init.method === 'POST')
+      return ingredientPostStatus === 201
+        ? { status: 201, body: { id: 77, weight_units: [], ...JSON.parse(String(init.body)) } }
+        : { status: ingredientPostStatus, body: { detail: 'Method "POST" not allowed.' } };
     if (url.pathname === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
     if (url.pathname === '/api/v2/nutritionplan/')
       return {
@@ -77,6 +85,7 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
+  ingredientPostStatus = 201;
   logout();
   localStorage.clear();
 });
@@ -315,4 +324,73 @@ it('adds a new kind of measurement', async () => {
       metric_type: 'custom',
     }),
   );
+});
+
+it('creates an unknown barcode as a new food and logs it', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt(`/add/${dayString()}/${mealId(0)}`);
+  await screen.findByRole('heading', { name: 'Añadir a Desayuno' });
+  await user.type(screen.getByLabelText('Código de barras'), '8400000000017');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  await user.click(await screen.findByRole('button', { name: '+ Crear alimento con este código' }));
+  const form = screen.getByRole('form', { name: 'Nuevo alimento' });
+  expect(within(form).getByLabelText('Código de barras')).toHaveValue('8400000000017');
+  await user.type(within(form).getByLabelText('Nombre'), 'Pan integral');
+  await user.type(within(form).getByLabelText('Calorías (kcal)'), '250');
+  await user.type(within(form).getByLabelText('Proteínas (g)'), '9,5');
+  await user.type(within(form).getByLabelText('Hidratos (g)'), '41');
+  await user.type(within(form).getByLabelText('Grasas (g)'), '3');
+  await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
+  // Straight to the amount, then into the meal.
+  await user.click(await screen.findByRole('button', { name: 'Añadir a Desayuno' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')).toBe(true));
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/ingredient/')!.body).toEqual({
+    name: 'Pan integral',
+    code: '8400000000017',
+    language: 4,
+    energy: 250,
+    protein: 9.5,
+    carbohydrates: 41,
+    fat: 3,
+  });
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')!.body).toMatchObject({ ingredient: 77, amount: 100 });
+});
+
+it('checks a new food before sending it', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/alimentos');
+  await user.click(await screen.findByRole('button', { name: '+ Nuevo alimento' }));
+  const form = screen.getByRole('form', { name: 'Nuevo alimento' });
+  await user.type(within(form).getByLabelText('Nombre'), 'Aceite');
+  await user.type(within(form).getByLabelText('Calorías (kcal)'), '900');
+  await user.type(within(form).getByLabelText('Proteínas (g)'), '0');
+  await user.type(within(form).getByLabelText('Hidratos (g)'), '0');
+  await user.type(within(form).getByLabelText('Grasas (g)'), '100');
+  await user.type(within(form).getByLabelText('de ellas saturadas (g)'), '120');
+  await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
+  expect(within(form).getByRole('alert')).toHaveTextContent('de ellas saturadas (g): no puede pasar de 100 g.');
+  expect(calls.some((c) => c.url === '/api/v2/ingredient/')).toBe(false);
+  await user.clear(within(form).getByLabelText('de ellas saturadas (g)'));
+  await user.type(within(form).getByLabelText('de ellas saturadas (g)'), '14');
+  await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Guardado «Aceite»');
+});
+
+it('says so when the server does not allow new foods', async () => {
+  wger();
+  ingredientPostStatus = 405;
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/alimentos');
+  await user.click(await screen.findByRole('button', { name: '+ Nuevo alimento' }));
+  const form = screen.getByRole('form', { name: 'Nuevo alimento' });
+  await user.type(within(form).getByLabelText('Nombre'), 'Queso fresco');
+  for (const [label, v] of [['Calorías (kcal)', '98'], ['Proteínas (g)', '11'], ['Hidratos (g)', '3'], ['Grasas (g)', '4']])
+    await user.type(within(form).getByLabelText(label), v);
+  await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
+  expect(await within(form).findByRole('alert')).toHaveTextContent('no tiene activado crear alimentos');
 });

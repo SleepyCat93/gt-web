@@ -99,3 +99,5 @@ button.danger { background: var(--error); color: #fff; }
   .moresheet { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: fixed; left: 8px; right: 8px; bottom: 76px; padding: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.25); z-index: 11; }
   .toast { bottom: 90px; }
 }
+.nutrients { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+.section-title { margin: 16px 0 8px; }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { findByBarcode, searchIngredients, type Ingredient } from '../api/nutrition';
 import BarcodeScanner, { cameraScanSupported } from './BarcodeScanner';
+import IngredientForm from './IngredientForm';
 
 function useDebounced<T>(value: T, ms = 300): T {
   const [v, setV] = useState(value);
@@ -19,6 +20,8 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
   const [barcode, setBarcode] = useState('');
   const [scanning, setScanning] = useState(false);
   const [miss, setMiss] = useState<string | null>(null);
+  // null: not creating; otherwise the barcode to prefill ('' for none).
+  const [creating, setCreating] = useState<string | null>(null);
 
   const results = useQuery({
     queryKey: ['search', search],
@@ -42,6 +45,10 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
     if (barcode.trim()) void lookup(barcode);
   }
 
+  if (creating !== null) {
+    return <IngredientForm code={creating} onCreated={onPick} onCancel={() => setCreating(null)} />;
+  }
+
   return (
     <>
       <section className="card">
@@ -62,9 +69,14 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
         )}
         {scanning && <BarcodeScanner onCode={(c) => void lookup(c)} onClose={() => setScanning(false)} />}
         {miss && (
-          <p className="error" role="alert">
-            No encontramos el código {miss}. Búscalo por nombre.
-          </p>
+          <>
+            <p className="error" role="alert">
+              No encontramos el código {miss}. Búscalo por nombre o créalo.
+            </p>
+            <button type="button" className="ghost" onClick={() => setCreating(miss)}>
+              + Crear alimento con este código
+            </button>
+          </>
         )}
       </section>
 
@@ -88,6 +100,9 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
           ))}
         </ul>
         {results.data && results.data.length === 0 && <p className="muted">Sin resultados.</p>}
+        <button type="button" className="add" onClick={() => setCreating('')}>
+          + Crear un alimento nuevo
+        </button>
       </section>
     </>
   );

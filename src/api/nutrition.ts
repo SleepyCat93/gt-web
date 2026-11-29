@@ -146,6 +146,45 @@ export async function findByBarcode(code: string): Promise<Ingredient | null> {
   return page.results[0] ?? null;
 }
 
+/** A food typed in by the user; nutrients per 100 g, as in wger. */
+export interface NewIngredient {
+  name: string;
+  brand?: string;
+  code?: string;
+  energy: number;
+  protein: number;
+  carbohydrates: number;
+  carbohydrates_sugar?: number;
+  fat: number;
+  fat_saturated?: number;
+  fiber?: number;
+  sodium?: number;
+}
+
+let spanishId: Promise<number | undefined> | null = null;
+
+/** wger's id for Spanish, so new foods show up in the Spanish search. */
+function spanishLanguageId(): Promise<number | undefined> {
+  spanishId ??= api<Page<{ id: number; short_name: string }>>('/api/v2/language/?short_name=es')
+    .then((p) => p.results.find((l) => l.short_name === 'es')?.id)
+    .catch(() => {
+      spanishId = null;
+      return undefined;
+    });
+  return spanishId;
+}
+
+/**
+ * Add a food to wger. Needs ALLOW_USER_INGREDIENTS on the server (405 otherwise).
+ * Foods are shared with everyone on the server and cannot be edited afterwards.
+ */
+export async function createIngredient(input: NewIngredient): Promise<Ingredient> {
+  const language = await spanishLanguageId();
+  const body: Record<string, unknown> = { ...input, ...(language ? { language } : {}) };
+  for (const k of Object.keys(body)) if (body[k] === undefined || body[k] === '') delete body[k];
+  return api<Ingredient>('/api/v2/ingredient/', { method: 'POST', body: JSON.stringify(body) });
+}
+
 export function addLogItem(input: {
   planId: string;
   mealId: string;
