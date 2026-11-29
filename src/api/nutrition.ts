@@ -1,5 +1,6 @@
 import { api, type Page } from './client';
 import { logInstant } from '../lib/date';
+import { spanishLanguageId } from './language';
 
 export interface WeightUnit {
   id: number;
@@ -159,19 +160,6 @@ export interface NewIngredient {
   fat_saturated?: number;
   fiber?: number;
   sodium?: number;
-}
-
-let spanishId: Promise<number | undefined> | null = null;
-
-/** wger's id for Spanish, so new foods show up in the Spanish search. */
-function spanishLanguageId(): Promise<number | undefined> {
-  spanishId ??= api<Page<{ id: number; short_name: string }>>('/api/v2/language/?short_name=es')
-    .then((p) => p.results.find((l) => l.short_name === 'es')?.id)
-    .catch(() => {
-      spanishId = null;
-      return undefined;
-    });
-  return spanishId;
 }
 
 /**

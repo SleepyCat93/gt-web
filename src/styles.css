@@ -101,3 +101,4 @@ button.danger { background: var(--error); color: #fff; }
 }
 .nutrients { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
 .section-title { margin: 16px 0 8px; }
+.ok { color: var(--ok); }
