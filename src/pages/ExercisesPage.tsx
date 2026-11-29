@@ -50,10 +50,23 @@ function exercisesOf(day: RoutineDay): { exercise: number; sets: PlannedSet[] }[
   return out;
 }
 
+const range = (a: number | null, b: number | null) => (a === null ? null : b !== null && b !== a ? `${fmt(a)}-${fmt(b)}` : fmt(a));
+
+/** "8-12 rep × 40 kg", built here because wger's own text is in English. */
+function targetText(set: PlannedSet | undefined): string | null {
+  if (!set) return null;
+  const reps = range(num(set.repetitions), num(set.max_repetitions));
+  const kg = range(num(set.weight), num(set.max_weight));
+  const rir = num(set.rir);
+  const parts = [reps ? `${reps} rep` : null, kg ? `${kg} kg` : null].filter(Boolean).join(' × ');
+  return [parts || null, rir !== null ? `RIR ${fmt(rir)}` : null].filter(Boolean).join(' · ') || null;
+}
+
 function planText(sets: PlannedSet[]): string {
   const first = sets[0];
   const parts = [`${sets.length} ${sets.length === 1 ? 'serie' : 'series'}`];
-  if (first?.text_repr_short) parts.push(first.text_repr_short);
+  const target = targetText(first);
+  if (target) parts.push(target);
   const rest = num(first?.rest);
   if (rest) parts.push(`descanso ${fmt(rest)} s`);
   return parts.join(' · ');
@@ -87,6 +100,8 @@ function ExerciseCard({
   const [reps, setReps] = useState(fmt(num(last?.repetitions) ?? num(next?.repetitions)));
   const [kg, setKg] = useState(fmt(num(last?.weight) ?? num(next?.weight)));
   const done = logs.length >= sets.length;
+  // Two taps to delete, as elsewhere in the app.
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -112,11 +127,21 @@ function ExerciseCard({
             <span>
               Serie {i + 1}: {logText(l)}
             </span>
-            {canLog && (
-              <button className="ghost small" aria-label={`Quitar serie ${i + 1} de ${name}`} onClick={() => onDelete(l.id)}>
-                ✕
-              </button>
-            )}
+            {canLog &&
+              (confirming === l.id ? (
+                <span className="row">
+                  <button className="small danger" onClick={() => onDelete(l.id)}>
+                    Borrar
+                  </button>
+                  <button className="ghost small" onClick={() => setConfirming(null)}>
+                    No
+                  </button>
+                </span>
+              ) : (
+                <button className="ghost small" aria-label={`Quitar serie ${i + 1} de ${name}`} onClick={() => setConfirming(l.id)}>
+                  ✕
+                </button>
+              ))}
           </li>
         ))}
       </ul>
@@ -295,9 +320,9 @@ export default function ExercisesPage() {
 
       <h2 className="section-title">Historial</h2>
       <section className="card" aria-label="Historial">
-        {history.data?.length === 0 && <p className="muted">Aún no hay entrenamientos registrados.</p>}
+        {history.data?.every((s) => s.logs.length === 0) && <p className="muted">Aún no hay entrenamientos registrados.</p>}
         <ul className="results">
-          {(history.data ?? []).map((s) => {
+          {(history.data ?? []).filter((s) => s.logs.length > 0).map((s) => {
             const exercises = [...new Set(s.logs.map((l) => l.exercise))];
             return (
               <li key={s.id} className="draft">

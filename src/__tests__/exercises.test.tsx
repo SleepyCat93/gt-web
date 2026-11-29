@@ -87,7 +87,7 @@ it("shows today's exercises in Spanish and logs a set with the planned values", 
   const user = userEvent.setup();
   renderAt('/ejercicios');
   const card = await screen.findByRole('region', { name: 'Press de Banca' });
-  expect(within(card).getByText('2 series · 8-12 × 40 kg · descanso 90 s')).toBeInTheDocument();
+  expect(within(card).getByText('2 series · 8-12 rep × 40 kg · descanso 90 s')).toBeInTheDocument();
   expect(within(card).getByLabelText('Repeticiones')).toHaveValue('8');
   expect(within(card).getByLabelText('Kg')).toHaveValue('40');
   await user.clear(within(card).getByLabelText('Repeticiones'));
@@ -123,6 +123,8 @@ it('lists the sets done and the session in the history', async () => {
   expect(await within(history).findByText(/2 series · Press de Banca/)).toBeInTheDocument();
   expect(within(history).getByText(/Torso/)).toBeInTheDocument();
   await user.click(within(card).getByRole('button', { name: 'Quitar serie 1 de Press de Banca' }));
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  await user.click(within(card).getByRole('button', { name: 'Borrar' }));
   await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/workoutlog/l1/')).toBe(true));
 });
 
@@ -145,7 +147,7 @@ it('shows rest days and does not log future days', async () => {
   await user.click(within(week).getByRole('button', { name: 'Hoy' }));
   await open(addDays(today, 3));
   const card = await screen.findByRole('region', { name: 'Press de Banca' });
-  expect(within(card).getByText('1 serie · 8-12 × 42.5 kg · descanso 90 s')).toBeInTheDocument();
+  expect(within(card).getByText('1 serie · 8-12 rep × 42.5 kg · descanso 90 s')).toBeInTheDocument();
   expect(within(card).queryByRole('button', { name: /Serie/ })).not.toBeInTheDocument();
   expect(screen.getByText('Podrás registrar las series ese día.')).toBeInTheDocument();
 });
