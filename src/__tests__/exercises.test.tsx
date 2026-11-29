@@ -148,7 +148,7 @@ it('shows rest days and does not log future days', async () => {
   };
   await open(addDays(today, 1));
   expect(await screen.findByRole('heading', { name: 'Descanso' })).toBeInTheDocument();
-  await user.click(within(week).getByRole('button', { name: 'Hoy' }));
+  await user.click(within(week).getByRole('button', { name: 'Ir a hoy' }));
   await open(addDays(today, 3));
   const card = await screen.findByRole('region', { name: 'Press de Banca' });
   expect(within(card).getByText('1 serie · 8-12 rep × 42.5 kg · descanso 90 s')).toBeInTheDocument();

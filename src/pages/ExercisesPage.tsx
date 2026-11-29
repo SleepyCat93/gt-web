@@ -275,9 +275,16 @@ export default function ExercisesPage() {
             ‹
           </button>
           <strong>{formatDay(selected)}</strong>
-          <button className="ghost small" aria-label="Semana siguiente" onClick={() => setSelected(addDays(selected, 7))}>
-            ›
-          </button>
+          <span className="row">
+            {selected !== today && (
+              <button className="ghost small" onClick={() => setSelected(today)}>
+                Ir a hoy
+              </button>
+            )}
+            <button className="ghost small" aria-label="Semana siguiente" onClick={() => setSelected(addDays(selected, 7))}>
+              ›
+            </button>
+          </span>
         </div>
         <div className="cal-grid">
           {week.map((d, i) => {
@@ -298,11 +305,6 @@ export default function ExercisesPage() {
             );
           })}
         </div>
-        {selected !== today && (
-          <button className="ghost small" onClick={() => setSelected(today)}>
-            Hoy
-          </button>
-        )}
       </section>
 
       {days.isLoading && <p className="muted">Cargando rutina…</p>}
@@ -310,7 +312,9 @@ export default function ExercisesPage() {
       {entry && (!entry.day || entry.day.is_rest) && (
         <section className="card">
           <h2>Descanso</h2>
-          <p className="muted small">Hoy no toca entrenar.</p>
+          <p className="muted small">
+            {entry.day ? 'Este día no toca entrenar.' : 'Sin entreno: la rutina vuelve a empezar el lunes.'}
+          </p>
         </section>
       )}
       {entry?.day && !entry.day.is_rest && (

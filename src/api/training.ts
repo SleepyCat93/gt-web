@@ -98,13 +98,26 @@ export function getRoutineDays(routineId: number): Promise<RoutineDay[]> {
   return api<RoutineDay[]>(`/api/v2/routine/${routineId}/date-sequence-gym/`);
 }
 
+/** wger's exercise categories come only in English. */
+const CATEGORY_ES: Record<string, string> = {
+  Abs: 'Abdominales',
+  Arms: 'Brazos',
+  Back: 'Espalda',
+  Calves: 'Gemelos',
+  Cardio: 'Cardio',
+  Chest: 'Pecho',
+  Legs: 'Piernas',
+  Shoulders: 'Hombros',
+};
+
 /** Spanish name when there is one, else English (wger's language 2), else any. */
 function toExercise(info: ExerciseInfo, es: number | undefined): Exercise {
   const tr =
     info.translations.find((t) => t.language === es) ??
     info.translations.find((t) => t.language === 2) ??
     info.translations[0];
-  return { id: info.id, name: tr?.name ?? `Ejercicio ${info.id}`, category: info.category?.name ?? null };
+  const category = info.category?.name ?? null;
+  return { id: info.id, name: tr?.name ?? `Ejercicio ${info.id}`, category: category && (CATEGORY_ES[category] ?? category) };
 }
 
 export async function getExercise(id: number): Promise<Exercise> {
