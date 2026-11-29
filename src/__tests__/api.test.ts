@@ -73,6 +73,35 @@ describe('auth', () => {
     expect(calls.find((c) => c.url === '/allauth/app/v1/tokens/refresh')?.body).toEqual({ refresh_token: 'R1' });
     expect(localStorage.getItem('gt.refresh')).toBe('R2');
   });
+
+  it('refreshes when wger says the token expired (403 token_not_valid)', async () => {
+    let first = true;
+    fakeFetch((url, init) => {
+      if (url.pathname === '/allauth/app/v1/auth/login')
+        return { body: { meta: { access_token: 'OLD', refresh_token: 'R1' } } };
+      if (url.pathname === '/allauth/app/v1/tokens/refresh')
+        return { body: { data: { access_token: 'NEW', refresh_token: 'R2' } } };
+      const auth = (init.headers as Record<string, string>).Authorization;
+      if (first && auth === 'Bearer OLD') {
+        first = false;
+        return { status: 403, body: { detail: 'Given token not valid for any token type', code: 'token_not_valid' } };
+      }
+      return { body: { ok: auth } };
+    });
+    await login('u', 'p');
+    expect(await api('/api/v2/thing/')).toEqual({ ok: 'Bearer NEW' });
+  });
+
+  it('does not refresh on a plain 403', async () => {
+    const calls = fakeFetch((url) => {
+      if (url.pathname === '/allauth/app/v1/auth/login')
+        return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
+      return { status: 403, body: { detail: 'You do not have permission' } };
+    });
+    await login('u', 'p');
+    await expect(api('/api/v2/thing/')).rejects.toMatchObject({ status: 403 });
+    expect(calls.some((c) => c.url.includes('tokens/refresh'))).toBe(false);
+  });
 });
 
 describe('ensureDiary', () => {

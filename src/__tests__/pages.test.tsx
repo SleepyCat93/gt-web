@@ -394,3 +394,24 @@ it('says so when the server does not allow new foods', async () => {
   await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
   expect(await within(form).findByRole('alert')).toHaveTextContent('no tiene activado crear alimentos');
 });
+
+it('says so when the food search fails and can retry', async () => {
+  let fail = true;
+  wger();
+  const base = (fetch as unknown as { getMockImplementation: () => (i: string, init?: RequestInit) => Promise<Response> }).getMockImplementation();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      if (fail && input.includes('name__search')) return new Response('{}', { status: 504 });
+      return base(input, init);
+    }),
+  );
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt(`/add/${dayString()}/${mealId(0)}`);
+  await user.type(await screen.findByLabelText('Buscar alimento'), 'clara');
+  expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent('La búsqueda falló');
+  fail = false;
+  await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('Mercadona · 200 kcal/100 g')).toBeInTheDocument();
+});

@@ -17,6 +17,17 @@ export interface Page<T> {
   results: T[];
 }
 
+/**
+ * True when wger refused the access token. It answers 401 without one, but
+ * 403 with code "token_not_valid" when it has expired (it lasts 5 minutes).
+ */
+async function tokenRejected(res: Response): Promise<boolean> {
+  if (res.status === 401) return true;
+  if (res.status !== 403) return false;
+  const body = (await res.clone().json().catch(() => null)) as { code?: string } | null;
+  return body?.code === 'token_not_valid';
+}
+
 /** JSON request to the wger REST API, retrying once after a token refresh. */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const send = (token: string | null) =>
@@ -33,12 +44,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     });
 
   let res = await send(await getAccess());
-  if (res.status === 401) {
+  if (await tokenRejected(res)) {
     const fresh = await refreshAccess();
     if (!fresh) throw new AuthError('Sesión caducada');
     res = await send(fresh);
   }
-  if (res.status === 401) throw new AuthError('Sesión caducada');
+  if (await tokenRejected(res)) throw new AuthError('Sesión caducada');
   if (!res.ok) throw new ApiError(res.status, path, await res.json().catch(() => null));
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

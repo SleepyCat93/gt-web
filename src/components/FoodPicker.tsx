@@ -86,6 +86,14 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
           <input placeholder="p. ej. yogur natural" value={term} onChange={(e) => setTerm(e.target.value)} />
         </label>
         {results.isFetching && <p className="muted">Buscando…</p>}
+        {results.isError && !results.isFetching && (
+          <p className="error" role="alert">
+            La búsqueda falló ({results.error.message}).{' '}
+            <button type="button" className="ghost small" onClick={() => void results.refetch()}>
+              Reintentar
+            </button>
+          </p>
+        )}
         <ul className="results">
           {(results.data ?? []).map((ing) => (
             <li key={ing.id}>
