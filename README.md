@@ -1,0 +1,40 @@
+# GT Testing · web del cliente
+
+Web sencilla para que los clientes de un entrenador registren su día: comidas por Desayuno / Comida / Merienda / Cena, búsqueda de alimentos con marca y kcal, y código de barras (con la cámara en Chrome o escrito a mano).
+
+Guarda todos los datos en un servidor [wger](https://github.com/wger-project/wger) a través de su API REST. Fork del servidor: https://github.com/SleepyCat93/wger.
+
+## Licencia
+
+AGPL-3.0-or-later (ver `LICENSE`). El pie de la web enlaza a este código y al del servidor: **no quites esos enlaces**, la AGPL obliga a ofrecer el código a quien usa el servicio.
+
+Datos: alimentos de Open Food Facts (ODbL) y ejercicios de wger (CC-BY-SA 4.0), con su autor y licencia.
+
+**Este repo es público: nunca subas secretos** (`.env`, claves, contraseñas, API keys).
+
+## Desarrollo
+
+```bash
+cp .env.example .env      # WGER_URL = dirección de tu wger
+npm install
+npm run dev               # http://localhost:5173, con /api y /allauth hacia wger
+npm test                  # vitest
+npm run build             # comprueba tipos y genera dist/
+```
+
+## Despliegue (junto a wger)
+
+La imagen sirve la web y reenvía `/api`, `/allauth` y `/media` a wger, así que web y API comparten origen (sin CORS).
+
+```bash
+docker build -t gt-web .
+docker run -d --name gt-web --restart unless-stopped \
+  -p 127.0.0.1:3205:80 \
+  -e WGER_UPSTREAM=http://host.docker.internal:3204 \
+  --add-host host.docker.internal:host-gateway gt-web
+```
+
+## Estado
+
+- Hecho: login (JWT de wger), Diario de hoy con totales, añadir alimento (búsqueda, código de barras, porciones), quitar alimento.
+- Siguiente: recientes y frecuentes, búsqueda en vivo si el código no está (Open Food Facts → USDA), check-in de peso y medidas, entrenos, «Mis clientes» del entrenador.

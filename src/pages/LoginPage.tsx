@@ -1,0 +1,57 @@
+import { useState, type FormEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { login } from '../api/auth';
+
+export default function LoginPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [user, setUser] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await login(user.trim(), password);
+      const from = (location.state as { from?: string } | null)?.from ?? '/';
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo entrar');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card login">
+      <h1>GT Testing</h1>
+      <form onSubmit={onSubmit}>
+        <label>
+          Usuario o email
+          <input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" required />
+        </label>
+        <label>
+          Contraseña
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        </label>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={busy}>
+          {busy ? 'Entrando…' : 'Entrar'}
+        </button>
+      </form>
+    </section>
+  );
+}
