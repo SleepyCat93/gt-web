@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import ExercisePicker from '../components/ExercisePicker';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   currentRoutine,
@@ -92,24 +93,26 @@ function ExerciseCard({
   sets: PlannedSet[];
   logs: WorkoutLog[];
   canLog: boolean;
-  onLog: (set: PlannedSet, reps: number, kg: number | null) => void;
+  onLog: (set: PlannedSet | null, reps: number, kg: number | null) => void;
   onDelete: (id: string) => void;
   saving: boolean;
 }) {
-  const next = sets[Math.min(logs.length, sets.length - 1)];
+  // Exercises outside the plan have no planned sets.
+  const next: PlannedSet | undefined = sets[Math.min(logs.length, sets.length - 1)];
   const last = logs[logs.length - 1];
   const [reps, setReps] = useState(fmt(num(last?.repetitions) ?? num(next?.repetitions)));
   const [kg, setKg] = useState(fmt(num(last?.weight) ?? num(next?.weight)));
-  const done = logs.length >= sets.length;
+  const planned = sets.length > 0;
+  const done = planned && logs.length >= sets.length;
   // Two taps to delete, as elsewhere in the app.
   const [confirming, setConfirming] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
     e.preventDefault();
     const r = Number(reps.replace(',', '.'));
-    if (!next || !Number.isFinite(r) || r <= 0) return;
+    if (!Number.isFinite(r) || r <= 0) return;
     const w = kg.trim() ? Number(kg.replace(',', '.')) : null;
-    onLog(next, r, w !== null && Number.isFinite(w) ? w : null);
+    onLog(next ?? null, r, w !== null && Number.isFinite(w) ? w : null);
   }
 
   return (
@@ -117,10 +120,10 @@ function ExerciseCard({
       <div className="meal-head">
         <h2>{name}</h2>
         <span className={done ? 'ok small' : 'muted small'}>
-          {logs.length}/{sets.length}
+          {planned ? `${logs.length}/${sets.length}` : logs.length}
         </span>
       </div>
-      <p className="muted small">{planText(sets)}</p>
+      <p className="muted small">{planned ? planText(sets) : 'Fuera de la rutina'}</p>
       {sets[0]?.comment && <p className="small">{sets[0].comment}</p>}
       <ul className="results">
         {logs.map((l, i) => (
@@ -193,9 +196,20 @@ export default function ExercisesPage() {
   });
 
   const entry = days.data?.find((d) => d.date === selected);
-  const groups = entry ? exercisesOf(entry) : [];
+  const groups = entry?.day && !entry.day.is_rest ? exercisesOf(entry) : [];
+  // Exercises done that day outside the plan: logged ones plus the one just picked.
+  const [picking, setPicking] = useState(false);
+  const [added, setAdded] = useState<{ day: string; exercise: number }[]>([]);
+  const planned = new Set(groups.map((g) => g.exercise));
+  const extras = [
+    ...new Set([
+      ...(dayLogs.data ?? []).map((l) => l.exercise),
+      ...added.filter((a) => a.day === selected).map((a) => a.exercise),
+    ]),
+  ].filter((id) => !planned.has(id));
   const names = useExercises([
     ...groups.map((g) => g.exercise),
+    ...extras,
     ...(history.data ?? []).flatMap((s) => s.logs.map((l) => l.exercise)),
   ]);
 
@@ -313,18 +327,65 @@ export default function ExercisesPage() {
               canLog={canLog}
               saving={add.isPending}
               onLog={(set, reps, kg) =>
-                add.mutate({ routineId: routine.id, iteration: entry.iteration, set, repetitions: reps, weight: kg, day: selected })
+                add.mutate({
+                  routineId: routine.id,
+                  iteration: entry.iteration,
+                  exercise: g.exercise,
+                  set,
+                  repetitions: reps,
+                  weight: kg,
+                  day: selected,
+                })
               }
               onDelete={(id) => remove.mutate(id)}
             />
           ))}
-          {add.isError && (
-            <p className="error" role="alert">
-              No se pudo guardar la serie.
-            </p>
-          )}
         </>
       )}
+
+      {extras.map((id) => (
+        <ExerciseCard
+          key={`${selected}-extra-${id}`}
+          name={names.get(id)?.name ?? '…'}
+          sets={[]}
+          logs={(dayLogs.data ?? []).filter((l) => l.exercise === id)}
+          canLog={selected <= today}
+          saving={add.isPending}
+          onLog={(_set, reps, kg) =>
+            add.mutate({
+              routineId: routine.id,
+              iteration: entry?.iteration ?? null,
+              exercise: id,
+              repetitions: reps,
+              weight: kg,
+              day: selected,
+            })
+          }
+          onDelete={(logId) => remove.mutate(logId)}
+        />
+      ))}
+      {add.isError && (
+        <p className="error" role="alert">
+          No se pudo guardar la serie.
+        </p>
+      )}
+      {selected <= today &&
+        (picking ? (
+          <section className="card" aria-label="Añadir ejercicio">
+            <ExercisePicker
+              onPick={(e) => {
+                setAdded((a) => [...a, { day: selected, exercise: e.id }]);
+                qc.setQueryData(['exercise', e.id], e);
+                setPicking(false);
+              }}
+              onCancel={() => setPicking(false)}
+            />
+          </section>
+        ) : (
+          <button className="add" onClick={() => setPicking(true)}>
+            + Añadir ejercicio
+          </button>
+        ))}
 
       <h2 className="section-title">Historial</h2>
       <section className="card" aria-label="Historial">

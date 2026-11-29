@@ -12,7 +12,6 @@ import {
   planOf,
   renameDay,
   savePlan,
-  searchExercises,
   updateRoutine,
   type DayStructure,
   type EntryStructure,
@@ -20,6 +19,7 @@ import {
   type ExercisePlan,
 } from '../api/training';
 import { addDays, dayString } from '../lib/date';
+import ExercisePicker from '../components/ExercisePicker';
 
 const DEFAULT_PLAN: ExercisePlan = { sets: 3, repetitions: 8, maxRepetitions: 12, weight: null, rest: 90 };
 
@@ -37,49 +37,6 @@ const parse = (v: string): number | null => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 const show = (n: number | null) => (n === null ? '' : String(n));
-
-function useDebounced<T>(value: T, ms = 300): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
-
-function ExercisePicker({ onPick, onCancel }: { onPick: (e: Exercise) => void; onCancel: () => void }) {
-  const [term, setTerm] = useState('');
-  const search = useDebounced(term);
-  const results = useQuery({
-    queryKey: ['exercise-search', search],
-    queryFn: () => searchExercises(search),
-    enabled: search.trim().length >= 2,
-  });
-  return (
-    <div className="picker">
-      <label>
-        Buscar ejercicio
-        <input autoFocus placeholder="p. ej. sentadilla" value={term} onChange={(e) => setTerm(e.target.value)} />
-      </label>
-      {results.isFetching && <p className="muted small">Buscando…</p>}
-      {results.isError && <p className="error small">La búsqueda falló.</p>}
-      <ul className="results">
-        {(results.data ?? []).map((ex) => (
-          <li key={ex.id}>
-            <button className="result" onClick={() => onPick(ex)}>
-              <span>{ex.name}</span>
-              {ex.category && <span className="muted small">{ex.category}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {results.data?.length === 0 && <p className="muted small">Sin resultados.</p>}
-      <button className="ghost small" onClick={onCancel}>
-        Cancelar
-      </button>
-    </div>
-  );
-}
 
 /** Inputs for sets, reps (range), kg and rest; calls onSave with the parsed plan. */
 function PlanForm({

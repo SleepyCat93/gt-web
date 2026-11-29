@@ -120,10 +120,15 @@ export async function getDayWorkoutLogs(routineId: number, day: string): Promise
   return page.results;
 }
 
+/**
+ * Log one set. With a planned set it is tied to the routine's slot and its
+ * targets; without one it is an exercise done outside the plan that day.
+ */
 export function logSet(input: {
   routineId: number;
-  iteration: number;
-  set: PlannedSet;
+  iteration: number | null;
+  exercise: number;
+  set?: PlannedSet | null;
   repetitions: number;
   weight: number | null;
   day: string;
@@ -134,12 +139,12 @@ export function logSet(input: {
     body: JSON.stringify({
       routine: input.routineId,
       iteration: input.iteration,
-      slot_entry: set.slot_entry_id,
-      exercise: set.exercise,
+      exercise: input.exercise,
       repetitions: input.repetitions,
-      repetitions_target: set.repetitions,
       weight: input.weight,
-      weight_target: set.weight,
+      ...(set
+        ? { slot_entry: set.slot_entry_id, repetitions_target: set.repetitions, weight_target: set.weight }
+        : {}),
       // wger opens (or reuses) the session from this time.
       date: logInstant(input.day, '18:00'),
     }),
