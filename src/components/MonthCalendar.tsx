@@ -1,4 +1,4 @@
-import { dayString } from '../lib/date';
+import { dayString, formatDay } from '../lib/date';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -49,7 +49,7 @@ export default function MonthCalendar({
             <button
               key={day}
               className={['cal-day', day === selected && 'sel', day === today && 'today'].filter(Boolean).join(' ')}
-              aria-label={day}
+              aria-label={formatDay(day)}
               aria-pressed={day === selected}
               onClick={() => onPick(day)}
             >

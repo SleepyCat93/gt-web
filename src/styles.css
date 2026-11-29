@@ -83,3 +83,4 @@ button.ghost { background: transparent; color: var(--text); border: 1px solid va
 .cal-day.today { border-color: var(--border); font-weight: 600; }
 .cal-day.sel { background: var(--accent); color: var(--accent-text); }
 .cal-day .dot { position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--ok); }
+button.danger { background: var(--error); color: #fff; }

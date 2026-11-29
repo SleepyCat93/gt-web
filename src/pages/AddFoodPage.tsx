@@ -77,7 +77,12 @@ export default function AddFoodPage() {
           <ul className="results">
             {(saved.data ?? []).map((s) => (
               <li key={s.id}>
-                <button className="result" disabled={addSaved.isPending} onClick={() => addSaved.mutate(s)}>
+                <button
+                  className="result"
+                  aria-label={`Añadir ${s.name}`}
+                  disabled={addSaved.isPending}
+                  onClick={() => addSaved.mutate(s)}
+                >
                   <span>{s.name}</span>
                   <span className="muted small">{savedMealSummary(s, savedIngredients)}</span>
                 </button>

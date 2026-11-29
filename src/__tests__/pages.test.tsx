@@ -44,7 +44,7 @@ function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
       return { body: page([{ id: 1, meal: 'sm1', ingredient: 50, weight_unit: null, amount: '120' }, { id: 2, meal: 'sm1', ingredient: 50, weight_unit: null, amount: '30' }]) };
     if (url.pathname === '/api/v2/nutritiondiary/' && init.method === 'POST') return { status: 201, body: { id: 'new', ...JSON.parse(String(init.body)) } };
     if (url.pathname === '/api/v2/nutritiondiary/') return { body: page(log) };
-    if (url.pathname.startsWith('/api/v2/nutritiondiary/') && init.method === 'DELETE') return { status: 204 };
+    if (init.method === 'DELETE') return { status: 204 };
     if (url.pathname === '/api/v2/ingredientinfo/50/') return { body: tortilla };
     if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code') === '8480000107206') return { body: page([tortilla]) };
     if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code')) return { body: page([]) };
@@ -159,6 +159,8 @@ it('shows the kcal left against the goal and marks logged days in the calendar',
   renderAt('/');
   await waitFor(() => expect(screen.getByTestId('kcal-left')).toHaveTextContent('Quedan 1700 kcal'));
   expect(screen.getByText('9 / 120 g')).toBeInTheDocument();
+  // Without a goal, the bar shows the share of kcal instead.
+  expect(screen.getByText(/^18 g · \d+ %$/)).toBeInTheDocument();
   expect(await screen.findByTestId(`logged-${today}`)).toBeInTheDocument();
   // The calendar comes after the meals.
   const calendar = screen.getByRole('region', { name: 'Calendario' });
@@ -194,7 +196,7 @@ it('adds a saved meal to the diary in one tap', async () => {
   const user = userEvent.setup();
   renderAt(`/add/${dayString()}/${mealId(2)}`);
   await user.click(await screen.findByRole('tab', { name: 'Comidas guardadas' }));
-  await user.click(await screen.findByRole('button', { name: /Avena con leche/ }));
+  await user.click(await screen.findByRole('button', { name: 'Añadir Avena con leche' }));
   await waitFor(() => expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')).toHaveLength(2));
   const posts = calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/').map((c) => c.body);
   expect(posts).toMatchObject([
@@ -221,4 +223,15 @@ it('builds a new saved meal from scratch', async () => {
   await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/mealitem/')).toBe(true));
   expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/meal/')!.body).toEqual({ plan: SAVED, name: 'Cena ligera' });
   expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/mealitem/')!.body).toMatchObject({ ingredient: 50, amount: 80 });
+});
+
+it('deletes a saved meal only after a second tap', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/comidas');
+  await user.click(await screen.findByRole('button', { name: 'Borrar Avena con leche' }));
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  await user.click(screen.getByRole('button', { name: 'Borrar' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/meal/sm1/')).toBe(true));
 });

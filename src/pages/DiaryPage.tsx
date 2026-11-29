@@ -66,9 +66,12 @@ export default function DiaryPage() {
   const goTo = (d: string) => {
     setParams(d === dayString() ? {} : { day: d });
     setMonth(d.slice(0, 7));
+    window.scrollTo?.({ top: 0, behavior: 'smooth' });
   };
   const total = sum(items.map((i) => itemTotals(i, ingredients.get(i.ingredient))));
   const goals = diary.data?.goals;
+  const macroKcal = total.protein * 4 + total.carbohydrates * 4 + total.fat * 9;
+  const share = (k: number) => (macroKcal > 0 ? k / macroKcal : 0);
 
   if (diary.isError || log.isError) {
     return (
@@ -108,9 +111,9 @@ export default function DiaryPage() {
       <section className="card summary" aria-label="Resumen del día">
         <CalorieRing eaten={total.energy} goal={goals?.energy ?? null} />
         <div className="macros">
-          <MacroBar label="Proteína" value={total.protein} goal={goals?.protein ?? null} kind="p" />
-          <MacroBar label="Hidratos" value={total.carbohydrates} goal={goals?.carbohydrates ?? null} kind="c" />
-          <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" />
+          <MacroBar label="Proteína" value={total.protein} goal={goals?.protein ?? null} kind="p" kcalShare={share(total.protein * 4)} />
+          <MacroBar label="Hidratos" value={total.carbohydrates} goal={goals?.carbohydrates ?? null} kind="c" kcalShare={share(total.carbohydrates * 4)} />
+          <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" kcalShare={share(total.fat * 9)} />
         </div>
       </section>
 

@@ -6,7 +6,7 @@ import { keys, useIngredients, useSavedMeals } from '../hooks';
 import FoodPicker from '../components/FoodPicker';
 import AmountForm from '../components/AmountForm';
 import { savedMealSummary } from '../components/SavedMealRow';
-import { itemTotals, sum } from '../lib/nutrients';
+import { grams, itemTotals, sum } from '../lib/nutrients';
 
 interface Draft extends FoodPortion {
   ingredient: Ingredient;
@@ -24,6 +24,8 @@ export default function SavedMealsPage() {
   const [foods, setFoods] = useState<Draft[]>([]);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Ingredient | null>(null);
+  // Two taps to delete (no browser dialog: some embedded browsers block it).
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   const reset = () => {
     setBuilding(false);
@@ -94,7 +96,8 @@ export default function SavedMealsPage() {
                   {f.ingredient.name}
                   <span className="muted small">
                     {' '}
-                    · {Math.round(itemTotals({ amount: f.amount, weight_unit: f.weightUnitId }, f.ingredient).energy)} kcal
+                    · {Math.round(grams({ amount: f.amount, weight_unit: f.weightUnitId }, f.ingredient))} g ·{' '}
+                    {Math.round(itemTotals({ amount: f.amount, weight_unit: f.weightUnitId }, f.ingredient).energy)} kcal
                   </span>
                 </span>
                 <button className="ghost small" aria-label={`Quitar ${f.ingredient.name}`} onClick={() => setFoods(foods.filter((_, j) => j !== i))}>
@@ -133,11 +136,20 @@ export default function SavedMealsPage() {
                 <br />
                 <span className="muted small">{savedMealSummary(s, ingredients)}</span>
               </span>
-              <button className="ghost small" aria-label={`Borrar ${s.name}`} onClick={() => {
-                  if (window.confirm(`¿Borrar «${s.name}»?`)) remove.mutate(s.id);
-                }}>
-                ✕
-              </button>
+              {confirming === s.id ? (
+                <span className="row">
+                  <button className="small danger" onClick={() => remove.mutate(s.id)} disabled={remove.isPending}>
+                    Borrar
+                  </button>
+                  <button className="ghost small" onClick={() => setConfirming(null)}>
+                    No
+                  </button>
+                </span>
+              ) : (
+                <button className="ghost small" aria-label={`Borrar ${s.name}`} onClick={() => setConfirming(s.id)}>
+                  ✕
+                </button>
+              )}
             </li>
           ))}
         </ul>
