@@ -1,6 +1,7 @@
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { deleteLogItem } from '../api/nutrition';
+import { useState } from 'react';
+import { addLogItem, deleteLogItem, type LogItem } from '../api/nutrition';
 import { logout } from '../api/auth';
 import { keys, useDayLog, useDiary, useIngredients } from '../hooks';
 import { addDays, dayString, formatDay } from '../lib/date';
@@ -20,9 +21,33 @@ export default function DiaryPage() {
   const items = log.data ?? [];
   const ingredients = useIngredients(items.map((i) => i.ingredient));
 
+  const refresh = () => qc.invalidateQueries({ queryKey: keys.day(diary.data!.planId, day) });
+  // Deleting is one tap on a phone, so offer to undo it for a few seconds.
+  const [removed, setRemoved] = useState<LogItem | null>(null);
   const remove = useMutation({
-    mutationFn: deleteLogItem,
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.day(diary.data!.planId, day) }),
+    mutationFn: (item: LogItem) => deleteLogItem(item.id),
+    onSuccess: (_, item) => {
+      setRemoved(item);
+      setTimeout(() => setRemoved((r) => (r?.id === item.id ? null : r)), 6000);
+      return refresh();
+    },
+  });
+  const undo = useMutation({
+    mutationFn: (item: LogItem) =>
+      addLogItem({
+        planId: item.plan,
+        mealId: item.meal ?? '',
+        mealTime: null,
+        ingredientId: item.ingredient,
+        amount: Number(item.amount),
+        weightUnitId: item.weight_unit,
+        day,
+        at: item.datetime,
+      }),
+    onSuccess: () => {
+      setRemoved(null);
+      return refresh();
+    },
   });
 
   const goTo = (d: string) => setParams(d === dayString() ? {} : { day: d });
@@ -95,7 +120,7 @@ export default function DiaryPage() {
                     <button
                       className="ghost small"
                       aria-label={`Quitar ${ing?.name ?? 'alimento'}`}
-                      onClick={() => remove.mutate(item.id)}
+                      onClick={() => remove.mutate(item)}
                     >
                       ✕
                     </button>
@@ -109,6 +134,14 @@ export default function DiaryPage() {
           </section>
         );
       })}
+      {removed && (
+        <div className="toast" role="status">
+          Eliminado
+          <button className="ghost small" onClick={() => undo.mutate(removed)} disabled={undo.isPending}>
+            Deshacer
+          </button>
+        </div>
+      )}
     </>
   );
 }

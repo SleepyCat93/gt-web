@@ -30,6 +30,7 @@ function wger(log: unknown[] = []) {
     if (url.pathname === '/api/v2/meal/') return { body: page(meals) };
     if (url.pathname === '/api/v2/nutritiondiary/' && init.method === 'POST') return { status: 201, body: { id: 'new', ...JSON.parse(String(init.body)) } };
     if (url.pathname === '/api/v2/nutritiondiary/') return { body: page(log) };
+    if (url.pathname.startsWith('/api/v2/nutritiondiary/') && init.method === 'DELETE') return { status: 204 };
     if (url.pathname === '/api/v2/ingredientinfo/50/') return { body: tortilla };
     if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code') === '8480000107206') return { body: page([tortilla]) };
     if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code')) return { body: page([]) };
@@ -71,6 +72,23 @@ it('shows today with the four meals and sums what was logged', async () => {
   const breakfast = screen.getByRole('region', { name: 'Desayuno' });
   expect(within(breakfast).getByText('Tortilla de patatas')).toBeInTheDocument();
   expect(within(breakfast).getByText('300 kcal')).toBeInTheDocument();
+});
+
+it('removes a food and can undo it', async () => {
+  const calls = wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '2026-11-29T08:10:00+01:00', amount: '150' }]);
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/');
+  await user.click(await screen.findByRole('button', { name: 'Quitar Tortilla de patatas' }));
+  await user.click(await screen.findByRole('button', { name: 'Deshacer' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')).toBe(true));
+  expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/nutritiondiary/a/')).toBe(true);
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')!.body).toMatchObject({
+    meal: mealId(0),
+    ingredient: 50,
+    amount: 150,
+    datetime: '2026-11-29T08:10:00+01:00',
+  });
 });
 
 it('tells the user when the browser cannot scan with the camera', async () => {

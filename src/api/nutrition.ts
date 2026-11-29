@@ -124,6 +124,8 @@ export function addLogItem(input: {
   amount: number;
   weightUnitId: number | null;
   day: string;
+  /** Exact instant to keep (undo); otherwise derived from the day and meal. */
+  at?: string;
 }): Promise<LogItem> {
   return api<LogItem>('/api/v2/nutritiondiary/', {
     method: 'POST',
@@ -133,7 +135,7 @@ export function addLogItem(input: {
       ingredient: input.ingredientId,
       amount: input.amount,
       weight_unit: input.weightUnitId,
-      datetime: logInstant(input.day, input.mealTime),
+      datetime: input.at ?? logInstant(input.day, input.mealTime),
     }),
   });
 }
