@@ -23,11 +23,25 @@ const tortilla = {
   weight_units: [],
 };
 
-function wger(log: unknown[] = []) {
+const SAVED = 'saved-plan';
+const avena = { id: 'sm1', plan: SAVED, name: 'Avena con leche', time: null };
+
+function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
   return fakeFetch((url, init) => {
     if (url.pathname === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
-    if (url.pathname === '/api/v2/nutritionplan/') return { body: page([{ id: PLAN, description: 'Diario GT', only_logging: true }]) };
+    if (url.pathname === '/api/v2/nutritionplan/')
+      return {
+        body: page([
+          { id: PLAN, description: 'Diario GT', only_logging: true, ...goals },
+          { id: SAVED, description: 'Comidas guardadas GT', only_logging: false },
+        ]),
+      };
+    if (url.pathname === '/api/v2/meal/' && init.method === 'POST') return { status: 201, body: { id: 'sm-new', ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/meal/' && url.searchParams.get('plan') === SAVED) return { body: page([avena]) };
     if (url.pathname === '/api/v2/meal/') return { body: page(meals) };
+    if (url.pathname === '/api/v2/mealitem/' && init.method === 'POST') return { status: 201, body: { id: 99, ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/mealitem/')
+      return { body: page([{ id: 1, meal: 'sm1', ingredient: 50, weight_unit: null, amount: '120' }, { id: 2, meal: 'sm1', ingredient: 50, weight_unit: null, amount: '30' }]) };
     if (url.pathname === '/api/v2/nutritiondiary/' && init.method === 'POST') return { status: 201, body: { id: 'new', ...JSON.parse(String(init.body)) } };
     if (url.pathname === '/api/v2/nutritiondiary/') return { body: page(log) };
     if (url.pathname.startsWith('/api/v2/nutritiondiary/') && init.method === 'DELETE') return { status: 204 };
@@ -133,4 +147,78 @@ it('shows brand and kcal in search results', async () => {
   renderAt(`/add/${dayString()}/${mealId(0)}`);
   await user.type(await screen.findByLabelText('Buscar alimento'), 'tortilla');
   expect(await screen.findByText('Mercadona · 200 kcal/100 g')).toBeInTheDocument();
+});
+
+it('shows the kcal left against the goal and marks logged days in the calendar', async () => {
+  const today = dayString();
+  wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: new Date().toISOString(), amount: '150' }], {
+    goal_energy: 2000,
+    goal_protein: 120,
+  });
+  await login('cliente1', '123456');
+  renderAt('/');
+  await waitFor(() => expect(screen.getByTestId('kcal-left')).toHaveTextContent('Quedan 1700 kcal'));
+  expect(screen.getByText('9 / 120 g')).toBeInTheDocument();
+  expect(await screen.findByTestId(`logged-${today}`)).toBeInTheDocument();
+  // The calendar comes after the meals.
+  const calendar = screen.getByRole('region', { name: 'Calendario' });
+  const dinner = screen.getByRole('region', { name: 'Cena' });
+  expect(dinner.compareDocumentPosition(calendar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("saves a diary meal as a saved meal with its foods", async () => {
+  const calls = wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '', amount: '150' }]);
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/');
+  const breakfast = await screen.findByRole('region', { name: 'Desayuno' });
+  await user.click(await within(breakfast).findByRole('button', { name: 'Guardar como comida' }));
+  const nameBox = within(breakfast).getByLabelText('Nombre de la comida');
+  await user.clear(nameBox);
+  await user.type(nameBox, 'Mi tortilla');
+  await user.click(within(breakfast).getByRole('button', { name: 'Guardar' }));
+  expect(await within(breakfast).findByRole('status')).toHaveTextContent('Guardada como «Mi tortilla»');
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/meal/')!.body).toEqual({ plan: SAVED, name: 'Mi tortilla' });
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/mealitem/')!.body).toEqual({
+    meal: 'sm-new',
+    ingredient: 50,
+    amount: 150,
+    weight_unit: null,
+    order: 1,
+  });
+});
+
+it('adds a saved meal to the diary in one tap', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt(`/add/${dayString()}/${mealId(2)}`);
+  await user.click(await screen.findByRole('tab', { name: 'Comidas guardadas' }));
+  await user.click(await screen.findByRole('button', { name: /Avena con leche/ }));
+  await waitFor(() => expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')).toHaveLength(2));
+  const posts = calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/').map((c) => c.body);
+  expect(posts).toMatchObject([
+    { meal: mealId(2), ingredient: 50, amount: 120 },
+    { meal: mealId(2), ingredient: 50, amount: 30 },
+  ]);
+});
+
+it('builds a new saved meal from scratch', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/comidas');
+  await user.click(await screen.findByRole('button', { name: '+ Nueva comida' }));
+  await user.type(screen.getByLabelText('Nombre'), 'Cena ligera');
+  await user.click(screen.getByRole('button', { name: '+ Añadir alimento' }));
+  await user.type(await screen.findByLabelText('Buscar alimento'), 'tortilla');
+  await user.click(await screen.findByRole('button', { name: /Tortilla de patatas/ }));
+  await user.clear(screen.getByLabelText('Cantidad'));
+  await user.type(screen.getByLabelText('Cantidad'), '80');
+  await user.click(screen.getByRole('button', { name: 'Añadir a la comida' }));
+  expect(await screen.findByText('Total: 160 kcal')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Guardar comida' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/mealitem/')).toBe(true));
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/meal/')!.body).toEqual({ plan: SAVED, name: 'Cena ligera' });
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/mealitem/')!.body).toMatchObject({ ingredient: 50, amount: 80 });
 });

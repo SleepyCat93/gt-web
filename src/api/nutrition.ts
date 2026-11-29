@@ -45,6 +45,18 @@ interface Plan {
   id: string;
   description: string;
   only_logging: boolean;
+  goal_energy?: number | null;
+  goal_protein?: number | null;
+  goal_carbohydrates?: number | null;
+  goal_fat?: number | null;
+}
+
+/** Daily targets set on the diary plan (by the coach); null when not set. */
+export interface Goals {
+  energy: number | null;
+  protein: number | null;
+  carbohydrates: number | null;
+  fat: number | null;
 }
 
 /** The hidden plan the client never sees: wger needs one to log food. */
@@ -61,6 +73,7 @@ export const MEAL_TIMES: Record<(typeof MEAL_NAMES)[number], string> = {
 export interface Diary {
   planId: string;
   meals: Meal[];
+  goals: Goals;
 }
 
 /** Find or create the diary plan and its four meals. */
@@ -86,12 +99,29 @@ export async function ensureDiary(): Promise<Diary> {
     );
   }
   // The four GT meals in their fixed order (wger's meal API has no order field).
-  return { planId: plan.id, meals };
+  return {
+    planId: plan.id,
+    meals,
+    goals: {
+      energy: plan.goal_energy ?? null,
+      protein: plan.goal_protein ?? null,
+      carbohydrates: plan.goal_carbohydrates ?? null,
+      fat: plan.goal_fat ?? null,
+    },
+  };
 }
 
 export async function getDayLog(planId: string, day: string): Promise<LogItem[]> {
   const page = await api<Page<LogItem>>(
     `/api/v2/nutritiondiary/?plan=${planId}&datetime__date=${day}&limit=200`,
+  );
+  return page.results;
+}
+
+/** Log entries from `from` (inclusive) to `to` (exclusive), as YYYY-MM-DD days. */
+export async function getRangeLog(planId: string, from: string, to: string): Promise<LogItem[]> {
+  const page = await api<Page<LogItem>>(
+    `/api/v2/nutritiondiary/?plan=${planId}&datetime__date__gte=${from}&datetime__date__lt=${to}&limit=1000`,
   );
   return page.results;
 }
@@ -142,4 +172,96 @@ export function addLogItem(input: {
 
 export function deleteLogItem(id: string): Promise<void> {
   return api<void>(`/api/v2/nutritiondiary/${id}/`, { method: 'DELETE' });
+}
+
+// ---- Saved meals -----------------------------------------------------------
+// Stored in a second hidden plan: each wger meal there is one saved meal and
+// its meal items are the foods. Logging a saved meal logs each food.
+
+export const SAVED_PLAN_NAME = 'Comidas guardadas GT';
+
+export interface MealItem {
+  id: string | number;
+  meal: string;
+  ingredient: number;
+  weight_unit: number | null;
+  amount: string | number;
+  order?: number;
+}
+
+export interface SavedMeal {
+  id: string;
+  name: string;
+  items: MealItem[];
+}
+
+export interface FoodPortion {
+  ingredientId: number;
+  amount: number;
+  weightUnitId: number | null;
+}
+
+async function ensureSavedPlan(): Promise<string> {
+  const plans = await api<Page<Plan>>('/api/v2/nutritionplan/?limit=100');
+  const found = plans.results.find((p) => p.description === SAVED_PLAN_NAME);
+  if (found) return found.id;
+  const plan = await api<Plan>('/api/v2/nutritionplan/', {
+    method: 'POST',
+    body: JSON.stringify({ description: SAVED_PLAN_NAME, only_logging: false }),
+  });
+  return plan.id;
+}
+
+export async function listSavedMeals(): Promise<SavedMeal[]> {
+  const planId = await ensureSavedPlan();
+  const meals = await api<Page<Meal>>(`/api/v2/meal/?plan=${planId}&limit=200`);
+  const out: SavedMeal[] = [];
+  for (const meal of meals.results) {
+    const items = await api<Page<MealItem>>(`/api/v2/mealitem/?meal=${meal.id}&limit=100`);
+    out.push({ id: meal.id, name: meal.name, items: items.results });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+}
+
+export async function createSavedMeal(name: string, foods: FoodPortion[]): Promise<SavedMeal> {
+  const planId = await ensureSavedPlan();
+  const meal = await api<Meal>('/api/v2/meal/', {
+    method: 'POST',
+    body: JSON.stringify({ plan: planId, name: name.trim() }),
+  });
+  const items: MealItem[] = [];
+  for (const [i, f] of foods.entries()) {
+    items.push(
+      await api<MealItem>('/api/v2/mealitem/', {
+        method: 'POST',
+        body: JSON.stringify({
+          meal: meal.id,
+          ingredient: f.ingredientId,
+          amount: f.amount,
+          weight_unit: f.weightUnitId,
+          order: i + 1,
+        }),
+      }),
+    );
+  }
+  return { id: meal.id, name: meal.name, items };
+}
+
+export function deleteSavedMeal(id: string): Promise<void> {
+  return api<void>(`/api/v2/meal/${id}/`, { method: 'DELETE' });
+}
+
+/** Log every food of a saved meal into a diary meal. */
+export async function logSavedMeal(
+  saved: SavedMeal,
+  target: { planId: string; mealId: string; mealTime: string | null; day: string },
+): Promise<void> {
+  for (const item of saved.items) {
+    await addLogItem({
+      ...target,
+      ingredientId: item.ingredient,
+      amount: Number(item.amount),
+      weightUnitId: item.weight_unit,
+    });
+  }
 }

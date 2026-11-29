@@ -1,27 +1,40 @@
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { addLogItem, deleteLogItem, type LogItem } from '../api/nutrition';
+import { addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
 import { logout } from '../api/auth';
-import { keys, useDayLog, useDiary, useIngredients } from '../hooks';
+import { keys, useDayLog, useDiary, useIngredients, useLoggedDays } from '../hooks';
 import { addDays, dayString, formatDay } from '../lib/date';
-import { itemTotals, sum, grams } from '../lib/nutrients';
+import { grams, itemTotals, sum } from '../lib/nutrients';
+import CalorieRing from '../components/CalorieRing';
+import MacroBar from '../components/MacroBar';
+import MonthCalendar from '../components/MonthCalendar';
 
 const kcal = (n: number) => Math.round(n).toLocaleString('es-ES');
-const g = (n: number) => `${Math.round(n)} g`;
+
+function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
 
 export default function DiaryPage() {
   const [params, setParams] = useSearchParams();
   const day = params.get('day') ?? dayString();
+  const [month, setMonth] = useState(day.slice(0, 7));
   const navigate = useNavigate();
   const qc = useQueryClient();
 
   const diary = useDiary();
   const log = useDayLog(diary.data?.planId, day);
+  const logged = useLoggedDays(diary.data?.planId, month);
   const items = log.data ?? [];
   const ingredients = useIngredients(items.map((i) => i.ingredient));
 
-  const refresh = () => qc.invalidateQueries({ queryKey: keys.day(diary.data!.planId, day) });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: keys.day(diary.data!.planId, day) });
+    qc.invalidateQueries({ queryKey: ['month'] });
+  };
   // Deleting is one tap on a phone, so offer to undo it for a few seconds.
   const [removed, setRemoved] = useState<LogItem | null>(null);
   const remove = useMutation({
@@ -29,7 +42,7 @@ export default function DiaryPage() {
     onSuccess: (_, item) => {
       setRemoved(item);
       setTimeout(() => setRemoved((r) => (r?.id === item.id ? null : r)), 6000);
-      return refresh();
+      refresh();
     },
   });
   const undo = useMutation({
@@ -46,12 +59,16 @@ export default function DiaryPage() {
       }),
     onSuccess: () => {
       setRemoved(null);
-      return refresh();
+      refresh();
     },
   });
 
-  const goTo = (d: string) => setParams(d === dayString() ? {} : { day: d });
+  const goTo = (d: string) => {
+    setParams(d === dayString() ? {} : { day: d });
+    setMonth(d.slice(0, 7));
+  };
   const total = sum(items.map((i) => itemTotals(i, ingredients.get(i.ingredient))));
+  const goals = diary.data?.goals;
 
   if (diary.isError || log.isError) {
     return (
@@ -73,6 +90,9 @@ export default function DiaryPage() {
         <button className="ghost" aria-label="Día siguiente" onClick={() => goTo(addDays(day, 1))}>
           ›
         </button>
+      </header>
+      <nav className="links">
+        <Link to="/comidas">Comidas guardadas</Link>
         <button
           className="ghost small"
           onClick={() => {
@@ -83,57 +103,36 @@ export default function DiaryPage() {
         >
           Salir
         </button>
-      </header>
+      </nav>
 
-      <section className="card totals" aria-label="Resumen del día">
-        <div className="kcal">
-          <strong data-testid="day-kcal">{kcal(total.energy)}</strong> kcal
-        </div>
+      <section className="card summary" aria-label="Resumen del día">
+        <CalorieRing eaten={total.energy} goal={goals?.energy ?? null} />
         <div className="macros">
-          <span>Proteína {g(total.protein)}</span>
-          <span>Hidratos {g(total.carbohydrates)}</span>
-          <span>Grasa {g(total.fat)}</span>
+          <MacroBar label="Proteína" value={total.protein} goal={goals?.protein ?? null} kind="p" />
+          <MacroBar label="Hidratos" value={total.carbohydrates} goal={goals?.carbohydrates ?? null} kind="c" />
+          <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" />
         </div>
       </section>
 
-      {(diary.data?.meals ?? []).map((meal) => {
-        const mealItems = items.filter((i) => i.meal === meal.id);
-        const mealTotal = sum(mealItems.map((i) => itemTotals(i, ingredients.get(i.ingredient))));
-        return (
-          <section key={meal.id} className="card meal" aria-label={meal.name}>
-            <div className="meal-head">
-              <h2>{meal.name}</h2>
-              <span className="muted">{kcal(mealTotal.energy)} kcal</span>
-            </div>
-            <ul>
-              {mealItems.map((item) => {
-                const ing = ingredients.get(item.ingredient);
-                return (
-                  <li key={item.id}>
-                    <div>
-                      <div>{ing?.name ?? '…'}</div>
-                      <div className="muted small">
-                        {ing?.brand ? `${ing.brand} · ` : ''}
-                        {Math.round(grams(item, ing))} g · {kcal(itemTotals(item, ing).energy)} kcal
-                      </div>
-                    </div>
-                    <button
-                      className="ghost small"
-                      aria-label={`Quitar ${ing?.name ?? 'alimento'}`}
-                      onClick={() => remove.mutate(item)}
-                    >
-                      ✕
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <Link className="add" to={`/add/${day}/${meal.id}`}>
-              + Añadir
-            </Link>
-          </section>
-        );
-      })}
+      {(diary.data?.meals ?? []).map((meal) => (
+        <MealCard
+          key={meal.id}
+          meal={meal}
+          day={day}
+          items={items.filter((i) => i.meal === meal.id)}
+          ingredients={ingredients}
+          onRemove={(i) => remove.mutate(i)}
+        />
+      ))}
+
+      <MonthCalendar
+        month={month}
+        selected={day}
+        logged={logged.data ?? new Set()}
+        onPick={goTo}
+        onMonth={(d) => setMonth(shiftMonth(month, d))}
+      />
+
       {removed && (
         <div className="toast" role="status">
           Eliminado
@@ -143,5 +142,113 @@ export default function DiaryPage() {
         </div>
       )}
     </>
+  );
+}
+
+function MealCard({
+  meal,
+  day,
+  items,
+  ingredients,
+  onRemove,
+}: {
+  meal: Meal;
+  day: string;
+  items: LogItem[];
+  ingredients: Map<number, Ingredient>;
+  onRemove: (item: LogItem) => void;
+}) {
+  const qc = useQueryClient();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const [savedAs, setSavedAs] = useState<string | null>(null);
+  const t = sum(items.map((i) => itemTotals(i, ingredients.get(i.ingredient))));
+
+  const save = useMutation({
+    mutationFn: () =>
+      createSavedMeal(
+        name,
+        items.map((i) => ({ ingredientId: i.ingredient, amount: Number(i.amount), weightUnitId: i.weight_unit })),
+      ),
+    onSuccess: (s) => {
+      setNaming(false);
+      setSavedAs(s.name);
+      return qc.invalidateQueries({ queryKey: keys.saved });
+    },
+  });
+
+  return (
+    <section className="card meal" aria-label={meal.name}>
+      <div className="meal-head">
+        <h2>{meal.name}</h2>
+        <span className="muted">{kcal(t.energy)} kcal</span>
+      </div>
+      {items.length > 0 && (
+        <div className="muted small">
+          P {Math.round(t.protein)} g · H {Math.round(t.carbohydrates)} g · G {Math.round(t.fat)} g
+        </div>
+      )}
+      <ul>
+        {items.map((item) => {
+          const ing = ingredients.get(item.ingredient);
+          return (
+            <li key={item.id}>
+              <div>
+                <div>{ing?.name ?? '…'}</div>
+                <div className="muted small">
+                  {ing?.brand ? `${ing.brand} · ` : ''}
+                  {Math.round(grams(item, ing))} g · {kcal(itemTotals(item, ing).energy)} kcal
+                </div>
+              </div>
+              <button className="ghost small" aria-label={`Quitar ${ing?.name ?? 'alimento'}`} onClick={() => onRemove(item)}>
+                ✕
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {naming ? (
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate();
+          }}
+        >
+          <label className="grow">
+            Nombre de la comida
+            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <button type="submit" disabled={!name.trim() || save.isPending}>
+            Guardar
+          </button>
+          <button type="button" className="ghost" onClick={() => setNaming(false)}>
+            Cancelar
+          </button>
+        </form>
+      ) : (
+        <div className="meal-actions">
+          <Link className="add" to={`/add/${day}/${meal.id}`}>
+            + Añadir
+          </Link>
+          {items.length > 0 && (
+            <button
+              className="ghost small"
+              onClick={() => {
+                setName(`${meal.name} ${formatDay(day).toLowerCase()}`);
+                setNaming(true);
+              }}
+            >
+              Guardar como comida
+            </button>
+          )}
+        </div>
+      )}
+      {savedAs && (
+        <p className="muted small" role="status">
+          Guardada como «{savedAs}».
+        </p>
+      )}
+    </section>
   );
 }

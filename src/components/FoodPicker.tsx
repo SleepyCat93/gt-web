@@ -1,0 +1,94 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { findByBarcode, searchIngredients, type Ingredient } from '../api/nutrition';
+import BarcodeScanner, { cameraScanSupported } from './BarcodeScanner';
+
+function useDebounced<T>(value: T, ms = 300): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+/** Barcode (typed or camera) and name search; calls onPick with the chosen food. */
+export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => void }) {
+  const [term, setTerm] = useState('');
+  const search = useDebounced(term);
+  const [barcode, setBarcode] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const [miss, setMiss] = useState<string | null>(null);
+
+  const results = useQuery({
+    queryKey: ['search', search],
+    queryFn: () => searchIngredients(search),
+    enabled: search.trim().length >= 2,
+  });
+
+  const lookup = useCallback(
+    async (code: string) => {
+      setScanning(false);
+      setMiss(null);
+      const found = await findByBarcode(code);
+      if (found) onPick(found);
+      else setMiss(code);
+    },
+    [onPick],
+  );
+
+  function onBarcodeSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (barcode.trim()) void lookup(barcode);
+  }
+
+  return (
+    <>
+      <section className="card">
+        <form onSubmit={onBarcodeSubmit} className="row">
+          <label className="grow">
+            Código de barras
+            <input inputMode="numeric" value={barcode} onChange={(e) => setBarcode(e.target.value)} />
+          </label>
+          <button type="submit">Buscar</button>
+          {cameraScanSupported() && (
+            <button type="button" onClick={() => setScanning(true)}>
+              📷 Escanear
+            </button>
+          )}
+        </form>
+        {!cameraScanSupported() && (
+          <p className="muted small">Este navegador no puede escanear con la cámara: escribe el código.</p>
+        )}
+        {scanning && <BarcodeScanner onCode={(c) => void lookup(c)} onClose={() => setScanning(false)} />}
+        {miss && (
+          <p className="error" role="alert">
+            No encontramos el código {miss}. Búscalo por nombre.
+          </p>
+        )}
+      </section>
+
+      <section className="card">
+        <label>
+          Buscar alimento
+          <input placeholder="p. ej. yogur natural" value={term} onChange={(e) => setTerm(e.target.value)} />
+        </label>
+        {results.isFetching && <p className="muted">Buscando…</p>}
+        <ul className="results">
+          {(results.data ?? []).map((ing) => (
+            <li key={ing.id}>
+              <button className="result" onClick={() => onPick(ing)}>
+                <span>{ing.name}</span>
+                <span className="muted small">
+                  {ing.brand ? `${ing.brand} · ` : ''}
+                  {Math.round(Number(ing.energy))} kcal/100 g
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {results.data && results.data.length === 0 && <p className="muted">Sin resultados.</p>}
+      </section>
+    </>
+  );
+}

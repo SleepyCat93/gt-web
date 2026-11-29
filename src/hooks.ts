@@ -1,10 +1,13 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { ensureDiary, getDayLog, getIngredient, type Ingredient } from './api/nutrition';
+import { ensureDiary, getDayLog, getIngredient, getRangeLog, listSavedMeals, type Ingredient } from './api/nutrition';
+import { dayString } from './lib/date';
 
 export const keys = {
   diary: ['diary'] as const,
   day: (planId: string, day: string) => ['day', planId, day] as const,
   ingredient: (id: number) => ['ingredient', id] as const,
+  month: (planId: string, month: string) => ['month', planId, month] as const,
+  saved: ['saved-meals'] as const,
 };
 
 export function useDiary() {
@@ -34,4 +37,23 @@ export function useIngredients(ids: number[]): Map<number, Ingredient> {
     if (r.data) map.set(r.data.id, r.data);
   });
   return map;
+}
+
+/** Days of a month (YYYY-MM) that have at least one log entry. */
+export function useLoggedDays(planId: string | undefined, month: string) {
+  return useQuery({
+    queryKey: keys.month(planId ?? '', month),
+    queryFn: async () => {
+      const first = `${month}-01`;
+      const [y, m] = month.split('-').map(Number);
+      const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-01`;
+      const log = await getRangeLog(planId!, first, next);
+      return new Set(log.map((i) => dayString(new Date(i.datetime))));
+    },
+    enabled: planId !== undefined,
+  });
+}
+
+export function useSavedMeals() {
+  return useQuery({ queryKey: keys.saved, queryFn: listSavedMeals });
 }

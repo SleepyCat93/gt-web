@@ -36,5 +36,5 @@ docker run -d --name gt-web --restart unless-stopped \
 
 ## Estado
 
-- Hecho: login (JWT de wger), Diario de hoy con totales, añadir alimento (búsqueda, código de barras, porciones), quitar alimento.
+- Hecho: login (JWT de wger), Diario de hoy (anillo de kcal frente al objetivo, barras de macros, macros por comida, calendario del mes con los días registrados), añadir alimento (búsqueda, código de barras, porciones), quitar con «Deshacer», comidas guardadas (crear, «Guardar como comida» desde el diario y añadirlas en un toque).
 - Siguiente: recientes y frecuentes, búsqueda en vivo si el código no está (Open Food Facts → USDA), check-in de peso y medidas, entrenos, «Mis clientes» del entrenador.

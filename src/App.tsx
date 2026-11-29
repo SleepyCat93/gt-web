@@ -3,6 +3,7 @@ import { hasSession } from './api/auth';
 import LoginPage from './pages/LoginPage';
 import DiaryPage from './pages/DiaryPage';
 import AddFoodPage from './pages/AddFoodPage';
+import SavedMealsPage from './pages/SavedMealsPage';
 import Footer from './components/Footer';
 
 function RequireSession({ children }: { children: JSX.Element }) {
@@ -30,6 +31,14 @@ export default function App() {
             element={
               <RequireSession>
                 <AddFoodPage />
+              </RequireSession>
+            }
+          />
+          <Route
+            path="/comidas"
+            element={
+              <RequireSession>
+                <SavedMealsPage />
               </RequireSession>
             }
           />
