@@ -3,6 +3,8 @@
  * memory only; the refresh token is kept in localStorage so a reload stays
  * signed in. Tokens rotate on every refresh.
  */
+import { setActingAs } from './acting';
+
 const REFRESH_KEY = 'gt.refresh';
 
 let accessToken: string | null = null;
@@ -68,6 +70,7 @@ export async function login(username: string, password: string): Promise<void> {
 export function logout() {
   accessToken = null;
   writeRefresh(null);
+  setActingAs(null);
 }
 
 export function hasSession(): boolean {

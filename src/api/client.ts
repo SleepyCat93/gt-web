@@ -1,4 +1,8 @@
 import { AuthError, getAccess, refreshAccess } from './auth';
+import { getActingAs } from './acting';
+
+/** Requests that are always the trainer's own, never the client's. */
+const OWN_PATHS = ['/api/v2/trainer-client/'];
 
 /** A non-2xx answer from wger, with its status and JSON body when there is one. */
 export class ApiError extends Error {
@@ -30,6 +34,7 @@ async function tokenRejected(res: Response): Promise<boolean> {
 
 /** JSON request to the wger REST API, retrying once after a token refresh. */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const acting = OWN_PATHS.some((p) => path.startsWith(p)) ? null : getActingAs();
   const send = (token: string | null) =>
     fetch(path, {
       ...init,
@@ -39,6 +44,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
         Accept: 'application/json',
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(acting ? { 'X-Act-As-User': String(acting.id) } : {}),
         ...init.headers,
       },
     });

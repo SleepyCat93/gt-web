@@ -4,7 +4,7 @@ type Handler = (url: URL, init: RequestInit) => { status?: number; body?: unknow
 
 /** Stub global fetch with a tiny in-memory wger. Returns the calls made. */
 export function fakeFetch(handler: Handler) {
-  const calls: { method: string; url: string; body?: unknown; auth?: string }[] = [];
+  const calls: { method: string; url: string; body?: unknown; auth?: string; actAs?: string }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init: RequestInit = {}) => {
@@ -16,6 +16,7 @@ export function fakeFetch(handler: Handler) {
         url: url.pathname + url.search,
         body: init.body ? JSON.parse(String(init.body)) : undefined,
         auth: headers.Authorization,
+        actAs: headers['X-Act-As-User'],
       });
       const res = handler(url, init) ?? { status: 404, body: { detail: 'not found' } };
       const status = res.status ?? 200;

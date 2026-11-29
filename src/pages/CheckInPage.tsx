@@ -10,6 +10,7 @@ import {
   latestWeights,
 } from '../api/body';
 import { dayString, formatDay } from '../lib/date';
+import { useActingAs } from '../hooks';
 
 const num = (s: string) => Number(s.replace(',', '.'));
 const fmt = (v: string | number) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
@@ -20,6 +21,8 @@ export default function CheckInPage() {
   const qc = useQueryClient();
   const [day, setDay] = useState(dayString());
   const [weight, setWeight] = useState('');
+  // A trainer working as a client sees the weight but cannot change it.
+  const acting = useActingAs();
   const [values, setValues] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -87,15 +90,19 @@ export default function CheckInPage() {
             Fecha
             <input type="date" value={day} max={dayString()} onChange={(e) => setDay(e.target.value)} required />
           </label>
-          <label>
-            Peso (kg)
-            <input
-              inputMode="decimal"
-              value={weight}
-              onChange={(e) => setWeight(e.target.value)}
-              placeholder={lastWeight ? `Último: ${fmt(lastWeight.weight)} · ${shortDate(lastWeight.date)}` : 'p. ej. 72,5'}
-            />
-          </label>
+          {acting ? (
+            <p className="muted small">El peso solo lo puede registrar {acting.name}.</p>
+          ) : (
+            <label>
+              Peso (kg)
+              <input
+                inputMode="decimal"
+                value={weight}
+                onChange={(e) => setWeight(e.target.value)}
+                placeholder={lastWeight ? `Último: ${fmt(lastWeight.weight)} · ${shortDate(lastWeight.date)}` : 'p. ej. 72,5'}
+              />
+            </label>
+          )}
 
           <h2 className="section-title">Medidas</h2>
           {(categories.data ?? []).map((c, i) => {
@@ -166,7 +173,7 @@ export default function CheckInPage() {
                 <span>{shortDate(w.date)}</span>
                 <span className="row">
                   <strong>{fmt(w.weight)} kg</strong>
-                  {confirming === w.id ? (
+                  {acting ? null : confirming === w.id ? (
                     <>
                       <button className="small danger" onClick={() => removeWeight.mutate(w.id)} disabled={removeWeight.isPending}>
                         Borrar

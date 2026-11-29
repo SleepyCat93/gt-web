@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { setActingAs } from '../api/acting';
+import { useActingAs, useMyClients } from '../hooks';
 
 export const SECTIONS = [
   { to: '/', label: 'Diario', icon: '📓' },
@@ -10,12 +13,14 @@ export const SECTIONS = [
   { to: '/medicacion', label: 'Medicación', icon: '💊' },
   { to: '/analiticas', label: 'Analíticas', icon: '🧪' },
   { to: '/ajustes', label: 'Ajustes', icon: '⚙️' },
-] as const;
+];
+
+const CLIENTS = { to: '/clientes', label: 'Clientes', icon: '👥' };
 
 /** How many sections fit in the phone's bottom bar before «Más». */
 const PHONE_SLOTS = 4;
 
-function Item({ s }: { s: (typeof SECTIONS)[number] }) {
+function Item({ s }: { s: { to: string; label: string; icon: string } }) {
   return (
     <NavLink to={s.to} end={s.to === '/'} aria-label={s.label} className={({ isActive }) => (isActive ? 'navlink on' : 'navlink')}>
       <span aria-hidden="true">{s.icon}</span>
@@ -32,18 +37,40 @@ export default function Layout() {
   const [more, setMore] = useState(false);
   const location = useLocation();
   useEffect(() => setMore(false), [location.pathname]);
-  const rest = SECTIONS.slice(PHONE_SLOTS);
+  const acting = useActingAs();
+  const clients = useMyClients();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  // Trainers get «Clientes»; the server says who is one.
+  const sections = clients.data ? [...SECTIONS, CLIENTS] : SECTIONS;
+  const rest = sections.slice(PHONE_SLOTS);
   const inRest = rest.some((s) => s.to === location.pathname);
+
+  function backToMe() {
+    setActingAs(null);
+    qc.clear();
+    navigate('/clientes');
+  }
 
   return (
     <>
+      {acting && (
+        <div className="acting" role="status">
+          <span>
+            Trabajando como <strong>{acting.name}</strong>
+          </span>
+          <button className="small" onClick={backToMe}>
+            Volver a mi cuenta
+          </button>
+        </div>
+      )}
       <nav className="mainnav desktop" aria-label="Secciones">
-        {SECTIONS.map((s) => (
+        {sections.map((s) => (
           <Item key={s.to} s={s} />
         ))}
       </nav>
       <nav className="mainnav phone" aria-label="Secciones (móvil)">
-        {SECTIONS.slice(0, PHONE_SLOTS).map((s) => (
+        {sections.slice(0, PHONE_SLOTS).map((s) => (
           <Item key={s.to} s={s} />
         ))}
         <button

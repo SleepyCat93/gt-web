@@ -1,4 +1,7 @@
+import { useSyncExternalStore } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { getActingAs, subscribeActingAs } from './api/acting';
+import { listMyClients } from './api/coach';
 import { ensureDiary, getDayLog, getIngredient, getRangeLog, listSavedMeals, type Ingredient } from './api/nutrition';
 import { dayString } from './lib/date';
 
@@ -56,4 +59,14 @@ export function useLoggedDays(planId: string | undefined, month: string) {
 
 export function useSavedMeals() {
   return useQuery({ queryKey: keys.saved, queryFn: listSavedMeals });
+}
+
+/** The client a trainer is working as, or null. */
+export function useActingAs() {
+  return useSyncExternalStore(subscribeActingAs, getActingAs);
+}
+
+/** The trainer's clients; null for users who are not trainers. */
+export function useMyClients() {
+  return useQuery({ queryKey: ['my-clients'], queryFn: listMyClients, staleTime: 60_000 });
 }

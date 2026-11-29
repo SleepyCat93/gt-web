@@ -8,6 +8,7 @@ import CheckInPage from './pages/CheckInPage';
 import SettingsPage from './pages/SettingsPage';
 import ComingSoonPage from './pages/ComingSoonPage';
 import ExercisesPage from './pages/ExercisesPage';
+import ClientsPage from './pages/ClientsPage';
 import Layout from './components/Layout';
 import Footer from './components/Footer';
 
@@ -36,6 +37,7 @@ export default function App() {
             <Route path="/alimentos" element={<SavedMealsPage />} />
             <Route path="/comidas" element={<Navigate to="/alimentos" replace />} />
             <Route path="/ejercicios" element={<ExercisesPage />} />
+            <Route path="/clientes" element={<ClientsPage />} />
             <Route
               path="/informes"
               element={<ComingSoonPage title="Informes" note="Gráficas de peso, kcal por día, medidas y entrenos." />}
