@@ -1,0 +1,165 @@
+import { useState, type FormEvent } from 'react';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  addMeasurement,
+  addWeight,
+  checkinCategories,
+  createCategory,
+  latestMeasurement,
+  latestWeights,
+} from '../api/body';
+import { dayString, formatDay } from '../lib/date';
+
+const num = (s: string) => Number(s.replace(',', '.'));
+const fmt = (v: string | number) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+
+/** One form for the day's weight and every body measurement. */
+export default function CheckInPage() {
+  const qc = useQueryClient();
+  const [day, setDay] = useState(dayString());
+  const [weight, setWeight] = useState('');
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newUnit, setNewUnit] = useState('cm');
+
+  const weights = useQuery({ queryKey: ['weights'], queryFn: () => latestWeights() });
+  const categories = useQuery({ queryKey: ['checkin-categories'], queryFn: checkinCategories });
+  const latest = useQueries({
+    queries: (categories.data ?? []).map((c) => ({
+      queryKey: ['latest-measurement', c.id],
+      queryFn: () => latestMeasurement(c.id),
+    })),
+  });
+
+  const save = useMutation({
+    mutationFn: async () => {
+      if (weight.trim()) await addWeight(day, num(weight));
+      for (const [categoryId, v] of Object.entries(values)) {
+        if (v.trim()) await addMeasurement(categoryId, day, num(v));
+      }
+    },
+    onSuccess: () => {
+      setWeight('');
+      setValues({});
+      setSaved(true);
+      qc.invalidateQueries({ queryKey: ['weights'] });
+      qc.invalidateQueries({ queryKey: ['latest-measurement'] });
+    },
+  });
+
+  const addCategory = useMutation({
+    mutationFn: () => createCategory(newName, newUnit),
+    onSuccess: () => {
+      setAdding(false);
+      setNewName('');
+      return qc.invalidateQueries({ queryKey: ['checkin-categories'] });
+    },
+  });
+
+  const lastWeight = weights.data?.[0];
+  const nothingToSave = !weight.trim() && Object.values(values).every((v) => !v.trim());
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaved(false);
+    save.mutate();
+  }
+
+  return (
+    <>
+      <section className="card">
+        <h1>Check-In</h1>
+        <form onSubmit={onSubmit}>
+          <label>
+            Fecha
+            <input type="date" value={day} max={dayString()} onChange={(e) => setDay(e.target.value)} required />
+          </label>
+          <label>
+            Peso (kg)
+            <input
+              inputMode="decimal"
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              placeholder={lastWeight ? `Último: ${fmt(lastWeight.weight)}` : 'p. ej. 72,5'}
+            />
+          </label>
+
+          <h2 className="section-title">Medidas</h2>
+          {(categories.data ?? []).map((c, i) => {
+            const last = latest[i]?.data;
+            return (
+              <label key={c.id}>
+                {c.name} ({c.unit})
+                <input
+                  inputMode="decimal"
+                  value={values[c.id] ?? ''}
+                  onChange={(e) => setValues({ ...values, [c.id]: e.target.value })}
+                  placeholder={last ? `Último: ${fmt(last.value)} · ${shortDate(last.date)}` : ''}
+                />
+              </label>
+            );
+          })}
+          {categories.data?.length === 0 && <p className="muted small">Aún no hay medidas. Añade la primera (cintura, cadera…).</p>}
+
+          {save.isError && <p className="error">No se pudo guardar. Revisa los valores.</p>}
+          {saved && (
+            <p className="muted" role="status">
+              Guardado el check-in del {formatDay(day).toLowerCase()}.
+            </p>
+          )}
+          <button type="submit" disabled={nothingToSave || save.isPending}>
+            Guardar check-in
+          </button>
+        </form>
+      </section>
+
+      <section className="card">
+        {adding ? (
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              addCategory.mutate();
+            }}
+          >
+            <label className="grow">
+              Nueva medida
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="p. ej. Cintura" required />
+            </label>
+            <label>
+              Unidad
+              <input value={newUnit} onChange={(e) => setNewUnit(e.target.value)} required />
+            </label>
+            <button type="submit" disabled={addCategory.isPending}>
+              Añadir
+            </button>
+            <button type="button" className="ghost" onClick={() => setAdding(false)}>
+              Cancelar
+            </button>
+          </form>
+        ) : (
+          <button className="ghost" onClick={() => setAdding(true)}>
+            + Añadir una medida (cintura, cadera, % grasa…)
+          </button>
+        )}
+      </section>
+
+      {(weights.data?.length ?? 0) > 0 && (
+        <section className="card" aria-label="Últimos pesos">
+          <h2>Últimos pesos</h2>
+          <ul className="results">
+            {weights.data!.slice(0, 7).map((w) => (
+              <li key={w.id} className="draft">
+                <span>{shortDate(w.date)}</span>
+                <strong>{fmt(w.weight)} kg</strong>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

@@ -4,6 +4,10 @@ import LoginPage from './pages/LoginPage';
 import DiaryPage from './pages/DiaryPage';
 import AddFoodPage from './pages/AddFoodPage';
 import SavedMealsPage from './pages/SavedMealsPage';
+import CheckInPage from './pages/CheckInPage';
+import SettingsPage from './pages/SettingsPage';
+import ComingSoonPage from './pages/ComingSoonPage';
+import Layout from './components/Layout';
 import Footer from './components/Footer';
 
 function RequireSession({ children }: { children: JSX.Element }) {
@@ -19,29 +23,35 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
-            path="/"
             element={
               <RequireSession>
-                <DiaryPage />
+                <Layout />
               </RequireSession>
             }
-          />
-          <Route
-            path="/add/:day/:mealId"
-            element={
-              <RequireSession>
-                <AddFoodPage />
-              </RequireSession>
-            }
-          />
-          <Route
-            path="/comidas"
-            element={
-              <RequireSession>
-                <SavedMealsPage />
-              </RequireSession>
-            }
-          />
+          >
+            <Route path="/" element={<DiaryPage />} />
+            <Route path="/add/:day/:mealId" element={<AddFoodPage />} />
+            <Route path="/checkin" element={<CheckInPage />} />
+            <Route path="/alimentos" element={<SavedMealsPage />} />
+            <Route path="/comidas" element={<Navigate to="/alimentos" replace />} />
+            <Route
+              path="/ejercicios"
+              element={<ComingSoonPage title="Ejercicios" note="Rutina del día, registrar series y repeticiones, e historial." />}
+            />
+            <Route
+              path="/informes"
+              element={<ComingSoonPage title="Informes" note="Gráficas de peso, kcal por día, medidas y entrenos." />}
+            />
+            <Route
+              path="/medicacion"
+              element={<ComingSoonPage title="Medicación" note="Necesita un módulo nuevo en el servidor." />}
+            />
+            <Route
+              path="/analiticas"
+              element={<ComingSoonPage title="Analíticas" note="Resultados de laboratorio (glucosa, colesterol…)." />}
+            />
+            <Route path="/ajustes" element={<SettingsPage />} />
+          </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
-import { logout } from '../api/auth';
 import { keys, useDayLog, useDiary, useIngredients, useLoggedDays } from '../hooks';
 import { addDays, dayString, formatDay } from '../lib/date';
 import { grams, itemTotals, sum } from '../lib/nutrients';
@@ -22,7 +21,6 @@ export default function DiaryPage() {
   const [params, setParams] = useSearchParams();
   const day = params.get('day') ?? dayString();
   const [month, setMonth] = useState(day.slice(0, 7));
-  const navigate = useNavigate();
   const qc = useQueryClient();
 
   const diary = useDiary();
@@ -94,19 +92,6 @@ export default function DiaryPage() {
           ›
         </button>
       </header>
-      <nav className="links">
-        <Link to="/comidas">Comidas guardadas</Link>
-        <button
-          className="ghost small"
-          onClick={() => {
-            logout();
-            qc.clear();
-            navigate('/login');
-          }}
-        >
-          Salir
-        </button>
-      </nav>
 
       <section className="card summary" aria-label="Resumen del día">
         <CalorieRing eaten={total.energy} goal={goals?.energy ?? null} />

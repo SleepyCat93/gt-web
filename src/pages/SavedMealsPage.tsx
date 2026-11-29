@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createSavedMeal, deleteSavedMeal, type FoodPortion, type Ingredient } from '../api/nutrition';
 import { keys, useIngredients, useSavedMeals } from '../hooks';
@@ -14,7 +13,6 @@ interface Draft extends FoodPortion {
 
 /** List saved meals and build a new one: name, then add foods one by one. */
 export default function SavedMealsPage() {
-  const navigate = useNavigate();
   const qc = useQueryClient();
   const saved = useSavedMeals();
   const ingredients = useIngredients((saved.data ?? []).flatMap((m) => m.items.map((i) => i.ingredient)));
@@ -77,10 +75,7 @@ export default function SavedMealsPage() {
   return (
     <>
       <header className="topbar">
-        <button className="ghost" onClick={() => navigate('/')} aria-label="Volver">
-          ‹
-        </button>
-        <h1 className="day">Comidas guardadas</h1>
+        <h1 className="day">Alimentos · Comidas guardadas</h1>
       </header>
 
       {building ? (

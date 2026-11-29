@@ -71,7 +71,7 @@ export default function AddFoodPage() {
           {saved.isLoading && <p className="muted">Cargando…</p>}
           {saved.data?.length === 0 && (
             <p className="muted">
-              Aún no hay comidas guardadas. Crea una en <Link to="/comidas">Comidas</Link> o pulsa «Guardar como comida» en el diario.
+              Aún no hay comidas guardadas. Crea una en <Link to="/alimentos">Alimentos</Link> o pulsa «Guardar como comida» en el diario.
             </p>
           )}
           <ul className="results">

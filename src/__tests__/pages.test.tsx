@@ -46,6 +46,19 @@ function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
     if (url.pathname === '/api/v2/nutritiondiary/') return { body: page(log) };
     if (init.method === 'DELETE') return { status: 204 };
     if (url.pathname === '/api/v2/ingredientinfo/50/') return { body: tortilla };
+    if (url.pathname === '/api/v2/weightentry/' && init.method === 'POST') return { status: 201, body: { id: 'w2', ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/weightentry/') return { body: page([{ id: 'w1', date: '2026-11-28T08:00:00+01:00', weight: '72.40' }]) };
+    if (url.pathname === '/api/v2/measurement-category/' && init.method === 'POST') return { status: 201, body: { id: 'c-new', parent: null, ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/measurement-category/')
+      return {
+        body: page([
+          { id: 'c-w', name: 'Peso', unit: 'kg', metric_type: 'body_weight', parent: null },
+          { id: 'c-waist', name: 'Cintura', unit: 'cm', metric_type: 'custom', parent: null },
+          { id: 'c-steps', name: 'Pasos', unit: '', metric_type: 'steps', parent: null },
+        ]),
+      };
+    if (url.pathname === '/api/v2/measurement/' && init.method === 'POST') return { status: 201, body: { id: 'm2', ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/measurement/') return { body: page([{ id: 'm1', category: 'c-waist', date: '2026-11-20T08:00:00+01:00', value: '84.0' }]) };
     if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code') === '8480000107206') return { body: page([tortilla]) };
     if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code')) return { body: page([]) };
     if (url.pathname === '/api/v2/ingredientinfo/') return { body: page([tortilla]) };
@@ -234,4 +247,48 @@ it('deletes a saved meal only after a second tap', async () => {
   expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
   await user.click(screen.getByRole('button', { name: 'Borrar' }));
   await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/meal/sm1/')).toBe(true));
+});
+
+it('shows every section in the navigation', async () => {
+  wger();
+  await login('cliente1', '123456');
+  renderAt('/');
+  const nav = await screen.findByRole('navigation', { name: 'Secciones' });
+  for (const name of ['Diario', 'Check-In', 'Alimentos', 'Ejercicios', 'Informes', 'Medicación', 'Analíticas', 'Ajustes'])
+    expect(within(nav).getByRole('link', { name: new RegExp(name) })).toBeInTheDocument();
+});
+
+it('saves the weight and a measurement in one check-in', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/checkin');
+  expect(await screen.findByPlaceholderText('Último: 72,4')).toBeInTheDocument();
+  // Weight has its own field; device metrics (steps) are not in the form.
+  expect(screen.queryByLabelText(/Pasos/)).not.toBeInTheDocument();
+  const waist = await screen.findByLabelText('Cintura (cm)');
+  expect(waist).toHaveAttribute('placeholder', expect.stringContaining('Último: 84'));
+  await user.type(screen.getByLabelText('Peso (kg)'), '72,1');
+  await user.type(waist, '83');
+  await user.click(screen.getByRole('button', { name: 'Guardar check-in' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Guardado el check-in');
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/weightentry/')!.body).toMatchObject({ weight: 72.1 });
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/measurement/')!.body).toMatchObject({ category: 'c-waist', value: 83 });
+});
+
+it('adds a new kind of measurement', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/checkin');
+  await user.click(await screen.findByRole('button', { name: /Añadir una medida/ }));
+  await user.type(screen.getByLabelText('Nueva medida'), 'Cadera');
+  await user.click(screen.getByRole('button', { name: 'Añadir' }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/measurement-category/')?.body).toEqual({
+      name: 'Cadera',
+      unit: 'cm',
+      metric_type: 'custom',
+    }),
+  );
 });

@@ -84,3 +84,15 @@ button.ghost { background: transparent; color: var(--text); border: 1px solid va
 .cal-day.sel { background: var(--accent); color: var(--accent-text); }
 .cal-day .dot { position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--ok); }
 button.danger { background: var(--error); color: #fff; }
+
+.mainnav { display: flex; gap: 4px; overflow-x: auto; margin: -4px -4px 14px; padding: 4px; scrollbar-width: none; }
+.mainnav::-webkit-scrollbar { display: none; }
+.navlink { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 8px 12px; border-radius: 10px; color: var(--text); text-decoration: none; border: 1px solid var(--border); background: var(--card); font-size: 0.9rem; }
+.navlink.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.section-title { margin: 16px 0 8px; }
+@media (max-width: 640px) {
+  .content { padding-bottom: 84px; }
+  .mainnav { position: fixed; bottom: 0; left: 0; right: 0; margin: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--border); z-index: 10; }
+  .navlink { flex-direction: column; gap: 2px; font-size: 0.7rem; padding: 6px 10px; border: 0; background: transparent; }
+  .toast { bottom: 90px; }
+}
