@@ -77,3 +77,7 @@ export function addMeasurement(categoryId: string, day: string, value: number): 
     body: JSON.stringify({ category: categoryId, date: dayToInstant(day, '08:00'), value }),
   });
 }
+
+export function deleteWeight(id: string): Promise<void> {
+  return api<void>(`/api/v2/weightentry/${id}/`, { method: 'DELETE' });
+}

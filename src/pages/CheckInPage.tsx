@@ -3,6 +3,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import {
   addMeasurement,
   addWeight,
+  deleteWeight,
   checkinCategories,
   createCategory,
   latestMeasurement,
@@ -59,6 +60,15 @@ export default function CheckInPage() {
     },
   });
 
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const removeWeight = useMutation({
+    mutationFn: deleteWeight,
+    onSuccess: () => {
+      setConfirming(null);
+      return qc.invalidateQueries({ queryKey: ['weights'] });
+    },
+  });
+
   const lastWeight = weights.data?.[0];
   const nothingToSave = !weight.trim() && Object.values(values).every((v) => !v.trim());
 
@@ -83,7 +93,7 @@ export default function CheckInPage() {
               inputMode="decimal"
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
-              placeholder={lastWeight ? `Último: ${fmt(lastWeight.weight)}` : 'p. ej. 72,5'}
+              placeholder={lastWeight ? `Último: ${fmt(lastWeight.weight)} · ${shortDate(lastWeight.date)}` : 'p. ej. 72,5'}
             />
           </label>
 
@@ -154,7 +164,23 @@ export default function CheckInPage() {
             {weights.data!.slice(0, 7).map((w) => (
               <li key={w.id} className="draft">
                 <span>{shortDate(w.date)}</span>
-                <strong>{fmt(w.weight)} kg</strong>
+                <span className="row">
+                  <strong>{fmt(w.weight)} kg</strong>
+                  {confirming === w.id ? (
+                    <>
+                      <button className="small danger" onClick={() => removeWeight.mutate(w.id)} disabled={removeWeight.isPending}>
+                        Borrar
+                      </button>
+                      <button className="ghost small" onClick={() => setConfirming(null)}>
+                        No
+                      </button>
+                    </>
+                  ) : (
+                    <button className="ghost small" aria-label={`Borrar el peso del ${shortDate(w.date)}`} onClick={() => setConfirming(w.id)}>
+                      ✕
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

@@ -255,7 +255,31 @@ it('shows every section in the navigation', async () => {
   renderAt('/');
   const nav = await screen.findByRole('navigation', { name: 'Secciones' });
   for (const name of ['Diario', 'Check-In', 'Alimentos', 'Ejercicios', 'Informes', 'Medicación', 'Analíticas', 'Ajustes'])
-    expect(within(nav).getByRole('link', { name: new RegExp(name) })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
+});
+
+it('opens the remaining sections from «Más» on the phone bar', async () => {
+  wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/');
+  const phone = await screen.findByRole('navigation', { name: 'Secciones (móvil)' });
+  expect(within(phone).getAllByRole('link')).toHaveLength(4);
+  await user.click(within(phone).getByRole('button', { name: 'Más secciones' }));
+  const sheet = screen.getByRole('menu', { name: 'Más secciones' });
+  await user.click(within(sheet).getByRole('link', { name: 'Ajustes' }));
+  expect(await screen.findByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+});
+
+it('deletes a weight after a second tap', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/checkin');
+  await user.click(await screen.findByRole('button', { name: /Borrar el peso del 28 nov/ }));
+  await user.click(screen.getByRole('button', { name: 'Borrar' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/weightentry/w1/')).toBe(true));
 });
 
 it('saves the weight and a measurement in one check-in', async () => {
@@ -263,7 +287,7 @@ it('saves the weight and a measurement in one check-in', async () => {
   await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt('/checkin');
-  expect(await screen.findByPlaceholderText('Último: 72,4')).toBeInTheDocument();
+  expect(await screen.findByPlaceholderText(/^Último: 72,4 · 28 nov/)).toBeInTheDocument();
   // Weight has its own field; device metrics (steps) are not in the form.
   expect(screen.queryByLabelText(/Pasos/)).not.toBeInTheDocument();
   const waist = await screen.findByLabelText('Cintura (cm)');
