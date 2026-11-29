@@ -98,13 +98,18 @@ export function getRoutineDays(routineId: number): Promise<RoutineDay[]> {
   return api<RoutineDay[]>(`/api/v2/routine/${routineId}/date-sequence-gym/`);
 }
 
-export async function getExercise(id: number): Promise<Exercise> {
-  const [info, es] = await Promise.all([api<ExerciseInfo>(`/api/v2/exerciseinfo/${id}/`), spanishLanguageId()]);
+/** Spanish name when there is one, else English (wger's language 2), else any. */
+function toExercise(info: ExerciseInfo, es: number | undefined): Exercise {
   const tr =
     info.translations.find((t) => t.language === es) ??
     info.translations.find((t) => t.language === 2) ??
     info.translations[0];
-  return { id: info.id, name: tr?.name ?? `Ejercicio ${id}`, category: info.category?.name ?? null };
+  return { id: info.id, name: tr?.name ?? `Ejercicio ${info.id}`, category: info.category?.name ?? null };
+}
+
+export async function getExercise(id: number): Promise<Exercise> {
+  const [info, es] = await Promise.all([api<ExerciseInfo>(`/api/v2/exerciseinfo/${id}/`), spanishLanguageId()]);
+  return toExercise(info, es);
 }
 
 /** Sets logged in a routine on one day, oldest first. */
@@ -159,4 +164,148 @@ export async function recentSessions(routineId: number, limit = 10): Promise<Pas
     ...s,
     logs: logs.results.filter((l) => l.session === s.id).reverse(),
   }));
+}
+
+// ---- Routine editor -------------------------------------------------------
+
+export interface Config {
+  id: number;
+  iteration: number;
+  value: string | number;
+}
+
+export interface EntryStructure {
+  id: number;
+  exercise: number;
+  order: number;
+  set_nr_configs: Config[];
+  repetitions_configs: Config[];
+  max_repetitions_configs: Config[];
+  weight_configs: Config[];
+  rest_configs: Config[];
+}
+
+export interface SlotStructure {
+  id: number;
+  order: number;
+  entries: EntryStructure[];
+}
+
+export interface DayStructure extends Day {
+  order: number;
+  slots: SlotStructure[];
+}
+
+export interface RoutineStructure extends Routine {
+  days: DayStructure[];
+}
+
+export function getRoutineStructure(id: number): Promise<RoutineStructure> {
+  return api<RoutineStructure>(`/api/v2/routine/${id}/structure/`);
+}
+
+export function createRoutine(input: { name: string; start: string; end: string }): Promise<Routine> {
+  return api<Routine>('/api/v2/routine/', {
+    method: 'POST',
+    body: JSON.stringify({ ...input, fit_in_week: true }),
+  });
+}
+
+export function updateRoutine(id: number, input: Partial<Pick<Routine, 'name' | 'start' | 'end'>>): Promise<Routine> {
+  return api<Routine>(`/api/v2/routine/${id}/`, { method: 'PATCH', body: JSON.stringify(input) });
+}
+
+export function addDay(routineId: number, order: number, name: string, isRest: boolean): Promise<Day> {
+  return api<Day>('/api/v2/day/', {
+    method: 'POST',
+    body: JSON.stringify({ routine: routineId, order, name, is_rest: isRest }),
+  });
+}
+
+export function renameDay(id: number, name: string): Promise<Day> {
+  return api<Day>(`/api/v2/day/${id}/`, { method: 'PATCH', body: JSON.stringify({ name }) });
+}
+
+export function deleteDay(id: number): Promise<void> {
+  return api<void>(`/api/v2/day/${id}/`, { method: 'DELETE' });
+}
+
+/** The planned values of one exercise; null clears a value. */
+export interface ExercisePlan {
+  sets: number;
+  repetitions: number | null;
+  maxRepetitions: number | null;
+  weight: number | null;
+  rest: number | null;
+}
+
+const CONFIGS = [
+  ['sets', 'sets-config', 'set_nr_configs'],
+  ['repetitions', 'repetitions-config', 'repetitions_configs'],
+  ['maxRepetitions', 'max-repetitions-config', 'max_repetitions_configs'],
+  ['weight', 'weight-config', 'weight_configs'],
+  ['rest', 'rest-config', 'rest_configs'],
+] as const;
+
+/** Read the plan back from the first-iteration configs. */
+export function planOf(entry: EntryStructure): ExercisePlan {
+  const v = (list: Config[]) => {
+    const c = list.find((x) => x.iteration === 1);
+    return c ? Number(c.value) : null;
+  };
+  return {
+    sets: v(entry.set_nr_configs) ?? 1,
+    repetitions: v(entry.repetitions_configs),
+    maxRepetitions: v(entry.max_repetitions_configs),
+    weight: v(entry.weight_configs),
+    rest: v(entry.rest_configs),
+  };
+}
+
+/**
+ * Store the plan as first-iteration configs: update the ones that exist,
+ * create the missing ones and delete the cleared ones. Progression rules
+ * (later iterations) made elsewhere are left alone.
+ */
+export async function savePlan(entry: Pick<EntryStructure, 'id'> & Partial<EntryStructure>, plan: ExercisePlan): Promise<void> {
+  await Promise.all(
+    CONFIGS.map(async ([key, path, field]) => {
+      const value = plan[key];
+      const existing = (entry[field] ?? []).find((c) => c.iteration === 1);
+      if (value === null) {
+        if (existing) await api<void>(`/api/v2/${path}/${existing.id}/`, { method: 'DELETE' });
+      } else if (existing) {
+        if (Number(existing.value) !== value)
+          await api(`/api/v2/${path}/${existing.id}/`, { method: 'PATCH', body: JSON.stringify({ value }) });
+      } else {
+        await api(`/api/v2/${path}/`, {
+          method: 'POST',
+          body: JSON.stringify({ slot_entry: entry.id, iteration: 1, value }),
+        });
+      }
+    }),
+  );
+}
+
+/** Add an exercise at the end of a day, with its plan. */
+export async function addExerciseToDay(dayId: number, order: number, exercise: number, plan: ExercisePlan): Promise<void> {
+  const slot = await api<{ id: number }>('/api/v2/slot/', { method: 'POST', body: JSON.stringify({ day: dayId, order }) });
+  const entry = await api<{ id: number }>('/api/v2/slot-entry/', {
+    method: 'POST',
+    body: JSON.stringify({ slot: slot.id, exercise, order: 1 }),
+  });
+  await savePlan({ id: entry.id }, plan);
+}
+
+export function deleteSlot(id: number): Promise<void> {
+  return api<void>(`/api/v2/slot/${id}/`, { method: 'DELETE' });
+}
+
+/** Search the exercise catalogue by name, in Spanish (falls back to English names). */
+export async function searchExercises(term: string): Promise<Exercise[]> {
+  const [page, es] = await Promise.all([
+    api<Page<ExerciseInfo>>(`/api/v2/exerciseinfo/?name__search=${encodeURIComponent(term.trim())}&language__code=es,en&limit=20`),
+    spanishLanguageId(),
+  ]);
+  return page.results.map((info) => toExercise(info, es));
 }

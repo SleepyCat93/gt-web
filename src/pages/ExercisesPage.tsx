@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   currentRoutine,
@@ -216,7 +217,10 @@ export default function ExercisesPage() {
         </header>
         <section className="card">
           <p>Aún no tienes ninguna rutina.</p>
-          <p className="muted small">Cuando tu entrenador te asigne una, aquí verás el entrenamiento de cada día.</p>
+          <p className="muted small">Crea la tuya o espera a que tu entrenador te prepare una.</p>
+          <Link className="add" to="/ejercicios/rutina/nueva">
+            + Nueva rutina
+          </Link>
         </section>
       </>
     );
@@ -246,6 +250,10 @@ export default function ExercisesPage() {
       ) : (
         <p className="muted">{routine.name}</p>
       )}
+      <div className="links">
+        <Link to={`/ejercicios/rutina/${routine.id}`}>Editar rutina</Link>
+        <Link to="/ejercicios/rutina/nueva">+ Nueva rutina</Link>
+      </div>
 
       <section className="card" aria-label="Semana">
         <div className="cal-head">

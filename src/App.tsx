@@ -9,6 +9,7 @@ import SettingsPage from './pages/SettingsPage';
 import ComingSoonPage from './pages/ComingSoonPage';
 import ExercisesPage from './pages/ExercisesPage';
 import ClientsPage from './pages/ClientsPage';
+import RoutineEditorPage from './pages/RoutineEditorPage';
 import Layout from './components/Layout';
 import Footer from './components/Footer';
 
@@ -37,6 +38,8 @@ export default function App() {
             <Route path="/alimentos" element={<SavedMealsPage />} />
             <Route path="/comidas" element={<Navigate to="/alimentos" replace />} />
             <Route path="/ejercicios" element={<ExercisesPage />} />
+            <Route path="/ejercicios/rutina/nueva" element={<RoutineEditorPage />} />
+            <Route path="/ejercicios/rutina/:id" element={<RoutineEditorPage />} />
             <Route path="/clientes" element={<ClientsPage />} />
             <Route
               path="/informes"
