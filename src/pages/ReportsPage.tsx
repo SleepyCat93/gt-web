@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { foodLogsBetween, weightsSince, workoutLogsSince } from '../api/reports';
-import { useGoals, useIngredients } from '../hooks';
+import { useClientGoal, useGoals, useIngredients } from '../hooks';
 import { addDays, dayString, shortDay } from '../lib/date';
 import {
   PERIODS,
@@ -18,6 +18,7 @@ import {
   type Period,
 } from '../lib/reports';
 import { BarChart, LineChart } from '../components/Chart';
+import { useActivity } from '../components/ActivityCard';
 
 const r = Math.round;
 const n1 = (v: number) => v.toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
@@ -56,6 +57,9 @@ export default function ReportsPage() {
   const weights = useQuery({ queryKey: ['report-weights', from], queryFn: () => weightsSince(from) });
   const food = useQuery({ queryKey: ['report-food', from, today], queryFn: () => foodLogsBetween(from, addDays(today, 1)) });
   const workouts = useQuery({ queryKey: ['report-workouts', from], queryFn: () => workoutLogsSince(from) });
+  const steps = useActivity('steps', from);
+  const cardio = useActivity('cardio', from);
+  const activityGoal = useClientGoal().data;
   const ids = (food.data ?? []).map((l) => l.ingredient);
   const ingredients = useIngredients(ids);
   const missing = new Set(ids).size - ingredients.size;
@@ -63,7 +67,7 @@ export default function ReportsPage() {
   const allWeight = weightSeries(weights.data ?? []);
   const allDays = kcalByDay(food.data ?? [], ingredients);
   const firstWorkout = (workouts.data ?? []).map((l) => localDay(l.date)).sort()[0];
-  const start = shownStart(from, [allWeight[0]?.day, allDays[0]?.day, firstWorkout]);
+  const start = shownStart(from, [allWeight[0]?.day, allDays[0]?.day, firstWorkout, steps.data?.[0]?.day, cardio.data?.[0]?.day]);
   const days = daysBetween(start, today);
   const weight = allWeight.filter((p) => p.day >= start);
   const weightChange = change(weight);
@@ -78,6 +82,11 @@ export default function ReportsPage() {
   const macro = (k: 'protein' | 'carbohydrates' | 'fat') => r(average(perDay.map((d) => d[k])) ?? 0);
   const training = trainingByWeek(workouts.data ?? [], start, today);
   const trainedDays = training.reduce((a, w) => a + w.days, 0);
+  const stepsDays = (steps.data ?? []).filter((d) => d.day >= start);
+  const cardioWeeks = training.map((w) => ({
+    day: w.week,
+    value: (cardio.data ?? []).filter((d) => d.day >= w.week && d.day < addDays(w.week, 7)).reduce((a, d) => a + d.value, 0),
+  }));
 
   const failed = weights.isError || food.isError || workouts.isError;
 
@@ -149,6 +158,29 @@ export default function ReportsPage() {
         empty="Sin semanas en este periodo."
       />
       <p className="muted small">Volumen = kg × repeticiones de todas las series apuntadas. Las series sin peso no suman.</p>
+
+      {(stepsDays.length > 0 || !!activityGoal?.steps_per_day) && (
+        <BarChart
+          title={daily ? 'Pasos por día' : 'Pasos: media de cada semana'}
+          data={daily ? stepsDays.map((d) => ({ day: d.day, value: d.value })) : weeklyAverage(stepsDays.map((d) => ({ day: d.day, energy: d.value, protein: 0, carbohydrates: 0, fat: 0 })))}
+          format={(v) => `${r(v).toLocaleString('es-ES', { useGrouping: true })} pasos`}
+          label={daily ? dayLabel : weekLabel}
+          link={toDiary}
+          reference={activityGoal?.steps_per_day ? { value: activityGoal.steps_per_day, label: `objetivo ${activityGoal.steps_per_day.toLocaleString('es-ES', { useGrouping: true })}` } : null}
+          empty="No hay pasos apuntados en este periodo. Se apuntan en Check-In."
+        />
+      )}
+      {(cardioWeeks.some((w) => w.value > 0) || !!activityGoal?.cardio_minutes_week) && (
+        <BarChart
+          title="Cardio por semana"
+          data={cardioWeeks}
+          format={(v) => `${r(v)} min`}
+          label={weekLabel}
+          link={toDiary}
+          reference={activityGoal?.cardio_minutes_week ? { value: activityGoal.cardio_minutes_week, label: `objetivo ${activityGoal.cardio_minutes_week}` } : null}
+          empty="Sin semanas en este periodo."
+        />
+      )}
     </>
   );
 }

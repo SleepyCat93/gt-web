@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { activeOn, dietLogs, listAssigned } from '../api/diets';
+import ActivitySummary from '../components/ActivitySummary';
 import DietOfDay from '../components/DietOfDay';
 import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
 import { keys, useDayLog, useDiary, useGoals, useIngredients, useLoggedDays } from '../hooks';
@@ -129,6 +130,8 @@ export default function DiaryPage() {
           <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" kcalShare={share(total.fat * 9)} />
         </div>
       </section>
+
+      <ActivitySummary day={day} />
 
       {todays.map((d) => (
         <DietOfDay

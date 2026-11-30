@@ -1,5 +1,6 @@
 import { api, type Page } from './client';
 import { dayToInstant } from '../lib/date';
+import { isCardio } from './activity';
 
 /** Body weight lives in wger's official weight category; this API writes it. */
 export interface WeightEntry {
@@ -55,7 +56,8 @@ export function addWeight(day: string, weight: number): Promise<WeightEntry> {
 export async function checkinCategories(): Promise<Category[]> {
   const page = await api<Page<Category>>('/api/v2/measurement-category/?limit=200');
   return page.results
-    .filter((c) => !NOT_IN_CHECKIN.has(c.metric_type))
+    // Steps and cardio have their own card (see api/activity).
+    .filter((c) => !NOT_IN_CHECKIN.has(c.metric_type) && !isCardio(c) && !/^pasos$/i.test(c.name.trim()))
     .sort((a, b) => a.name.localeCompare(b.name, 'es'));
 }
 

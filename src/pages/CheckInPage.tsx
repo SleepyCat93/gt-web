@@ -11,6 +11,8 @@ import {
 } from '../api/body';
 import { dayString, formatDay } from '../lib/date';
 import { useActingAs } from '../hooks';
+import { useSearchParams } from 'react-router-dom';
+import ActivityCard from '../components/ActivityCard';
 
 const num = (s: string) => Number(s.replace(',', '.'));
 const fmt = (v: string | number) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
@@ -19,7 +21,10 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { d
 /** One form for the day's weight and every body measurement. */
 export default function CheckInPage() {
   const qc = useQueryClient();
-  const [day, setDay] = useState(dayString());
+  // The diary links here with ?day= to log that day's activity.
+  const [params] = useSearchParams();
+  const askedDay = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day')! : undefined;
+  const [day, setDay] = useState(askedDay ?? dayString());
   const [weight, setWeight] = useState('');
   // A trainer working as a client sees the weight but cannot change it.
   const acting = useActingAs();
@@ -193,6 +198,7 @@ export default function CheckInPage() {
           </ul>
         </section>
       )}
+      <ActivityCard initialDay={askedDay} />
     </>
   );
 }

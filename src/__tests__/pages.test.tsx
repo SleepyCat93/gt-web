@@ -298,7 +298,7 @@ it('saves the weight and a measurement in one check-in', async () => {
   renderAt('/checkin');
   expect(await screen.findByPlaceholderText(/^Último: 72,4 · 28 nov/)).toBeInTheDocument();
   // Weight has its own field; device metrics (steps) are not in the form.
-  expect(screen.queryByLabelText(/Pasos/)).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(/Pasos \(/)).not.toBeInTheDocument();
   const waist = await screen.findByLabelText('Cintura (cm)');
   expect(waist).toHaveAttribute('placeholder', expect.stringContaining('Último: 84'));
   await user.type(screen.getByLabelText('Peso (kg)'), '72,1');
