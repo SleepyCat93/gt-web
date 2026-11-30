@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { setActingAs } from '../api/acting';
 import { clientName } from '../api/coach';
@@ -55,6 +55,9 @@ export default function ClientsPage() {
               );
             })}
           </ul>
+          <p className="small">
+            <Link to="/dietas">Biblioteca de dietas</Link>: crea dietas y asígnalas a tus clientes.
+          </p>
           <p className="muted small">
             Al trabajar como un cliente ves y cambias su diario, comidas y rutinas. Su peso y su perfil solo los puede cambiar él.
           </p>

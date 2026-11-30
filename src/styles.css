@@ -110,3 +110,9 @@ button.danger { background: var(--error); color: #fff; }
 .plan button { margin-bottom: 6px; }
 .plan .error { grid-column: 1 / -1; }
 .picker { border-top: 1px solid var(--border); padding-top: 8px; }
+.diet { border-color: var(--accent); }
+.draft.eaten strong { text-decoration: line-through; color: var(--muted); }
+button.check { min-width: 40px; font-size: 1rem; }
+button.check.on { background: var(--ok); color: #fff; }
+.assign { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+a.button-link { font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; }

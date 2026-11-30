@@ -15,7 +15,10 @@ export const SECTIONS = [
   { to: '/ajustes', label: 'Ajustes', icon: '⚙️' },
 ];
 
-const CLIENTS = { to: '/clientes', label: 'Clientes', icon: '👥' };
+const COACH = [
+  { to: '/clientes', label: 'Clientes', icon: '👥' },
+  { to: '/dietas', label: 'Dietas', icon: '📋' },
+];
 
 /** How many sections fit in the phone's bottom bar before «Más». */
 const PHONE_SLOTS = 4;
@@ -42,7 +45,7 @@ export default function Layout() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   // Trainers get «Clientes»; the server says who is one.
-  const sections = clients.data ? [...SECTIONS, CLIENTS] : SECTIONS;
+  const sections = clients.data ? [...SECTIONS, ...COACH] : SECTIONS;
   const rest = sections.slice(PHONE_SLOTS);
   const inRest = rest.some((s) => s.to === location.pathname);
 

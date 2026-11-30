@@ -10,6 +10,8 @@ import ComingSoonPage from './pages/ComingSoonPage';
 import ExercisesPage from './pages/ExercisesPage';
 import ClientsPage from './pages/ClientsPage';
 import RoutineEditorPage from './pages/RoutineEditorPage';
+import DietsPage from './pages/DietsPage';
+import DietEditorPage from './pages/DietEditorPage';
 import Layout from './components/Layout';
 import Footer from './components/Footer';
 
@@ -41,6 +43,8 @@ export default function App() {
             <Route path="/ejercicios/rutina/nueva" element={<RoutineEditorPage />} />
             <Route path="/ejercicios/rutina/:id" element={<RoutineEditorPage />} />
             <Route path="/clientes" element={<ClientsPage />} />
+            <Route path="/dietas" element={<DietsPage />} />
+            <Route path="/dietas/:id" element={<DietEditorPage />} />
             <Route
               path="/informes"
               element={<ComingSoonPage title="Informes" note="Gráficas de peso, kcal por día, medidas y entrenos." />}

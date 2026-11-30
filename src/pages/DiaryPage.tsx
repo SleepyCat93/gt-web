@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { activeOn, dietLogs, listAssigned } from '../api/diets';
+import DietOfDay from '../components/DietOfDay';
 import { addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
 import { keys, useDayLog, useDiary, useIngredients, useLoggedDays } from '../hooks';
 import { addDays, dayString, formatDay } from '../lib/date';
@@ -27,7 +29,19 @@ export default function DiaryPage() {
   const log = useDayLog(diary.data?.planId, day);
   const logged = useLoggedDays(diary.data?.planId, month);
   const items = log.data ?? [];
-  const ingredients = useIngredients(items.map((i) => i.ingredient));
+  // Diets the trainer assigned for this day, and what was ticked from them.
+  const assigned = useQuery({ queryKey: ['assigned-diets'], queryFn: listAssigned });
+  const todays = activeOn(assigned.data ?? [], day);
+  const ticked = useQuery({
+    queryKey: ['diet-logs', day, todays.map((d) => d.id).join(',')],
+    queryFn: () => dietLogs(todays, day),
+    enabled: todays.length > 0,
+  });
+  const dietItems = todays.length > 0 ? (ticked.data ?? []) : [];
+  const ingredients = useIngredients([
+    ...items.map((i) => i.ingredient),
+    ...todays.flatMap((d) => d.meals.flatMap((m) => m.items.map((i) => i.ingredient))),
+  ]);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: keys.day(diary.data!.planId, day) });
@@ -66,7 +80,7 @@ export default function DiaryPage() {
     setMonth(d.slice(0, 7));
     window.scrollTo?.({ top: 0, behavior: 'smooth' });
   };
-  const total = sum(items.map((i) => itemTotals(i, ingredients.get(i.ingredient))));
+  const total = sum([...items, ...dietItems].map((i) => itemTotals(i, ingredients.get(i.ingredient))));
   const goals = diary.data?.goals;
   const macroKcal = total.protein * 4 + total.carbohydrates * 4 + total.fat * 9;
   const share = (k: number) => (macroKcal > 0 ? k / macroKcal : 0);
@@ -101,6 +115,17 @@ export default function DiaryPage() {
           <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" kcalShare={share(total.fat * 9)} />
         </div>
       </section>
+
+      {todays.map((d) => (
+        <DietOfDay
+          key={d.id}
+          diet={d}
+          day={day}
+          logs={dietItems.filter((l) => l.plan === d.id)}
+          ingredients={ingredients}
+          onChanged={() => qc.invalidateQueries({ queryKey: ['diet-logs', day] })}
+        />
+      ))}
 
       {(diary.data?.meals ?? []).map((meal) => (
         <MealCard

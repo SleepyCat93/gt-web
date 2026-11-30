@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createSavedMeal, deleteSavedMeal, type FoodPortion, type Ingredient } from '../api/nutrition';
+import { deleteDiet, listAssigned } from '../api/diets';
+import { useQuery } from '@tanstack/react-query';
 import { keys, useIngredients, useSavedMeals } from '../hooks';
 import FoodPicker from '../components/FoodPicker';
 import AmountForm from '../components/AmountForm';
@@ -17,6 +19,12 @@ export default function SavedMealsPage() {
   const qc = useQueryClient();
   const saved = useSavedMeals();
   const ingredients = useIngredients((saved.data ?? []).flatMap((m) => m.items.map((i) => i.ingredient)));
+  const assigned = useQuery({ queryKey: ['assigned-diets'], queryFn: listAssigned });
+  const removeDiet = useMutation({
+    mutationFn: deleteDiet,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['assigned-diets'] }),
+  });
+  const [confirmingDiet, setConfirmingDiet] = useState<string | null>(null);
 
   const [building, setBuilding] = useState(false);
   const [name, setName] = useState('');
@@ -181,6 +189,41 @@ export default function SavedMealsPage() {
           ))}
         </ul>
       </section>
+      {(assigned.data?.length ?? 0) > 0 && (
+        <>
+          <h2 className="section-title">Dietas asignadas</h2>
+          <section className="card" aria-label="Dietas asignadas">
+            <ul className="results">
+              {assigned.data!.map((d) => (
+                <li key={d.id} className="draft">
+                  <span>
+                    <strong>{d.name}</strong>
+                    <br />
+                    <span className="muted small">
+                      Del {d.start} al {d.end} · {d.meals.length} comida{d.meals.length === 1 ? '' : 's'}
+                    </span>
+                  </span>
+                  {confirmingDiet === d.id ? (
+                    <span className="row">
+                      <button className="small danger" onClick={() => removeDiet.mutate(d.id)} disabled={removeDiet.isPending}>
+                        Quitar
+                      </button>
+                      <button className="ghost small" onClick={() => setConfirmingDiet(null)}>
+                        No
+                      </button>
+                    </span>
+                  ) : (
+                    <button className="ghost small" aria-label={`Quitar la dieta ${d.name}`} onClick={() => setConfirmingDiet(d.id)}>
+                      ✕
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <p className="muted small">Cada día de la dieta la verás en el Diario para marcar lo que comes.</p>
+          </section>
+        </>
+      )}
     </>
   );
 }
