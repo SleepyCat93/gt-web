@@ -36,7 +36,7 @@ function ConsentForm({ version }: { version: string }) {
     <form className="card consent" aria-label="Consentimiento" onSubmit={onSubmit}>
       <h1>Antes de empezar</h1>
       <p>
-        GT Coach guarda datos sobre tu salud (peso, medidas, comidas, entrenamientos y actividad) para que tu entrenador haga tu
+        Pauta Coach guarda datos sobre tu salud (peso, medidas, comidas, entrenamientos y actividad) para que tu entrenador haga tu
         seguimiento.
       </p>
       <label className="check">
@@ -61,7 +61,7 @@ function ConsentForm({ version }: { version: string }) {
           <Link to="/condiciones" target="_blank">
             condiciones de uso
           </Link>{' '}
-          y entiendo que GT Coach no da consejo médico.
+          y entiendo que Pauta Coach no da consejo médico.
         </span>
       </label>
       <p className="muted small">Puedes retirar el consentimiento y borrar tu cuenta cuando quieras desde Ajustes.</p>

@@ -28,7 +28,7 @@ export default function LoginPage() {
 
   return (
     <section className="card login">
-      <h1>GT Testing</h1>
+      <h1>Pauta Coach</h1>
       {(location.state as { deleted?: boolean } | null)?.deleted && (
         <p className="muted" role="status">
           Tu cuenta y tus datos se han borrado.

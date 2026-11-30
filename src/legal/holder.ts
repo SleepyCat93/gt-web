@@ -1,5 +1,5 @@
 /**
- * Who runs this GT Coach server. Fill in before production: the legal pages
+ * Who runs this Pauta Coach server. Fill in before production: the legal pages
  * show these values. Kept out of the texts so each server can set its own.
  */
 export const HOLDER = {

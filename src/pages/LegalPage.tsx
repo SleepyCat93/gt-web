@@ -15,7 +15,7 @@ function Privacy() {
     <>
       <p>
         <strong>Quién trata tus datos.</strong> Tu entrenador o entrenadora es el responsable de tus datos: decide para qué se
-        usan dentro del seguimiento que te ofrece. GT Coach es la plataforma que usa para ese seguimiento; la gestiona{' '}
+        usan dentro del seguimiento que te ofrece. Pauta Coach es la plataforma que usa para ese seguimiento; la gestiona{' '}
         {HOLDER.name} ({HOLDER.id}), que actúa como encargado del tratamiento por cuenta de tu entrenador. Contacto de privacidad:{' '}
         {HOLDER.email}.
       </p>
@@ -41,7 +41,7 @@ function Privacy() {
       </p>
       <p>
         <strong>Quién ve tus datos.</strong> Tu entrenador asignado, y el gestor del gimnasio solo para asignarte un entrenador. El
-        titular de GT Coach puede acceder técnicamente para mantener el servicio, con deber de confidencialidad. Nadie más.
+        titular de Pauta Coach puede acceder técnicamente para mantener el servicio, con deber de confidencialidad. Nadie más.
       </p>
       <p>
         <strong>Dónde se guardan.</strong> En un servidor situado en España. Si tu entrenador está fuera de la Unión Europea, verá
@@ -63,7 +63,7 @@ function Privacy() {
         la Agencia Española de Protección de Datos (aepd.es).
       </p>
       <p>
-        <strong>Edad.</strong> GT Coach es solo para mayores de 18 años.
+        <strong>Edad.</strong> Pauta Coach es solo para mayores de 18 años.
       </p>
       <p>
         <strong>Seguridad.</strong> Conexión cifrada, contraseñas cifradas, acceso de administración restringido y copias de
@@ -81,7 +81,7 @@ function Terms() {
   return (
     <ol>
       <li>
-        <strong>Qué es GT Coach.</strong> Una plataforma gratuita para que entrenadores independientes hagan el seguimiento de sus
+        <strong>Qué es Pauta Coach.</strong> Una plataforma gratuita para que entrenadores independientes hagan el seguimiento de sus
         clientes: diario de comidas, dietas asignadas, rutinas, peso, medidas, actividad e informes. La gestiona {HOLDER.name} (
         {HOLDER.email}).
       </li>
@@ -90,7 +90,7 @@ function Terms() {
         personal: no compartas tu contraseña.
       </li>
       <li>
-        <strong>No es consejo médico.</strong> GT Coach sirve para registrar y seguir datos; no diagnostica, no trata enfermedades y
+        <strong>No es consejo médico.</strong> Pauta Coach sirve para registrar y seguir datos; no diagnostica, no trata enfermedades y
         no sustituye a un médico ni a un dietista-nutricionista. Si tienes una enfermedad, estás embarazada, tomas medicación o
         tienes un trastorno de la conducta alimentaria, consulta a un profesional sanitario antes de seguir una dieta o un plan de
         entrenamiento.
@@ -111,7 +111,7 @@ function Terms() {
         etiqueta del producto.
       </li>
       <li>
-        <strong>Software libre.</strong> GT Coach está basado en wger y su código se publica con la licencia AGPL-3.0 (
+        <strong>Software libre.</strong> Pauta Coach está basado en wger y su código se publica con la licencia AGPL-3.0 (
         <a href={SOURCE_URL}>web</a>, <a href={SERVER_SOURCE_URL}>servidor</a>). Se ofrece «tal cual», sin garantía de ningún tipo.
       </li>
       <li>
@@ -141,7 +141,7 @@ function Notice() {
         <strong>Sitio:</strong> {HOLDER.site}.
       </p>
       <p>
-        GT Coach es un servicio gratuito, sin publicidad, basado en el software libre wger (AGPL-3.0). Código fuente:{' '}
+        Pauta Coach es un servicio gratuito, sin publicidad, basado en el software libre wger (AGPL-3.0). Código fuente:{' '}
         <a href={SOURCE_URL}>web</a> y <a href={SERVER_SOURCE_URL}>servidor</a>.
       </p>
       <p>
