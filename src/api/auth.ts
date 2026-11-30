@@ -75,6 +75,12 @@ export function subscribeSession(listener: () => void): () => void {
   return () => sessionListeners.delete(listener);
 }
 
+// Another tab signing out removes the refresh token: follow it.
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (e.key === REFRESH_KEY && !e.newValue && accessToken !== null) logout();
+  });
+
 export function logout() {
   accessToken = null;
   writeRefresh(null);
@@ -90,7 +96,11 @@ export function hasSession(): boolean {
 export function refreshAccess(): Promise<string | null> {
   if (refreshing) return refreshing;
   const refresh = readRefresh();
-  if (!refresh) return Promise.resolve(null);
+  if (!refresh) {
+    // Signed out elsewhere (another tab, cleared site data): end it here too.
+    if (accessToken !== null || sessionListeners.size) logout();
+    return Promise.resolve(null);
+  }
   refreshing = (async () => {
     try {
       const res = await fetch('/allauth/app/v1/tokens/refresh', {

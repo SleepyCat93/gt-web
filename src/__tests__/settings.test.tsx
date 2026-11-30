@@ -138,3 +138,16 @@ it('sends any page to the login when the session ends', async () => {
   act(() => logout());
   expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
 });
+
+it('goes to the login when another tab signs out', async () => {
+  wger();
+  await login('cliente1', '123456');
+  renderSettings();
+  await screen.findByRole('form', { name: 'Perfil' });
+  const { act } = await import('@testing-library/react');
+  act(() => {
+    localStorage.removeItem('gt.refresh');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'gt.refresh', newValue: null }));
+  });
+  expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
+});
