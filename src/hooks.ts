@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { getActingAs, subscribeActingAs } from './api/acting';
-import { listMyClients } from './api/coach';
+import { listGymMembers, listMyClients } from './api/coach';
 import { getClientGoal } from './api/profile';
 import { ensureDiary, getDayLog, getIngredient, getRangeLog, listSavedMeals, type Goals, type Ingredient } from './api/nutrition';
 import { dayString } from './lib/date';
@@ -87,4 +87,9 @@ export function useGoals(): Goals | undefined {
   const goals = diary.data?.goals;
   if (!goals) return undefined;
   return activity.data?.use_macros === false ? { ...goals, protein: null, carbohydrates: null, fat: null } : goals;
+}
+
+/** The gym's users; null for users who are not gym managers. */
+export function useGymMembers() {
+  return useQuery({ queryKey: ['gym-members'], queryFn: listGymMembers, staleTime: 60_000 });
 }

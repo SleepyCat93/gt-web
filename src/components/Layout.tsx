@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { setActingAs } from '../api/acting';
-import { useActingAs, useMyClients } from '../hooks';
+import { useActingAs, useGymMembers, useMyClients } from '../hooks';
 
 export const SECTIONS = [
   { to: '/', label: 'Diario', icon: '📓' },
@@ -19,6 +19,8 @@ const COACH = [
   { to: '/clientes', label: 'Clientes', icon: '👥' },
   { to: '/dietas', label: 'Dietas', icon: '📋' },
 ];
+
+const MANAGER = { to: '/equipo', label: 'Equipo', icon: '🗂️' };
 
 /** How many sections fit in the phone's bottom bar before «Más». */
 const PHONE_SLOTS = 4;
@@ -46,11 +48,17 @@ export default function Layout() {
   }, [location.pathname]);
   const acting = useActingAs();
   const clients = useMyClients();
+  const members = useGymMembers();
   const qc = useQueryClient();
   const navigate = useNavigate();
   // Trainers get «Clientes»; the server says who is one.
   // While working as a client the trainer's own library would only confuse.
-  const sections = clients.data ? [...SECTIONS, ...(acting ? COACH.slice(0, 1) : COACH)] : SECTIONS;
+  // Gym managers get «Equipo» to assign clients to trainers.
+  const sections = [
+    ...SECTIONS,
+    ...(clients.data ? (acting ? COACH.slice(0, 1) : COACH) : []),
+    ...(members.data && !acting ? [MANAGER] : []),
+  ];
   const rest = sections.slice(PHONE_SLOTS);
   const inRest = rest.some((s) => s.to === location.pathname);
 
