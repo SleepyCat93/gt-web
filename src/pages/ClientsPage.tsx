@@ -46,6 +46,8 @@ export default function ClientsPage() {
                   </span>
                   {current ? (
                     <span className="muted small">Trabajando ahora</span>
+                  ) : c.client_consented === false ? (
+                    <span className="muted small">Aún no ha aceptado la privacidad</span>
                   ) : (
                     <button className="small" aria-label={`Trabajar como ${name}`} onClick={() => workAs(c.client, name)}>
                       Trabajar como

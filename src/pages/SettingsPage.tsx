@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logout } from '../api/auth';
+import { deleteAccount, WrongPassword } from '../api/consent';
+import { collectMyData, downloadJson } from '../api/export';
 import { ApiError } from '../api/client';
 import { updateGoals, type Goals } from '../api/nutrition';
 import {
@@ -371,6 +373,89 @@ function PasswordCard({ username }: { username: string }) {
   );
 }
 
+/** Rights of access and erasure: download everything, or delete the account. */
+function MyDataCard({ username }: { username: string }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [password, setPassword] = useState('');
+  const download = useMutation({
+    mutationFn: async () => downloadJson(await collectMyData(), `gt-coach-${username}-${dayString()}.json`),
+  });
+  const remove = useMutation({
+    mutationFn: () => deleteAccount(password),
+    onSuccess: () => {
+      qc.clear();
+      navigate('/login', { replace: true, state: { deleted: true } });
+    },
+  });
+
+  return (
+    <section className="card" aria-label="Tus datos">
+      <h2 className="section-title">Tus datos</h2>
+      <p className="muted small">
+        Puedes descargar todo lo que guardamos de ti o borrar tu cuenta. Borrarla retira tu consentimiento y elimina tus datos; no
+        se puede deshacer. Más en la <Link to="/privacidad">política de privacidad</Link>.
+      </p>
+      <div className="row">
+        <button type="button" className="ghost" onClick={() => download.mutate()} disabled={download.isPending}>
+          {download.isPending ? 'Preparando…' : 'Descargar mis datos'}
+        </button>
+        {!confirming && (
+          <button type="button" className="ghost danger" onClick={() => setConfirming(true)}>
+            Borrar mi cuenta
+          </button>
+        )}
+      </div>
+      {download.isSuccess && (
+        <p className="muted small" role="status">
+          Descargado.
+        </p>
+      )}
+      {download.isError && (
+        <p className="error" role="alert">
+          No se pudieron reunir tus datos. Prueba otra vez.
+        </p>
+      )}
+      {confirming && (
+        <form
+          aria-label="Borrar mi cuenta"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (password) remove.mutate();
+          }}
+        >
+          <p>Se borrarán tu cuenta, tu diario, tus pesos, medidas y entrenamientos. Escribe tu contraseña para confirmarlo.</p>
+          <label>
+            Contraseña
+            <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          {remove.isError && (
+            <p className="error" role="alert">
+              {remove.error instanceof WrongPassword ? remove.error.message : 'No se pudo borrar la cuenta. Prueba otra vez.'}
+            </p>
+          )}
+          <div className="row">
+            <button type="submit" className="danger" disabled={!password || remove.isPending}>
+              Borrar definitivamente
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                setConfirming(false);
+                setPassword('');
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
 /** Profile, daily targets, password and sign-out. */
 export default function SettingsPage() {
   const navigate = useNavigate();
@@ -404,6 +489,7 @@ export default function SettingsPage() {
         />
       )}
       {!acting && profile.data && <PasswordCard username={profile.data.username} />}
+      {!acting && profile.data && <MyDataCard username={profile.data.username} />}
       {!acting && (
         <section className="card">
           <button

@@ -90,7 +90,7 @@ it('creates a routine that fits in the week and then adds days', async () => {
   await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt('/ejercicios/rutina/nueva');
-  await user.type(screen.getByLabelText('Nombre'), 'Fuerza');
+  await user.type(await screen.findByLabelText('Nombre'), 'Fuerza');
   await user.clear(screen.getByLabelText('Empieza'));
   await user.type(screen.getByLabelText('Empieza'), '2026-11-30');
   await user.clear(screen.getByLabelText('Semanas'));

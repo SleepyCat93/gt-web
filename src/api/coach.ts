@@ -9,6 +9,8 @@ export interface Client {
   client_username: string;
   client_first_name: string;
   client_last_name: string;
+  /** false until the client accepts the privacy terms; missing on servers without consent. */
+  client_consented?: boolean;
 }
 
 export function clientName(c: Client): string {

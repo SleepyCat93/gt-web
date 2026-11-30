@@ -2,7 +2,7 @@ import { AuthError, getAccess, refreshAccess } from './auth';
 import { getActingAs } from './acting';
 
 /** Requests that are always the trainer's own, never the client's. */
-const OWN_PATHS = ['/api/v2/trainer-client/'];
+const OWN_PATHS = ['/api/v2/trainer-client/', '/api/v2/consent/', '/api/v2/account-delete/'];
 
 /** A non-2xx answer from wger, with its status and JSON body when there is one. */
 export class ApiError extends Error {

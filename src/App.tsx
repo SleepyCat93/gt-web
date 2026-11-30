@@ -17,6 +17,8 @@ import ReportsPage from './pages/ReportsPage';
 import TeamPage from './pages/TeamPage';
 import Layout from './components/Layout';
 import Footer from './components/Footer';
+import ConsentGate from './components/ConsentGate';
+import LegalPage from './pages/LegalPage';
 
 function RequireSession({ children }: { children: JSX.Element }) {
   const location = useLocation();
@@ -32,10 +34,15 @@ export default function App() {
       <main className="content">
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/privacidad" element={<LegalPage doc="privacidad" />} />
+          <Route path="/condiciones" element={<LegalPage doc="condiciones" />} />
+          <Route path="/aviso-legal" element={<LegalPage doc="aviso-legal" />} />
           <Route
             element={
               <RequireSession>
-                <Layout />
+                <ConsentGate>
+                  <Layout />
+                </ConsentGate>
               </RequireSession>
             }
           >

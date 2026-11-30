@@ -152,3 +152,9 @@ a.button-link { font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--bor
 .bar-fill.a { background: var(--series); }
 .activity .macro + .macro { margin-top: 8px; }
 .chart .ref-label { paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; font-weight: 600; }
+.legal { max-width: 720px; line-height: 1.5; }
+.legal h1 { font-size: 1.4rem; }
+.legal li { margin-bottom: 6px; }
+.consent h1 { font-size: 1.3rem; margin-top: 0; }
+.consent .check { align-items: flex-start; }
+.consent .check input { margin-top: 4px; }

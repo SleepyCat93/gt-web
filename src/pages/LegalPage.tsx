@@ -1,0 +1,175 @@
+import { Link } from 'react-router-dom';
+import { HOLDER, TERMS_DATE, TERMS_VERSION } from '../legal/holder';
+import { SERVER_SOURCE_URL, SOURCE_URL } from '../components/Footer';
+
+export type LegalDoc = 'privacidad' | 'condiciones' | 'aviso-legal';
+
+const TITLES: Record<LegalDoc, string> = {
+  privacidad: 'Política de privacidad',
+  condiciones: 'Condiciones de uso',
+  'aviso-legal': 'Aviso legal',
+};
+
+function Privacy() {
+  return (
+    <>
+      <p>
+        <strong>Quién trata tus datos.</strong> Tu entrenador o entrenadora es el responsable de tus datos: decide para qué se
+        usan dentro del seguimiento que te ofrece. GT Coach es la plataforma que usa para ese seguimiento; la gestiona{' '}
+        {HOLDER.name} ({HOLDER.id}), que actúa como encargado del tratamiento por cuenta de tu entrenador. Contacto de privacidad:{' '}
+        {HOLDER.email}.
+      </p>
+      <p>
+        <strong>Qué datos tratamos.</strong>
+      </p>
+      <ul>
+        <li>Cuenta: nombre de usuario, correo, contraseña (guardada cifrada) y zona horaria.</li>
+        <li>Perfil: fecha de nacimiento, sexo y altura, si los das.</li>
+        <li>
+          Datos de salud: peso, medidas corporales, comidas y alimentos, entrenamientos, pasos y minutos de cardio, y los objetivos
+          que te pone tu entrenador.
+        </li>
+        <li>Datos técnicos: registros de acceso del servidor, durante 30 días, por seguridad.</li>
+      </ul>
+      <p>
+        <strong>Para qué.</strong> Solo para que tú y tu entrenador hagáis el seguimiento de tu alimentación y tu entrenamiento. No
+        usamos tus datos para publicidad, no los vendemos y no hacemos perfiles automáticos con efectos sobre ti.
+      </p>
+      <p>
+        <strong>Base legal.</strong> Tu consentimiento explícito para tratar datos de salud (artículo 9.2.a del RGPD). Puedes
+        retirarlo cuando quieras borrando tu cuenta desde Ajustes. Retirarlo no afecta a lo tratado antes.
+      </p>
+      <p>
+        <strong>Quién ve tus datos.</strong> Tu entrenador asignado, y el gestor del gimnasio solo para asignarte un entrenador. El
+        titular de GT Coach puede acceder técnicamente para mantener el servicio, con deber de confidencialidad. Nadie más.
+      </p>
+      <p>
+        <strong>Dónde se guardan.</strong> En un servidor situado en España. Si tu entrenador está fuera de la Unión Europea, verá
+        tus datos desde allí; al aceptar el consentimiento autorizas esa transferencia, sabiendo que ese país puede no ofrecer la
+        misma protección que la UE (artículo 49.1.a del RGPD).
+      </p>
+      <p>
+        <strong>Servicios externos.</strong> Al buscar un alimento por código de barras, el servidor consulta Open Food Facts y USDA
+        FoodData Central enviando solo el código, nunca datos tuyos.
+      </p>
+      <p>
+        <strong>Cuánto tiempo.</strong> Mientras tengas cuenta. Si la borras, tus datos se eliminan al momento del servidor y de las
+        copias de seguridad cuando caduquen, en un máximo de 30 días. Las cuentas sin actividad durante 12 meses se borran tras
+        avisarte.
+      </p>
+      <p>
+        <strong>Tus derechos.</strong> Acceder, rectificar, borrar, oponerte, limitar el tratamiento y llevarte tus datos. Puedes
+        descargar tus datos y borrar tu cuenta desde Ajustes, o escribir a {HOLDER.email}. Si no estás conforme, puedes reclamar ante
+        la Agencia Española de Protección de Datos (aepd.es).
+      </p>
+      <p>
+        <strong>Edad.</strong> GT Coach es solo para mayores de 18 años.
+      </p>
+      <p>
+        <strong>Seguridad.</strong> Conexión cifrada, contraseñas cifradas, acceso de administración restringido y copias de
+        seguridad cifradas. Si hubiera una brecha que afecte a tus datos, te avisaremos como marca la ley.
+      </p>
+      <p>
+        <strong>Cambios.</strong> Si cambia esta política te lo diremos en la app y, si afecta al consentimiento, te lo pediremos de
+        nuevo.
+      </p>
+    </>
+  );
+}
+
+function Terms() {
+  return (
+    <ol>
+      <li>
+        <strong>Qué es GT Coach.</strong> Una plataforma gratuita para que entrenadores independientes hagan el seguimiento de sus
+        clientes: diario de comidas, dietas asignadas, rutinas, peso, medidas, actividad e informes. La gestiona {HOLDER.name} (
+        {HOLDER.email}).
+      </li>
+      <li>
+        <strong>Quién puede usarla.</strong> Mayores de 18 años con una cuenta creada por el gestor del gimnasio. La cuenta es
+        personal: no compartas tu contraseña.
+      </li>
+      <li>
+        <strong>No es consejo médico.</strong> GT Coach sirve para registrar y seguir datos; no diagnostica, no trata enfermedades y
+        no sustituye a un médico ni a un dietista-nutricionista. Si tienes una enfermedad, estás embarazada, tomas medicación o
+        tienes un trastorno de la conducta alimentaria, consulta a un profesional sanitario antes de seguir una dieta o un plan de
+        entrenamiento.
+      </li>
+      <li>
+        <strong>Los entrenadores.</strong> Cada entrenador trabaja por su cuenta y es el único responsable de sus planes, dietas y
+        consejos. Los entrenadores sin titulación de dietista-nutricionista solo pueden proponer pautas para personas sanas con
+        objetivos de rendimiento o composición corporal, y deben derivar a un profesional sanitario cuando haya una enfermedad. GT
+        Coach no supervisa sus consejos.
+      </li>
+      <li>
+        <strong>Uso aceptable.</strong> No intentes acceder a datos de otras personas, atacar el servicio ni usarlo para algo
+        ilegal. Podemos suspender una cuenta que lo haga.
+      </li>
+      <li>
+        <strong>Alimentos y ejercicios.</strong> Los datos de alimentos vienen de Open Food Facts (ODbL), USDA FoodData Central
+        (dominio público) y los propios usuarios, y los ejercicios de wger (CC-BY-SA 4.0). Pueden tener errores: compruébalos con la
+        etiqueta del producto.
+      </li>
+      <li>
+        <strong>Software libre.</strong> GT Coach está basado en wger y su código se publica con la licencia AGPL-3.0 (
+        <a href={SOURCE_URL}>web</a>, <a href={SERVER_SOURCE_URL}>servidor</a>). Se ofrece «tal cual», sin garantía de ningún tipo.
+      </li>
+      <li>
+        <strong>Disponibilidad.</strong> Es un servicio gratuito en fase piloto: puede tener cortes, cambios o terminar. Si se
+        cierra, avisaremos con al menos 30 días para que puedas descargar tus datos.
+      </li>
+      <li>
+        <strong>Baja.</strong> Puedes borrar tu cuenta cuando quieras desde Ajustes.
+      </li>
+      <li>
+        <strong>Responsabilidad.</strong> En la medida que permita la ley, el titular no responde de los daños derivados de los
+        consejos de los entrenadores ni de errores en los datos de alimentos.
+      </li>
+      <li>
+        <strong>Ley aplicable.</strong> Ley española. Si eres consumidor, conservas los derechos que te dé la ley de tu país de
+        residencia.
+      </li>
+    </ol>
+  );
+}
+
+function Notice() {
+  return (
+    <>
+      <p>
+        <strong>Titular:</strong> {HOLDER.name}, {HOLDER.id}. <strong>Contacto:</strong> {HOLDER.email}.{' '}
+        <strong>Sitio:</strong> {HOLDER.site}.
+      </p>
+      <p>
+        GT Coach es un servicio gratuito, sin publicidad, basado en el software libre wger (AGPL-3.0). Código fuente:{' '}
+        <a href={SOURCE_URL}>web</a> y <a href={SERVER_SOURCE_URL}>servidor</a>.
+      </p>
+      <p>
+        <strong>Cookies:</strong> este sitio no usa cookies de análisis ni de publicidad. Solo guarda en tu navegador la sesión
+        iniciada, necesaria para que funcione.
+      </p>
+      <p>
+        <strong>Créditos:</strong> alimentos de Open Food Facts (ODbL) y USDA FoodData Central (dominio público); ejercicios de
+        wger.de (CC-BY-SA 4.0).
+      </p>
+    </>
+  );
+}
+
+/** Public legal texts: readable without signing in (they are linked from the login and the app stores). */
+export default function LegalPage({ doc }: { doc: LegalDoc }) {
+  return (
+    <article className="legal">
+      <p className="small">
+        <Link to="/">‹ Volver</Link>
+      </p>
+      <h1>{TITLES[doc]}</h1>
+      <p className="muted small">
+        Versión {TERMS_VERSION}, {TERMS_DATE}.
+      </p>
+      {doc === 'privacidad' && <Privacy />}
+      {doc === 'condiciones' && <Terms />}
+      {doc === 'aviso-legal' && <Notice />}
+    </article>
+  );
+}
