@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { foodLogsBetween, weightsSince, workoutLogsSince } from '../api/reports';
 import { useDiary, useIngredients } from '../hooks';
@@ -45,7 +45,10 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 
 /** Progress over a period: weight, kcal per day against the goal, and training per week. */
 export default function ReportsPage() {
-  const [period, setPeriod] = useState<Period>('4s');
+  // The period lives in the URL, so going back from a day keeps it.
+  const [params, setParams] = useSearchParams();
+  const period: Period = PERIODS.some((p) => p.id === params.get('periodo')) ? (params.get('periodo') as Period) : '4s';
+  const setPeriod = (p: Period) => setParams(p === '4s' ? {} : { periodo: p }, { replace: true });
   const today = dayString();
   const from = periodStart(period, today);
   const daily = PERIODS.find((p) => p.id === period)!.days <= 91;

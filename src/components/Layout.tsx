@@ -39,7 +39,11 @@ function Item({ s }: { s: { to: string; label: string; icon: string } }) {
 export default function Layout() {
   const [more, setMore] = useState(false);
   const location = useLocation();
-  useEffect(() => setMore(false), [location.pathname]);
+  useEffect(() => {
+    setMore(false);
+    // A new section opens at the top, not at the scroll of the previous one.
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
   const acting = useActingAs();
   const clients = useMyClients();
   const qc = useQueryClient();

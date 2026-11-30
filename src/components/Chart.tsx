@@ -87,7 +87,7 @@ function Frame({
       ) : (
         <>
           <p className="readout" aria-live="polite">
-            <strong>{format(data[shown].value)}</strong> <span className="muted small">{label(data[shown].day)}</span>
+            <strong>{format(data[shown].value)}</strong> <span className="muted small nowrap">{label(data[shown].day)}</span>
             {link && (
               <Link className="readout-link small" to={link.to(data[shown].day)}>
                 {link.label} ›
@@ -163,7 +163,7 @@ function nearest(e: PointerEvent<SVGSVGElement> | MouseEvent<SVGSVGElement>, n: 
 }
 
 /**
- * Mouse: hovering picks the point and a click opens it. Touch and pen: a tap
+ * Mouse: hovering picks the point (it stays picked, so the readout link can be reached) and a click opens it. Touch and pen: a tap
  * picks it and keeps it picked, so the link in the readout can be tapped.
  */
 function pointer(
@@ -176,7 +176,6 @@ function pointer(
   return {
     onPointerMove: (e: PointerEvent<SVGSVGElement>) => e.pointerType === 'mouse' && pick(nearest(e, data.length, xOf)),
     onPointerDown: (e: PointerEvent<SVGSVGElement>) => pick(nearest(e, data.length, xOf)),
-    onPointerLeave: (e: PointerEvent<SVGSVGElement>) => e.pointerType === 'mouse' && pick(null),
     onClick: (e: MouseEvent<SVGSVGElement>) => {
       const pe = e.nativeEvent as globalThis.PointerEvent;
       if (link && (pe.pointerType === 'mouse' || pe.pointerType === undefined) && e.detail > 0)

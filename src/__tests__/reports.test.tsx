@@ -136,6 +136,7 @@ it('shows weight, kcal against the goal and training for the chosen period', asy
 
   await user.click(screen.getByRole('button', { name: '6 meses' }));
   expect(await screen.findByRole('region', { name: 'Kcal: media de cada semana' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '6 meses' })).toHaveAttribute('aria-pressed', 'true');
   const from = periodStart('6m', today);
   await waitFor(() => expect(calls.some((c) => c.url.includes(`/api/v2/weightentry/?ordering=date&date__gte=${from}`))).toBe(true));
 });
@@ -158,4 +159,18 @@ it('opens the diary on the day of the bar clicked with the mouse', async () => {
   await user.click(within(kcal).getByRole('img'));
   expect(await screen.findByRole('region', { name: 'Desayuno' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Informes' })).not.toBeInTheDocument();
+});
+
+it('opens on the period given in the URL', async () => {
+  wger();
+  await login('cliente1', '123456');
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/informes?periodo=3m']}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('button', { name: '3 meses' })).toHaveAttribute('aria-pressed', 'true');
 });
