@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import ExercisePicker from '../components/ExercisePicker';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -172,12 +172,16 @@ function ExerciseCard({
 export default function ExercisesPage() {
   const qc = useQueryClient();
   const today = dayString();
-  const [selected, setSelected] = useState(today);
+  // Reports link here with ?day=YYYY-MM-DD.
+  const [params] = useSearchParams();
+  const asked = params.get('day');
+  const [startDay] = useState(asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today);
+  const [selected, setSelected] = useState(startDay);
   const [chosen, setChosen] = useState<number | null>(null);
 
   const routines = useQuery({ queryKey: ['routines'], queryFn: listRoutines });
   const routine =
-    routines.data?.find((r) => r.id === chosen) ?? (routines.data ? currentRoutine(routines.data, today) : null);
+    routines.data?.find((r) => r.id === chosen) ?? (routines.data ? currentRoutine(routines.data, startDay) : null);
 
   const days = useQuery({
     queryKey: ['routine-days', routine?.id],

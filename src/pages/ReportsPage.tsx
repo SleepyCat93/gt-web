@@ -30,6 +30,9 @@ const dayLabel = (day: string) => {
 };
 const weekLabel = (day: string) => `semana del ${shortDay(day)}`;
 
+const toDiary = { to: (day: string) => `/?day=${day}`, label: 'Abrir en el diario' };
+const toTraining = { to: (day: string) => `/ejercicios?day=${day}`, label: 'Abrir en ejercicios' };
+
 function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="tile">
@@ -103,13 +106,14 @@ export default function ReportsPage() {
         <Tile label="Entrenos" value={`${trainedDays} día${trainedDays === 1 ? '' : 's'}`} note={`${n1(trainedDays / (days / 7))} por semana`} />
       </div>
 
-      <LineChart title="Peso" data={weight} format={kg} label={dayLabel} empty="No hay pesos en este periodo. Se apuntan en Check-In." />
+      <LineChart title="Peso" data={weight} format={kg} label={dayLabel} link={toDiary} empty="No hay pesos en este periodo. Se apuntan en Check-In." />
 
       <BarChart
         title={daily ? 'Kcal por día' : 'Kcal: media de cada semana'}
         data={daily ? perDay.map((d) => ({ day: d.day, value: d.energy })) : weeklyAverage(perDay)}
         format={kcal}
         label={daily ? dayLabel : weekLabel}
+        link={toDiary}
         reference={goal ? { value: goal, label: `objetivo ${r(goal)}` } : null}
         empty="No hay comida apuntada en este periodo."
       />
@@ -125,6 +129,7 @@ export default function ReportsPage() {
         data={training.map((w) => ({ day: w.week, value: w.days }))}
         format={(v) => `${r(v)} día${r(v) === 1 ? '' : 's'}`}
         label={weekLabel}
+        link={toTraining}
         empty="Sin semanas en este periodo."
       />
       <BarChart
@@ -132,6 +137,7 @@ export default function ReportsPage() {
         data={training.map((w) => ({ day: w.week, value: w.volume }))}
         format={(v) => `${r(v).toLocaleString('es-ES')} kg levantados`}
         label={weekLabel}
+        link={toTraining}
         empty="Sin semanas en este periodo."
       />
       <p className="muted small">Volumen = kg × repeticiones de todas las series apuntadas. Las series sin peso no suman.</p>

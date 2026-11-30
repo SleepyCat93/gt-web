@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { shortDay } from '../lib/date';
 
 /**
@@ -19,6 +20,8 @@ interface Props {
   format: (v: number) => string;
   /** How to name one point in the readout and table, e.g. "lunes 30/11" or "semana del 30/11". */
   label?: (day: string) => string;
+  /** Where a point leads, e.g. that day in the diary. A mouse click goes there; a tap picks the point and shows the link. */
+  link?: { to: (day: string) => string; label: string };
   /** A dashed reference line, e.g. the kcal goal. */
   reference?: { value: number; label: string } | null;
   empty: string;
@@ -65,6 +68,7 @@ function Frame({
   format,
   label = shortDay,
   empty,
+  link,
   children,
 }: Props & { children: (width: number, pick: (i: number | null) => void, picked: number | null) => JSX.Element }) {
   const { ref, width } = useWidth();
@@ -84,6 +88,11 @@ function Frame({
         <>
           <p className="readout" aria-live="polite">
             <strong>{format(data[shown].value)}</strong> <span className="muted small">{label(data[shown].day)}</span>
+            {link && (
+              <Link className="readout-link small" to={link.to(data[shown].day)}>
+                {link.label} ›
+              </Link>
+            )}
           </p>
           <div ref={ref} className="chart-box">
             {children(width, setPicked, picked)}
@@ -145,16 +154,41 @@ function Axes({ width, yt, y, data, xOf, label }: { width: number; yt: number[];
   );
 }
 
-function nearest(e: PointerEvent<SVGSVGElement>, n: number, xOf: (i: number) => number): number {
+function nearest(e: PointerEvent<SVGSVGElement> | MouseEvent<SVGSVGElement>, n: number, xOf: (i: number) => number): number {
   const rect = e.currentTarget.getBoundingClientRect();
-  const x = ((e.clientX - rect.left) / (rect.width || 1)) * e.currentTarget.viewBox.baseVal.width;
+  const x = ((e.clientX - rect.left) / (rect.width || 1)) * Number(e.currentTarget.getAttribute('viewBox')?.split(' ')[2] ?? rect.width);
   let best = 0;
   for (let i = 1; i < n; i++) if (Math.abs(xOf(i) - x) < Math.abs(xOf(best) - x)) best = i;
   return best;
 }
 
+/**
+ * Mouse: hovering picks the point and a click opens it. Touch and pen: a tap
+ * picks it and keeps it picked, so the link in the readout can be tapped.
+ */
+function pointer(
+  data: Datum[],
+  xOf: (i: number) => number,
+  pick: (i: number | null) => void,
+  link: Props['link'],
+  navigate: (to: string) => void,
+) {
+  return {
+    onPointerMove: (e: PointerEvent<SVGSVGElement>) => e.pointerType === 'mouse' && pick(nearest(e, data.length, xOf)),
+    onPointerDown: (e: PointerEvent<SVGSVGElement>) => pick(nearest(e, data.length, xOf)),
+    onPointerLeave: (e: PointerEvent<SVGSVGElement>) => e.pointerType === 'mouse' && pick(null),
+    onClick: (e: MouseEvent<SVGSVGElement>) => {
+      const pe = e.nativeEvent as globalThis.PointerEvent;
+      if (link && (pe.pointerType === 'mouse' || pe.pointerType === undefined) && e.detail > 0)
+        navigate(link.to(data[nearest(e, data.length, xOf)].day));
+    },
+    style: link ? { cursor: 'pointer' } : undefined,
+  };
+}
+
 export function LineChart(props: Props) {
   const { data, reference, label = shortDay } = props;
+  const navigate = useNavigate();
   return (
     <Frame {...props}>
       {(width, pick, picked) => {
@@ -169,9 +203,7 @@ export function LineChart(props: Props) {
             height={H}
             role="img"
             aria-label={`${props.title}: ${data.length} puntos`}
-            onPointerMove={(e) => pick(nearest(e, data.length, xOf))}
-            onPointerDown={(e) => pick(nearest(e, data.length, xOf))}
-            onPointerLeave={() => pick(null)}
+            {...pointer(data, xOf, pick, props.link, navigate)}
           >
             <Axes width={width} yt={yt} y={y} data={data} xOf={xOf} label={label} />
             {reference && <line className="ref" x1={PAD.left} x2={width - PAD.right} y1={y(reference.value)} y2={y(reference.value)} />}
@@ -188,6 +220,7 @@ export function LineChart(props: Props) {
 
 export function BarChart(props: Props) {
   const { data, reference, label = shortDay } = props;
+  const navigate = useNavigate();
   return (
     <Frame {...props}>
       {(width, pick, picked) => {
@@ -203,9 +236,7 @@ export function BarChart(props: Props) {
             height={H}
             role="img"
             aria-label={`${props.title}: ${data.length} barras`}
-            onPointerMove={(e) => pick(nearest(e, data.length, xOf))}
-            onPointerDown={(e) => pick(nearest(e, data.length, xOf))}
-            onPointerLeave={() => pick(null)}
+            {...pointer(data, xOf, pick, props.link, navigate)}
           >
             <Axes width={width} yt={yt} y={y} data={data} xOf={xOf} label={label} />
             {data.map((d, i) => {

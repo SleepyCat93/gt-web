@@ -130,8 +130,32 @@ it('shows weight, kcal against the goal and training for the chosen period', asy
   expect(q.get('datetime__lt')).toBe(dayToInstant(addDays(today, 1), '00:00'));
   expect(q.has('datetime__date__gte')).toBe(false);
 
+  // The readout links to that day; a mouse click on the chart opens it too.
+  expect(within(weight).getByRole('link', { name: 'Abrir en el diario ›' })).toHaveAttribute('href', `/?day=${addDays(today, -1)}`);
+  expect(within(volume).getByRole('link', { name: 'Abrir en ejercicios ›' })).toHaveAttribute('href', `/ejercicios?day=${weekOf(today)}`);
+
   await user.click(screen.getByRole('button', { name: '6 meses' }));
   expect(await screen.findByRole('region', { name: 'Kcal: media de cada semana' })).toBeInTheDocument();
   const from = periodStart('6m', today);
   await waitFor(() => expect(calls.some((c) => c.url.includes(`/api/v2/weightentry/?ordering=date&date__gte=${from}`))).toBe(true));
+});
+
+it('opens the diary on the day of the bar clicked with the mouse', async () => {
+  wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/informes']}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const kcal = await screen.findByRole('region', { name: 'Kcal por día' });
+  await waitFor(() => expect(within(kcal).getAllByText('1600 kcal').length).toBeGreaterThan(0));
+  // jsdom has no layout: every click lands on the first bar (yesterday).
+  await user.click(within(kcal).getByRole('img'));
+  expect(await screen.findByRole('region', { name: 'Desayuno' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Informes' })).not.toBeInTheDocument();
 });
