@@ -52,7 +52,7 @@ export default function DietOfDay({
                 <button
                   className={eaten ? 'small check on' : 'ghost small check'}
                   aria-pressed={eaten}
-                  aria-label={eaten ? `Desmarcar ${m.name}` : `Marcar ${m.name} como comida`}
+                  aria-label={eaten ? `Desmarcar ${m.name}` : `Marcar ${m.name} como hecha`}
                   disabled={busy}
                   onClick={() => (eaten ? untick.mutate(mine) : tick.mutate(m))}
                 >

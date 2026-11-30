@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { activeOn, dietLogs, listAssigned } from '../api/diets';
 import DietOfDay from '../components/DietOfDay';
-import { addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
+import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
 import { keys, useDayLog, useDiary, useIngredients, useLoggedDays } from '../hooks';
 import { addDays, dayString, formatDay } from '../lib/date';
 import { grams, itemTotals, sum } from '../lib/nutrients';
@@ -12,6 +12,17 @@ import MacroBar from '../components/MacroBar';
 import MonthCalendar from '../components/MonthCalendar';
 
 const kcal = (n: number) => Math.round(n).toLocaleString('es-ES');
+
+const minutes = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+};
+
+/** The diary section (Desayuno…Cena) whose usual time is closest to a diet meal's time. */
+function sectionFor(time: string | null): string {
+  if (!time) return MEAL_NAMES[0];
+  return [...MEAL_NAMES].sort((a, b) => Math.abs(minutes(MEAL_TIMES[a]) - minutes(time)) - Math.abs(minutes(MEAL_TIMES[b]) - minutes(time)))[0];
+}
 
 function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number);
@@ -80,6 +91,9 @@ export default function DiaryPage() {
     setMonth(d.slice(0, 7));
     window.scrollTo?.({ top: 0, behavior: 'smooth' });
   };
+  // Ticked diet meals also show inside the diary section closest to their time.
+  const dietMealTime = new Map(todays.flatMap((d) => d.meals.map((m) => [m.id, m.time] as const)));
+  const fromDiet = (section: string) => dietItems.filter((l) => sectionFor(dietMealTime.get(l.meal ?? '') ?? null) === section);
   const total = sum([...items, ...dietItems].map((i) => itemTotals(i, ingredients.get(i.ingredient))));
   const goals = diary.data?.goals;
   const macroKcal = total.protein * 4 + total.carbohydrates * 4 + total.fat * 9;
@@ -133,6 +147,7 @@ export default function DiaryPage() {
           meal={meal}
           day={day}
           items={items.filter((i) => i.meal === meal.id)}
+          fromDiet={fromDiet(meal.name)}
           ingredients={ingredients}
           onRemove={(i) => remove.mutate(i)}
         />
@@ -162,12 +177,14 @@ function MealCard({
   meal,
   day,
   items,
+  fromDiet,
   ingredients,
   onRemove,
 }: {
   meal: Meal;
   day: string;
   items: LogItem[];
+  fromDiet: LogItem[];
   ingredients: Map<number, Ingredient>;
   onRemove: (item: LogItem) => void;
 }) {
@@ -175,7 +192,7 @@ function MealCard({
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const [savedAs, setSavedAs] = useState<string | null>(null);
-  const t = sum(items.map((i) => itemTotals(i, ingredients.get(i.ingredient))));
+  const t = sum([...items, ...fromDiet].map((i) => itemTotals(i, ingredients.get(i.ingredient))));
 
   const save = useMutation({
     mutationFn: () =>
@@ -196,7 +213,7 @@ function MealCard({
         <h2>{meal.name}</h2>
         <span className="muted">{kcal(t.energy)} kcal</span>
       </div>
-      {items.length > 0 && (
+      {items.length + fromDiet.length > 0 && (
         <div className="muted small">
           P {Math.round(t.protein)} g · H {Math.round(t.carbohydrates)} g · G {Math.round(t.fat)} g
         </div>
@@ -216,6 +233,21 @@ function MealCard({
               <button className="ghost small" aria-label={`Quitar ${ing?.name ?? 'alimento'}`} onClick={() => onRemove(item)}>
                 ✕
               </button>
+            </li>
+          );
+        })}
+        {fromDiet.map((item) => {
+          const ing = ingredients.get(item.ingredient);
+          return (
+            <li key={item.id}>
+              <div>
+                <div>
+                  {ing?.name ?? '…'} <span className="tag">✓ dieta</span>
+                </div>
+                <div className="muted small">
+                  {Math.round(grams(item, ing))} g · {kcal(itemTotals(item, ing).energy)} kcal
+                </div>
+              </div>
             </li>
           );
         })}

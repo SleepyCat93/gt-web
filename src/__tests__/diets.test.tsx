@@ -127,7 +127,7 @@ it("assigns a library diet to a client: copies it into the client's account with
   await user.clear(within(form).getByLabelText('Hasta'));
   await user.type(within(form).getByLabelText('Hasta'), '2026-12-31');
   await user.click(within(form).getByRole('button', { name: 'Asignar' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('«Definición» asignada a Ana López del 2026-12-01 al 2026-12-31.');
+  expect(await screen.findByRole('status')).toHaveTextContent('«Definición» asignada a Ana López: 1/12 – 31/12.');
 
   const plan = posts(calls, '/api/v2/nutritionplan/')[0];
   expect(plan.body).toEqual({ description: 'Definición', only_logging: false, start: '2026-12-01', end: '2026-12-31' });
@@ -146,7 +146,7 @@ it("shows today's diet in the diary and ticks a meal into the day's totals", asy
   const diet = await screen.findByRole('region', { name: 'Dieta Definición' });
   expect(await within(diet).findByText(/Copos de avena/)).toBeInTheDocument();
   expect(within(diet).getByText(/0\/1/)).toBeInTheDocument();
-  await user.click(within(diet).getByRole('button', { name: 'Marcar Desayuno como comida' }));
+  await user.click(within(diet).getByRole('button', { name: 'Marcar Desayuno como hecha' }));
   await waitFor(() => expect(posts(calls, '/api/v2/nutritiondiary/')).toHaveLength(1));
   expect(posts(calls, '/api/v2/nutritiondiary/')[0].body).toMatchObject({ plan: 'asg1', meal: 'desayuno', ingredient: 60, amount: 75 });
 });
@@ -158,6 +158,10 @@ it('counts ticked diet meals in the day and can untick them', async () => {
   renderAt('/');
   const diet = await screen.findByRole('region', { name: 'Dieta Definición' });
   await waitFor(() => expect(screen.getByTestId('day-kcal')).toHaveTextContent('278'));
+  // The ticked foods also show in the diary section closest to the meal's time.
+  const breakfast = screen.getByRole('region', { name: 'Desayuno' });
+  expect(within(breakfast).getByText('✓ dieta')).toBeInTheDocument();
+  expect(within(breakfast).getByText('278 kcal')).toBeInTheDocument();
   await user.click(within(diet).getByRole('button', { name: 'Desmarcar Desayuno' }));
   await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/nutritiondiary/t1/')).toBe(true));
 });
@@ -182,7 +186,7 @@ it('lists the assigned diets in Alimentos and removes one after a second tap', a
   const user = userEvent.setup();
   renderAt('/alimentos');
   const list = await screen.findByRole('region', { name: 'Dietas asignadas' });
-  expect(within(list).getByText('Del 2026-12-01 al 2026-12-31 · 1 comida')).toBeInTheDocument();
+  expect(within(list).getByText('1/12 – 31/12 · 1 comida')).toBeInTheDocument();
   await user.click(within(list).getByRole('button', { name: 'Quitar la dieta Definición' }));
   await user.click(within(list).getByRole('button', { name: 'Quitar' }));
   await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/nutritionplan/asg1/')).toBe(true));

@@ -5,7 +5,7 @@ import { assignDiet, createDiet, deleteDiet, listLibrary, type Diet } from '../a
 import { clientName } from '../api/coach';
 import { useActingAs, useIngredients, useMyClients } from '../hooks';
 import { itemTotals, sum } from '../lib/nutrients';
-import { addDays, dayString } from '../lib/date';
+import { addDays, dayRange, dayString } from '../lib/date';
 
 function AssignForm({ diet, onDone }: { diet: Diet; onDone: (text: string) => void }) {
   const clients = useMyClients();
@@ -16,7 +16,7 @@ function AssignForm({ diet, onDone }: { diet: Diet; onDone: (text: string) => vo
     mutationFn: () => assignDiet(diet, Number(client), start, end),
     onSuccess: () => {
       const c = clients.data?.find((x) => x.client === client);
-      onDone(`«${diet.name}» asignada a ${c ? clientName(c) : 'tu cliente'} del ${start} al ${end}.`);
+      onDone(`«${diet.name}» asignada a ${c ? clientName(c) : 'tu cliente'}: ${dayRange(start, end)}.`);
     },
   });
 

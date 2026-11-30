@@ -40,7 +40,23 @@ function MealCard({
         <h2>
           {meal.name} <span className="muted small">{meal.time?.slice(0, 5)}</span>
         </h2>
-        <span className="muted small">{r(kcal)} kcal</span>
+        <span className="row">
+          <span className="muted small">{r(kcal)} kcal</span>
+          {confirming ? (
+            <>
+              <button className="small danger" onClick={() => removeMeal.mutate()} disabled={removeMeal.isPending}>
+                Borrar comida
+              </button>
+              <button className="ghost small" onClick={() => setConfirming(false)}>
+                No
+              </button>
+            </>
+          ) : (
+            <button className="ghost small" aria-label={`Borrar ${meal.name}`} onClick={() => setConfirming(true)}>
+              ✕
+            </button>
+          )}
+        </span>
       </div>
       <ul className="results">
         {meal.items.map((i) => {
@@ -61,25 +77,9 @@ function MealCard({
           );
         })}
       </ul>
-      <div className="meal-actions">
-        <button className="add" onClick={onAddFood}>
-          + Añadir alimento
-        </button>
-        {confirming ? (
-          <>
-            <button className="small danger" onClick={() => removeMeal.mutate()} disabled={removeMeal.isPending}>
-              Borrar comida
-            </button>
-            <button className="ghost small" onClick={() => setConfirming(false)}>
-              No
-            </button>
-          </>
-        ) : (
-          <button className="ghost small" aria-label={`Borrar ${meal.name}`} onClick={() => setConfirming(true)}>
-            ✕
-          </button>
-        )}
-      </div>
+      <button className="add" onClick={onAddFood}>
+        + Añadir alimento
+      </button>
     </section>
   );
 }
@@ -108,6 +108,9 @@ export default function DietEditorPage() {
     mutationFn: () => addDietMeal(id, mealName, mealTime),
     onSuccess: () => {
       setMealName('');
+      // The next meal usually comes about three hours later.
+      const [h, m] = mealTime.split(':').map(Number);
+      setMealTime(`${String(Math.min(23, (h || 0) + 3)).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`);
       return refresh();
     },
   });

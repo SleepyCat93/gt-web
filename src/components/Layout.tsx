@@ -45,7 +45,8 @@ export default function Layout() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   // Trainers get «Clientes»; the server says who is one.
-  const sections = clients.data ? [...SECTIONS, ...COACH] : SECTIONS;
+  // While working as a client the trainer's own library would only confuse.
+  const sections = clients.data ? [...SECTIONS, ...(acting ? COACH.slice(0, 1) : COACH)] : SECTIONS;
   const rest = sections.slice(PHONE_SLOTS);
   const inRest = rest.some((s) => s.to === location.pathname);
 

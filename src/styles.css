@@ -116,3 +116,4 @@ button.check { min-width: 40px; font-size: 1rem; }
 button.check.on { background: var(--ok); color: #fff; }
 .assign { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
 a.button-link { font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; }
+.tag { font-size: 0.7rem; padding: 1px 6px; border-radius: 6px; background: var(--ok); color: #fff; vertical-align: middle; }

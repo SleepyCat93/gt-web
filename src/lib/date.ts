@@ -32,3 +32,14 @@ export function formatDay(day: string): string {
   });
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/** "30/11" or "30/11/2027" when the year is not the current one. */
+export function shortDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return y === new Date().getFullYear() ? `${d}/${m}` : `${d}/${m}/${y}`;
+}
+
+/** "30/11 – 6/12" */
+export function dayRange(from: string, to: string): string {
+  return `${shortDay(from)} – ${shortDay(to)}`;
+}

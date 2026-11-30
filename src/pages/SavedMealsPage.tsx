@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createSavedMeal, deleteSavedMeal, type FoodPortion, type Ingredient } from '../api/nutrition';
 import { deleteDiet, listAssigned } from '../api/diets';
+import { dayRange } from '../lib/date';
 import { useQuery } from '@tanstack/react-query';
 import { keys, useIngredients, useSavedMeals } from '../hooks';
 import FoodPicker from '../components/FoodPicker';
@@ -200,7 +201,7 @@ export default function SavedMealsPage() {
                     <strong>{d.name}</strong>
                     <br />
                     <span className="muted small">
-                      Del {d.start} al {d.end} · {d.meals.length} comida{d.meals.length === 1 ? '' : 's'}
+                      {dayRange(d.start ?? '', d.end ?? '')} · {d.meals.length} comida{d.meals.length === 1 ? '' : 's'}
                     </span>
                   </span>
                   {confirmingDiet === d.id ? (
