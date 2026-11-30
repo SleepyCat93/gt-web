@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { activeOn, dietLogs, listAssigned } from '../api/diets';
 import DietOfDay from '../components/DietOfDay';
 import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
-import { keys, useDayLog, useDiary, useIngredients, useLoggedDays } from '../hooks';
+import { keys, useDayLog, useDiary, useGoals, useIngredients, useLoggedDays } from '../hooks';
 import { addDays, dayString, formatDay } from '../lib/date';
 import { grams, itemTotals, sum } from '../lib/nutrients';
 import CalorieRing from '../components/CalorieRing';
@@ -95,7 +95,7 @@ export default function DiaryPage() {
   const dietMealTime = new Map(todays.flatMap((d) => d.meals.map((m) => [m.id, m.time] as const)));
   const fromDiet = (section: string) => dietItems.filter((l) => sectionFor(dietMealTime.get(l.meal ?? '') ?? null) === section);
   const total = sum([...items, ...dietItems].map((i) => itemTotals(i, ingredients.get(i.ingredient))));
-  const goals = diary.data?.goals;
+  const goals = useGoals();
   const macroKcal = total.protein * 4 + total.carbohydrates * 4 + total.fat * 9;
   const share = (k: number) => (macroKcal > 0 ? k / macroKcal : 0);
 

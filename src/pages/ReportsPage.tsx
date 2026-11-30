@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { foodLogsBetween, weightsSince, workoutLogsSince } from '../api/reports';
-import { useDiary, useIngredients } from '../hooks';
+import { useGoals, useIngredients } from '../hooks';
 import { addDays, dayString, shortDay } from '../lib/date';
 import {
   PERIODS,
@@ -56,7 +56,6 @@ export default function ReportsPage() {
   const weights = useQuery({ queryKey: ['report-weights', from], queryFn: () => weightsSince(from) });
   const food = useQuery({ queryKey: ['report-food', from, today], queryFn: () => foodLogsBetween(from, addDays(today, 1)) });
   const workouts = useQuery({ queryKey: ['report-workouts', from], queryFn: () => workoutLogsSince(from) });
-  const diary = useDiary();
   const ids = (food.data ?? []).map((l) => l.ingredient);
   const ingredients = useIngredients(ids);
   const missing = new Set(ids).size - ingredients.size;
@@ -69,9 +68,10 @@ export default function ReportsPage() {
   const weight = allWeight.filter((p) => p.day >= start);
   const weightChange = change(weight);
   const perDay = allDays.filter((d) => d.day >= start);
-  const goal = diary.data?.goals.energy ?? null;
+  const goals = useGoals();
+  const goal = goals?.energy ?? null;
   const goalOf = (k: 'protein' | 'carbohydrates' | 'fat') => {
-    const g = diary.data?.goals[k];
+    const g = goals?.[k];
     return g ? ` (objetivo ${g})` : '';
   };
   const kcalAvg = average(perDay.map((d) => d.energy));

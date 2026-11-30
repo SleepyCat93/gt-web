@@ -215,12 +215,13 @@ function GoalsCard({
     }
     setProblem(null);
     save.mutate({
-      // Without macros the diary shows kcal only, so clear any old ones.
+      // Without macros the diary shows kcal only; the numbers stay saved for
+      // when the trainer works with macros again (without the goals server, clear them).
       g: {
         energy: out.energy,
-        protein: macros ? out.protein : null,
-        carbohydrates: macros ? out.carbohydrates : null,
-        fat: macros ? out.fat : null,
+        protein: macros || activity ? out.protein : null,
+        carbohydrates: macros || activity ? out.carbohydrates : null,
+        fat: macros || activity ? out.fat : null,
       },
       a: activity ? { steps_per_day: out.steps, cardio_minutes_week: out.cardio, use_macros: macros } : null,
     });

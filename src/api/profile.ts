@@ -68,7 +68,8 @@ export async function changePassword(username: string, current: string, next: st
 export interface ClientGoal {
   steps_per_day: number | null;
   cardio_minutes_week: number | null;
-  use_macros: boolean;
+  /** null until the trainer decides. */
+  use_macros: boolean | null;
 }
 
 /** null when the server has no goals endpoint (plain wger). */

@@ -112,12 +112,12 @@ it('lets a trainer working as a client set the goals, but not the profile or the
     body: { steps_per_day: 10000, cardio_minutes_week: 150, use_macros: true },
   });
 
-  // Without macros only kcal stays on the diary plan.
+  // Without macros the fields hide, but the numbers stay saved for later.
   await user.click(within(goals).getByLabelText(/Trabajo con macros/));
   expect(within(goals).queryByLabelText('Hidratos (g)')).not.toBeInTheDocument();
   await user.click(within(goals).getByRole('button', { name: 'Guardar objetivos' }));
   await waitFor(() => expect(sent(calls, 'PATCH', '/api/v2/nutritionplan/diary/')).toHaveLength(2));
-  expect(sent(calls, 'PATCH', '/api/v2/nutritionplan/diary/')[1].body).toEqual({ goal_energy: 2400, goal_protein: null, goal_carbohydrates: null, goal_fat: null });
+  expect(sent(calls, 'PATCH', '/api/v2/nutritionplan/diary/')[1].body).toEqual({ goal_energy: 2400, goal_protein: 170, goal_carbohydrates: 260, goal_fat: 70 });
   expect(sent(calls, 'PATCH', '/api/v2/client-goal/')[1].body).toMatchObject({ use_macros: false });
 });
 
@@ -170,4 +170,30 @@ it('goes to the login when another tab signs out', async () => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'gt.refresh', newValue: null }));
   });
   expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
+});
+
+it('hides macro goals in the diary when the trainer does not use macros', async () => {
+  vi.unstubAllGlobals();
+  fakeFetch((url) => {
+    const p = url.pathname;
+    if (p === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
+    if (p === '/api/v2/trainer-client/') return { status: 403 };
+    if (p === '/api/v2/client-goal/') return { body: { steps_per_day: null, cardio_minutes_week: null, use_macros: false } };
+    if (p === '/api/v2/nutritionplan/')
+      return { body: page([{ id: 'diary', description: 'Diario GT', only_logging: true, goal_energy: 2400, goal_protein: 170, goal_carbohydrates: 260, goal_fat: 70 }]) };
+    if (p === '/api/v2/meal/') return { body: page(MEAL_NAMES.map((name, i) => ({ id: `m${i}`, plan: 'diary', name, time: null }))) };
+    if (p.startsWith('/api/v2/')) return { body: page([]) };
+  });
+  await login('cliente1', '123456');
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('region', { name: 'Desayuno' });
+  await waitFor(() => expect(screen.queryByText(/\/ 170 g/)).not.toBeInTheDocument());
+  expect(screen.queryByText(/170/)).not.toBeInTheDocument();
 });

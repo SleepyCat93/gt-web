@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { getActingAs, subscribeActingAs } from './api/acting';
 import { listMyClients } from './api/coach';
-import { ensureDiary, getDayLog, getIngredient, getRangeLog, listSavedMeals, type Ingredient } from './api/nutrition';
+import { getClientGoal } from './api/profile';
+import { ensureDiary, getDayLog, getIngredient, getRangeLog, listSavedMeals, type Goals, type Ingredient } from './api/nutrition';
 import { dayString } from './lib/date';
 
 export const keys = {
@@ -69,4 +70,21 @@ export function useActingAs() {
 /** The trainer's clients; null for users who are not trainers. */
 export function useMyClients() {
   return useQuery({ queryKey: ['my-clients'], queryFn: listMyClients, staleTime: 60_000 });
+}
+
+/** Steps and cardio goals and the macro choice; null on a server without them. */
+export function useClientGoal() {
+  return useQuery({ queryKey: ['client-goal'], queryFn: getClientGoal, staleTime: 60_000 });
+}
+
+/**
+ * The goals to show: the diary plan's, without the macros when the trainer
+ * said they do not work with them.
+ */
+export function useGoals(): Goals | undefined {
+  const diary = useDiary();
+  const activity = useClientGoal();
+  const goals = diary.data?.goals;
+  if (!goals) return undefined;
+  return activity.data?.use_macros === false ? { ...goals, protein: null, carbohydrates: null, fat: null } : goals;
 }
