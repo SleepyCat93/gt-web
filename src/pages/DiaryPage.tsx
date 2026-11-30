@@ -41,7 +41,7 @@ export default function DiaryPage() {
   const logged = useLoggedDays(diary.data?.planId, month);
   const items = log.data ?? [];
   // Diets the trainer assigned for this day, and what was ticked from them.
-  const assigned = useQuery({ queryKey: ['assigned-diets'], queryFn: listAssigned });
+  const assigned = useQuery({ queryKey: ['assigned-diets'], queryFn: () => listAssigned() });
   const todays = activeOn(assigned.data ?? [], day);
   const ticked = useQuery({
     queryKey: ['diet-logs', day, todays.map((d) => d.id).join(',')],

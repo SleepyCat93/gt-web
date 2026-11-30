@@ -6,6 +6,7 @@ import App from '../App';
 import { login, logout } from '../api/auth';
 import { MEAL_NAMES } from '../api/nutrition';
 import { addDays, dayString } from '../lib/date';
+import { isoWeekday, joinDescription, splitDescription, weekdaysText } from '../api/diets';
 import { fakeFetch, page } from './fakeWger';
 
 const today = dayString();
@@ -17,7 +18,7 @@ const clients = [{ id: 1, client: 21, client_username: 'cliente1', client_first_
 interface Opts {
   coach?: boolean;
   library?: boolean;
-  assigned?: { start: string; end: string } | null;
+  assigned?: { start: string; end: string; description?: string } | null;
   ticked?: boolean;
 }
 
@@ -190,4 +191,68 @@ it('lists the assigned diets in Alimentos and removes one after a second tap', a
   await user.click(within(list).getByRole('button', { name: 'Quitar la dieta Definición' }));
   await user.click(within(list).getByRole('button', { name: 'Quitar' }));
   await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/nutritionplan/asg1/')).toBe(true));
+});
+
+it('keeps the weekdays of an assigned diet in its description', () => {
+  expect(joinDescription('Volumen 1 – Entreno', [5, 1, 3])).toBe('Volumen 1 – Entreno {dias:1,3,5}');
+  expect(joinDescription('Volumen', [1, 2, 3, 4, 5, 6, 7])).toBe('Volumen');
+  expect(joinDescription('Volumen', null)).toBe('Volumen');
+  expect(splitDescription('Volumen 1 – Entreno {dias:1,3,5}')).toEqual({ name: 'Volumen 1 – Entreno', weekdays: [1, 3, 5] });
+  expect(splitDescription('Volumen')).toEqual({ name: 'Volumen', weekdays: null });
+  expect(weekdaysText([1, 3, 5])).toBe('L, X, V');
+  expect(isoWeekday('2026-11-30')).toBe(1);
+  expect(isoWeekday('2026-12-06')).toBe(7);
+});
+
+it('assigns a diet on some weekdays only, and warns when the client already has a diet those days', async () => {
+  const calls = wger({ coach: true, library: true, assigned: { start: '2026-12-01', end: '2026-12-31', description: 'Descanso {dias:2,4,6,7}' } });
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas');
+  const card = await screen.findByRole('region', { name: 'Definición' });
+  await user.click(within(card).getByRole('button', { name: 'Asignar a un cliente' }));
+  const form = within(card).getByRole('form', { name: 'Asignar Definición' });
+  await user.selectOptions(within(form).getByLabelText('Cliente'), '21');
+  await user.clear(within(form).getByLabelText('Desde'));
+  await user.type(within(form).getByLabelText('Desde'), '2026-11-30');
+  await user.clear(within(form).getByLabelText('Hasta'));
+  await user.type(within(form).getByLabelText('Hasta'), '2026-12-27');
+  // Every day at first: clashes with the rest diet.
+  expect(await within(form).findByRole('note')).toHaveTextContent('«Descanso»');
+  for (const d of ['martes', 'jueves', 'sábado', 'domingo']) await user.click(within(form).getByLabelText(d));
+  expect(within(form).queryByRole('note')).not.toBeInTheDocument();
+  expect(within(form).getByText(/Se aplicará 12 días/)).toBeInTheDocument();
+  await user.click(within(form).getByRole('button', { name: 'Asignar' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('«Definición» asignada a Ana López: 30/11 – 27/12 (L, X, V).');
+  expect(posts(calls, '/api/v2/nutritionplan/')[0].body).toEqual({
+    description: 'Definición {dias:1,3,5}',
+    only_logging: false,
+    start: '2026-11-30',
+    end: '2026-12-27',
+  });
+});
+
+it('shows an assigned diet in the diary only on its weekdays', async () => {
+  const wd = isoWeekday(today);
+  const other = (wd % 7) + 1;
+  wger({ assigned: { start: addDays(today, -7), end: addDays(today, 7), description: `Definición {dias:${other}}` } });
+  await login('cliente1', '123456');
+  renderAt('/');
+  await screen.findByRole('region', { name: 'Desayuno' });
+  await waitFor(() => expect(screen.getAllByRole('region', { name: 'Desayuno' }).length).toBeGreaterThan(0));
+  expect(screen.queryByRole('region', { name: 'Dieta Definición' })).not.toBeInTheDocument();
+  logout();
+  wger({ assigned: { start: addDays(today, -7), end: addDays(today, 7), description: `Definición {dias:${other}}` } });
+  await login('cliente1', '123456');
+  renderAt(`/?day=${addDays(today, 1)}`);
+  expect((await screen.findAllByRole('region', { name: 'Dieta Definición' })).length).toBeGreaterThan(0);
+});
+
+it('lists the weekdays of an assigned diet in Alimentos', async () => {
+  wger({ assigned: { start: '2026-12-01', end: '2026-12-31', description: 'Definición {dias:1,3,5}' } });
+  await login('cliente1', '123456');
+  renderAt('/alimentos');
+  const list = await screen.findByRole('region', { name: 'Dietas asignadas' });
+  expect(within(list).getByText('Definición')).toBeInTheDocument();
+  expect(within(list).getByText('1/12 – 31/12 · L, X, V · 1 comida')).toBeInTheDocument();
 });

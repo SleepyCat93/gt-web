@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createSavedMeal, deleteSavedMeal, type FoodPortion, type Ingredient } from '../api/nutrition';
-import { deleteDiet, listAssigned } from '../api/diets';
+import { deleteDiet, listAssigned, weekdaysText } from '../api/diets';
 import { dayRange } from '../lib/date';
 import { useQuery } from '@tanstack/react-query';
 import { keys, useIngredients, useSavedMeals } from '../hooks';
@@ -20,7 +20,7 @@ export default function SavedMealsPage() {
   const qc = useQueryClient();
   const saved = useSavedMeals();
   const ingredients = useIngredients((saved.data ?? []).flatMap((m) => m.items.map((i) => i.ingredient)));
-  const assigned = useQuery({ queryKey: ['assigned-diets'], queryFn: listAssigned });
+  const assigned = useQuery({ queryKey: ['assigned-diets'], queryFn: () => listAssigned() });
   const removeDiet = useMutation({
     mutationFn: deleteDiet,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['assigned-diets'] }),
@@ -201,7 +201,8 @@ export default function SavedMealsPage() {
                     <strong>{d.name}</strong>
                     <br />
                     <span className="muted small">
-                      {dayRange(d.start ?? '', d.end ?? '')} · {d.meals.length} comida{d.meals.length === 1 ? '' : 's'}
+                      {dayRange(d.start ?? '', d.end ?? '')}
+                      {d.weekdays && ` · ${weekdaysText(d.weekdays)}`} · {d.meals.length} comida{d.meals.length === 1 ? '' : 's'}
                     </span>
                   </span>
                   {confirmingDiet === d.id ? (

@@ -1,7 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { assignDiet, createDiet, deleteDiet, listLibrary, type Diet } from '../api/diets';
+import {
+  WEEKDAYS,
+  assignDiet,
+  assignedDays,
+  createDiet,
+  deleteDiet,
+  isActiveOn,
+  listAssigned,
+  listLibrary,
+  weekdaysText,
+  type Diet,
+} from '../api/diets';
 import { clientName } from '../api/coach';
 import { useActingAs, useIngredients, useMyClients } from '../hooks';
 import { itemTotals, sum } from '../lib/nutrients';
@@ -12,17 +23,40 @@ function AssignForm({ diet, onDone }: { diet: Diet; onDone: (text: string) => vo
   const [client, setClient] = useState<number | ''>('');
   const [start, setStart] = useState(dayString());
   const [end, setEnd] = useState(addDays(dayString(), 6));
+  const [days, setDays] = useState<number[]>(WEEKDAYS.map((w) => w.n));
+  const weekdays = days.length === 7 ? null : days;
+  const covered = start <= end ? assignedDays(start, end, weekdays) : [];
+
+  // What the client already has, to warn before doubling up a day.
+  const current = useQuery({
+    queryKey: ['assigned-diets', 'client', client],
+    queryFn: () => listAssigned(Number(client)),
+    enabled: client !== '',
+  });
+  const clashes = (current.data ?? []).filter((d) => covered.some((day) => isActiveOn(d, day)));
+
   const assign = useMutation({
-    mutationFn: () => assignDiet(diet, Number(client), start, end),
+    mutationFn: () => assignDiet(diet, Number(client), start, end, weekdays),
     onSuccess: () => {
       const c = clients.data?.find((x) => x.client === client);
-      onDone(`«${diet.name}» asignada a ${c ? clientName(c) : 'tu cliente'}: ${dayRange(start, end)}.`);
+      const when = weekdays ? ` (${weekdaysText(weekdays)})` : '';
+      onDone(`«${diet.name}» asignada a ${c ? clientName(c) : 'tu cliente'}: ${dayRange(start, end)}${when}.`);
     },
   });
 
+  const toggle = (n: number) => setDays((d) => (d.includes(n) ? d.filter((x) => x !== n) : [...d, n].sort()));
+  const problem =
+    start > end
+      ? 'La fecha final no puede ser anterior a la inicial.'
+      : days.length === 0
+        ? 'Elige al menos un día de la semana.'
+        : covered.length === 0
+          ? 'Ninguno de los días elegidos cae entre esas fechas.'
+          : null;
+
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (client !== '' && start <= end) assign.mutate();
+    if (client !== '' && !problem) assign.mutate();
   }
 
   return (
@@ -48,8 +82,28 @@ function AssignForm({ diet, onDone }: { diet: Diet; onDone: (text: string) => vo
           <input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} />
         </label>
       </div>
-      {start > end && <p className="error small">La fecha final no puede ser anterior a la inicial.</p>}
-      <button type="submit" disabled={client === '' || start > end || assign.isPending}>
+      <fieldset className="weekdays">
+        <legend>Qué días</legend>
+        {WEEKDAYS.map((w) => (
+          <label key={w.n} className={days.includes(w.n) ? 'chip on' : 'chip'} title={w.name}>
+            <input type="checkbox" checked={days.includes(w.n)} onChange={() => toggle(w.n)} aria-label={w.name} />
+            {w.short}
+          </label>
+        ))}
+      </fieldset>
+      <p className="muted small">
+        Para alternar, asigna la dieta de entreno en sus días y la de descanso en el resto. Para un día suelto, pon la misma
+        fecha en Desde y Hasta.
+        {covered.length > 0 && ` Se aplicará ${covered.length} día${covered.length === 1 ? '' : 's'}.`}
+      </p>
+      {problem && <p className="error small">{problem}</p>}
+      {!problem && clashes.length > 0 && (
+        <p className="warn small" role="note">
+          Ojo: ese cliente ya tiene {clashes.map((d) => `«${d.name}»`).join(', ')} en alguno de esos días. Si asignas
+          esta, verá las dos.
+        </p>
+      )}
+      <button type="submit" disabled={client === '' || !!problem || assign.isPending}>
         {assign.isPending ? 'Asignando…' : 'Asignar'}
       </button>
       {assign.isError && <p className="error small">No se pudo asignar la dieta.</p>}

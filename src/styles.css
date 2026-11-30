@@ -117,3 +117,10 @@ button.check.on { background: var(--ok); color: #fff; }
 .assign { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
 a.button-link { font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; }
 .tag { font-size: 0.7rem; padding: 1px 6px; border-radius: 6px; background: var(--ok); color: #fff; vertical-align: middle; }
+.weekdays { border: 0; padding: 0; margin: 8px 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.weekdays legend { font-size: 0.9rem; color: var(--muted); margin-bottom: 4px; padding: 0; }
+.chip { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--border); cursor: pointer; font-weight: 600; flex-direction: row; margin: 0; }
+.chip.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.warn { color: #b45309; }
+@media (prefers-color-scheme: dark) { .warn { color: #fbbf24; } }
