@@ -1,0 +1,130 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { foodLogsBetween, weightsSince, workoutLogsSince } from '../api/reports';
+import { useDiary, useIngredients } from '../hooks';
+import { addDays, dayString, shortDay } from '../lib/date';
+import {
+  PERIODS,
+  average,
+  change,
+  kcalByDay,
+  periodStart,
+  trainingByWeek,
+  weeklyAverage,
+  weightSeries,
+  type Period,
+} from '../lib/reports';
+import { BarChart, LineChart } from '../components/Chart';
+
+const r = Math.round;
+const n1 = (v: number) => v.toLocaleString('es-ES', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const kg = (v: number) => `${n1(v)} kg`;
+const kcal = (v: number) => `${r(v).toLocaleString('es-ES')} kcal`;
+const dayLabel = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  const wd = new Date(y, m - 1, d).toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '');
+  return `${wd} ${shortDay(day)}`;
+};
+const weekLabel = (day: string) => `semana del ${shortDay(day)}`;
+
+function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="tile">
+      <span className="muted small">{label}</span>
+      <strong>{value}</strong>
+      {note && <span className="muted small">{note}</span>}
+    </div>
+  );
+}
+
+/** Progress over a period: weight, kcal per day against the goal, and training per week. */
+export default function ReportsPage() {
+  const [period, setPeriod] = useState<Period>('4s');
+  const today = dayString();
+  const from = periodStart(period, today);
+  const days = PERIODS.find((p) => p.id === period)!.days;
+  const daily = days <= 91;
+
+  const weights = useQuery({ queryKey: ['report-weights', from], queryFn: () => weightsSince(from) });
+  const food = useQuery({ queryKey: ['report-food', from, today], queryFn: () => foodLogsBetween(from, addDays(today, 1)) });
+  const workouts = useQuery({ queryKey: ['report-workouts', from], queryFn: () => workoutLogsSince(from) });
+  const diary = useDiary();
+  const ids = (food.data ?? []).map((l) => l.ingredient);
+  const ingredients = useIngredients(ids);
+  const missing = new Set(ids).size - ingredients.size;
+
+  const weight = weightSeries(weights.data ?? []);
+  const weightChange = change(weight);
+  const perDay = kcalByDay(food.data ?? [], ingredients);
+  const goal = diary.data?.goals.energy ?? null;
+  const kcalAvg = average(perDay.map((d) => d.energy));
+  const macro = (k: 'protein' | 'carbohydrates' | 'fat') => r(average(perDay.map((d) => d[k])) ?? 0);
+  const training = trainingByWeek(workouts.data ?? [], from, today);
+  const trainedDays = training.reduce((a, w) => a + w.days, 0);
+
+  const failed = weights.isError || food.isError || workouts.isError;
+
+  return (
+    <>
+      <header className="topbar">
+        <h1 className="day">Informes</h1>
+      </header>
+      <div className="row periods" role="group" aria-label="Periodo">
+        {PERIODS.map((p) => (
+          <button key={p.id} className={p.id === period ? 'small' : 'ghost small'} aria-pressed={p.id === period} onClick={() => setPeriod(p.id)}>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Del {shortDay(from)} al {shortDay(today)}.</p>
+      {failed && <p className="error">No se pudieron cargar todos los datos. Prueba a recargar.</p>}
+
+      <div className="tiles">
+        <Tile
+          label="Peso"
+          value={weight.length ? kg(weight[weight.length - 1].value) : '—'}
+          note={weightChange === null ? undefined : `${weightChange > 0 ? '+' : ''}${n1(weightChange)} kg en el periodo`}
+        />
+        <Tile
+          label="Media diaria"
+          value={kcalAvg === null ? '—' : kcal(kcalAvg)}
+          note={`${perDay.length} de ${days} días con comida${goal ? ` · objetivo ${kcal(goal)}` : ''}`}
+        />
+        <Tile label="Entrenos" value={`${trainedDays} día${trainedDays === 1 ? '' : 's'}`} note={`${n1(trainedDays / (days / 7))} por semana`} />
+      </div>
+
+      <LineChart title="Peso" data={weight} format={kg} label={dayLabel} empty="No hay pesos en este periodo. Se apuntan en Check-In." />
+
+      <BarChart
+        title={daily ? 'Kcal por día' : 'Kcal: media de cada semana'}
+        data={daily ? perDay.map((d) => ({ day: d.day, value: d.energy })) : weeklyAverage(perDay)}
+        format={kcal}
+        label={daily ? dayLabel : weekLabel}
+        reference={goal ? { value: goal, label: `objetivo ${r(goal)}` } : null}
+        empty="No hay comida apuntada en este periodo."
+      />
+      {perDay.length > 0 && (
+        <p className="muted small macros-avg">
+          Media de los días con comida: proteína {macro('protein')} g · hidratos {macro('carbohydrates')} g · grasa {macro('fat')} g.
+          {missing > 0 && ` Cargando ${missing} alimento${missing === 1 ? '' : 's'}…`}
+        </p>
+      )}
+
+      <BarChart
+        title="Días entrenados por semana"
+        data={training.map((w) => ({ day: w.week, value: w.days }))}
+        format={(v) => `${r(v)} día${r(v) === 1 ? '' : 's'}`}
+        label={weekLabel}
+        empty="Sin semanas en este periodo."
+      />
+      <BarChart
+        title="Volumen por semana"
+        data={training.map((w) => ({ day: w.week, value: w.volume }))}
+        format={(v) => `${r(v).toLocaleString('es-ES')} kg levantados`}
+        label={weekLabel}
+        empty="Sin semanas en este periodo."
+      />
+      <p className="muted small">Volumen = kg × repeticiones de todas las series apuntadas. Las series sin peso no suman.</p>
+    </>
+  );
+}

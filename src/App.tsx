@@ -12,6 +12,7 @@ import ClientsPage from './pages/ClientsPage';
 import RoutineEditorPage from './pages/RoutineEditorPage';
 import DietsPage from './pages/DietsPage';
 import DietEditorPage from './pages/DietEditorPage';
+import ReportsPage from './pages/ReportsPage';
 import Layout from './components/Layout';
 import Footer from './components/Footer';
 
@@ -45,10 +46,7 @@ export default function App() {
             <Route path="/clientes" element={<ClientsPage />} />
             <Route path="/dietas" element={<DietsPage />} />
             <Route path="/dietas/:id" element={<DietEditorPage />} />
-            <Route
-              path="/informes"
-              element={<ComingSoonPage title="Informes" note="Gráficas de peso, kcal por día, medidas y entrenos." />}
-            />
+            <Route path="/informes" element={<ReportsPage />} />
             <Route
               path="/medicacion"
               element={<ComingSoonPage title="Medicación" note="Necesita un módulo nuevo en el servidor." />}
