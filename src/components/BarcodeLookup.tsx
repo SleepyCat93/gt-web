@@ -11,10 +11,13 @@ export default function BarcodeLookup({
   onFound,
   onCreate,
   hint,
+  foundNote,
 }: {
   onFound: (ing: Ingredient) => void;
   onCreate: (code: string) => void;
   hint?: string;
+  /** When given, the found food is announced here, under the code, until the next lookup. */
+  foundNote?: (ing: Ingredient) => string;
 }) {
   const [barcode, setBarcode] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -22,6 +25,7 @@ export default function BarcodeLookup({
   // The code being looked up, and a lookup that failed (network, server busy).
   const [looking, setLooking] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   const lookup = useCallback(
     async (code: string) => {
@@ -29,10 +33,14 @@ export default function BarcodeLookup({
       setScanning(false);
       setMiss(null);
       setFailed(null);
+      setNote(null);
       setLooking(clean);
       try {
         const found = await findByBarcode(clean);
-        if (found) onFound(found);
+        if (found) {
+          if (foundNote) setNote(foundNote(found));
+          onFound(found);
+        }
         else setMiss(clean);
       } catch {
         setFailed(clean);
@@ -40,7 +48,7 @@ export default function BarcodeLookup({
         setLooking(null);
       }
     },
-    [onFound],
+    [onFound, foundNote],
   );
 
   function onBarcodeSubmit(e: FormEvent) {
@@ -72,6 +80,11 @@ export default function BarcodeLookup({
       {looking && (
         <p className="muted" role="status">
           Buscando {looking} en nuestros alimentos y en bases de datos públicas…
+        </p>
+      )}
+      {note && (
+        <p className="muted" role="status">
+          {note}
         </p>
       )}
       {failed && (

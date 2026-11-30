@@ -410,7 +410,10 @@ it('scans a food into the library from Alimentos, without logging it', async () 
   await user.clear(screen.getByLabelText('Código de barras'));
   await user.type(screen.getByLabelText('Código de barras'), '8400000000017');
   await user.click(screen.getByRole('button', { name: 'Buscar' }));
-  await user.click(await screen.findByRole('button', { name: '+ Crear alimento con este código' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos el código 8400000000017');
+  // The note of the previous product goes away with a new lookup.
+  expect(screen.queryByText(/ya está en la biblioteca/)).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '+ Crear alimento con este código' }));
   const form = screen.getByRole('form', { name: 'Nuevo alimento' });
   expect(within(form).getByLabelText('Código de barras')).toHaveValue('8400000000017');
 });

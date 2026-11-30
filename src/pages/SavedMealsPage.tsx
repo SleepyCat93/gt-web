@@ -105,10 +105,9 @@ export default function SavedMealsPage() {
         <>
           <BarcodeLookup
             hint="Escanea un producto para guardarlo en la biblioteca sin apuntarlo en el diario."
-            onFound={(ing) =>
-              setFoodNote(
-                `«${ing.name}»${ing.brand ? ` (${ing.brand})` : ''} ya está en la biblioteca: ${Math.round(Number(ing.energy))} kcal/100 g. Ya lo puedes buscar al añadir comida.`,
-              )
+            onFound={() => setFoodNote(null)}
+            foundNote={(ing) =>
+              `«${ing.name}»${ing.brand ? ` (${ing.brand})` : ''} ya está en la biblioteca: ${Math.round(Number(ing.energy))} kcal/100 g. Ya lo puedes buscar al añadir comida.`
             }
             onCreate={(code) => {
               setFoodNote(null);
