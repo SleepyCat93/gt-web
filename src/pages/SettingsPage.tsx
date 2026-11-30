@@ -380,7 +380,7 @@ function MyDataCard({ username }: { username: string }) {
   const [confirming, setConfirming] = useState(false);
   const [password, setPassword] = useState('');
   const download = useMutation({
-    mutationFn: async () => downloadJson(await collectMyData(), `pauta-coach-${username}-${dayString()}.json`),
+    mutationFn: async () => downloadJson(await collectMyData(), `mis-datos-${username}-${dayString()}.json`),
   });
   const remove = useMutation({
     mutationFn: () => deleteAccount(password),

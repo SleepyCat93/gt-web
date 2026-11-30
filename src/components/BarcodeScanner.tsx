@@ -12,13 +12,49 @@ function detectorCtor(): BarcodeDetectorCtor | undefined {
   return (globalThis as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
 }
 
+/** Reads one video frame; resolves with the code found, or null. */
+type FrameReader = (video: HTMLVideoElement) => Promise<string | null>;
+
+/**
+ * The browser's BarcodeDetector where it exists (Chrome), otherwise ZXing in
+ * JavaScript (the Android app's WebView, Firefox, Safari). ZXing is loaded
+ * only when needed.
+ */
+async function frameReader(): Promise<FrameReader> {
+  const Ctor = detectorCtor();
+  if (Ctor) {
+    const detector = new Ctor({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+    return async (video) => (await detector.detect(video).catch(() => []))[0]?.rawValue ?? null;
+  }
+  const [{ BrowserMultiFormatReader }, { BarcodeFormat, DecodeHintType }] = await Promise.all([
+    import('@zxing/browser'),
+    import('@zxing/library'),
+  ]);
+  const hints = new Map<number, unknown>([
+    [DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]],
+  ]);
+  const reader = new BrowserMultiFormatReader(hints);
+  const canvas = document.createElement('canvas');
+  return async (video) => {
+    if (!video.videoWidth) return null;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d')?.drawImage(video, 0, 0);
+    try {
+      return reader.decodeFromCanvas(canvas).getText();
+    } catch {
+      return null; // nothing in this frame
+    }
+  };
+}
+
 export function cameraScanSupported(): boolean {
-  return detectorCtor() !== undefined && !!navigator.mediaDevices?.getUserMedia;
+  return !!navigator.mediaDevices?.getUserMedia;
 }
 
 /**
- * Camera barcode reader with the browser's BarcodeDetector (Chrome on Android
- * and desktop). Where it is missing, the page offers typing the code instead.
+ * Camera barcode reader. Where there is no camera access, the page offers
+ * typing the code instead.
  */
 export default function BarcodeScanner({
   onCode,
@@ -31,22 +67,20 @@ export default function BarcodeScanner({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const Ctor = detectorCtor();
-    if (!Ctor) return;
     let stream: MediaStream | null = null;
     let stopped = false;
-    const detector = new Ctor({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
 
     (async () => {
       try {
+        const read = await frameReader();
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         if (!video.current || stopped) return;
         video.current.srcObject = stream;
         await video.current.play();
         while (!stopped) {
-          const found = await detector.detect(video.current).catch(() => []);
-          if (found[0]?.rawValue) {
-            onCode(found[0].rawValue);
+          const code = await read(video.current);
+          if (code) {
+            onCode(code);
             return;
           }
           await new Promise((r) => setTimeout(r, 250));

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthError, login } from '../api/auth';
+import { APP_NAME } from '../legal/holder';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ export default function LoginPage() {
 
   return (
     <section className="card login">
-      <h1>Pauta Coach</h1>
+      <h1>{APP_NAME}</h1>
       {(location.state as { deleted?: boolean } | null)?.deleted && (
         <p className="muted" role="status">
           Tu cuenta y tus datos se han borrado.

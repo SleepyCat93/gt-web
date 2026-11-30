@@ -38,3 +38,23 @@ docker run -d --name gt-web --restart unless-stopped \
 
 - Hecho: login (JWT de wger), Diario de hoy (anillo de kcal frente al objetivo, barras de macros, macros por comida, calendario del mes con los días registrados), añadir alimento (búsqueda, código de barras, porciones), quitar con «Deshacer», comidas guardadas (crear, «Guardar como comida» desde el diario y añadirlas en un toque).
 - Siguiente: recientes y frecuentes, búsqueda en vivo si el código no está (Open Food Facts → USDA), check-in de peso y medidas, entrenos, «Mis clientes» del entrenador.
+
+## App Android
+
+La app es esta misma web empaquetada con [Capacitor](https://capacitorjs.com) (MIT). El escáner usa la cámara dentro de la app con [ZXing](https://github.com/zxing-js) (Apache-2.0) cuando no hay `BarcodeDetector`.
+
+Requisitos en el equipo que compila: Node 22, JDK 21 y Android SDK 36.
+
+```bash
+# 1. Dirección del servidor (HTTPS), sin barra final
+export VITE_SERVER_URL=https://servidor.ejemplo.ts.net
+# 2. Compila la web y la copia al proyecto Android
+npm run app:sync
+# 3. APK firmada (la clave de firma NUNCA va al repositorio)
+cd android && ./gradlew assembleRelease
+```
+
+- El identificador `io.github.sleepycat93.coach` no cambia con el nombre: así cada versión se instala encima de la anterior.
+- Firma siempre con la misma clave y publica su huella SHA-256 junto a la APK.
+- AGPL: con cada APK publicada, enlaza el código exacto de esa versión (etiqueta de git).
+- El servidor necesita el fork de wger con CORS para `/allauth/app/` y la cabecera `X-Act-As-User` (rama `gt/app-cors`).

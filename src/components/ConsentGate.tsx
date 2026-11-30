@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { acceptConsent, getConsent, needsConsent } from '../api/consent';
 import { logout } from '../api/auth';
+import { APP_NAME } from '../legal/holder';
 
 /**
  * Asks for the explicit consent to the processing of health data before
@@ -36,7 +37,7 @@ function ConsentForm({ version }: { version: string }) {
     <form className="card consent" aria-label="Consentimiento" onSubmit={onSubmit}>
       <h1>Antes de empezar</h1>
       <p>
-        Pauta Coach guarda datos sobre tu salud (peso, medidas, comidas, entrenamientos y actividad) para que tu entrenador haga tu
+        {APP_NAME} guarda datos sobre tu salud (peso, medidas, comidas, entrenamientos y actividad) para que tu entrenador haga tu
         seguimiento.
       </p>
       <label className="check">
@@ -61,7 +62,7 @@ function ConsentForm({ version }: { version: string }) {
           <Link to="/condiciones" target="_blank">
             condiciones de uso
           </Link>{' '}
-          y entiendo que Pauta Coach no da consejo médico.
+          y entiendo que {APP_NAME} no da consejo médico.
         </span>
       </label>
       <p className="muted small">Puedes retirar el consentimiento y borrar tu cuenta cuando quieras desde Ajustes.</p>

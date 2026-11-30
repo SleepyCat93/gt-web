@@ -1,3 +1,4 @@
+import { serverPath, serverUrl } from './server';
 import { AuthError, getAccess, refreshAccess } from './auth';
 import { getActingAs } from './acting';
 
@@ -36,7 +37,7 @@ async function tokenRejected(res: Response): Promise<boolean> {
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const acting = OWN_PATHS.some((p) => path.startsWith(p)) ? null : getActingAs();
   const send = (token: string | null) =>
-    fetch(path, {
+    fetch(serverUrl(path), {
       ...init,
       // Never send wger's session cookie: with it DRF uses session auth and demands CSRF.
       credentials: 'omit',
@@ -68,19 +69,9 @@ export async function apiAll<T>(path: string, max = 20): Promise<T[]> {
   for (let i = 0; next && i < max; i++) {
     const page: Page<T> = await api<Page<T>>(next);
     out.push(...page.results);
-    next = page.next ? samePath(page.next) : null;
+    next = page.next ? serverPath(page.next) : null;
   }
   return out;
-}
-
-/** wger returns absolute `next` URLs; keep only the path so it goes through the same origin. */
-function samePath(url: string): string {
-  try {
-    const u = new URL(url, window.location.origin);
-    return u.pathname + u.search;
-  } catch {
-    return url;
-  }
 }
 
 /**

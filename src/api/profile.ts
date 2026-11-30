@@ -1,3 +1,4 @@
+import { serverUrl } from './server';
 import { api, ApiError } from './client';
 import { getAccess, login } from './auth';
 
@@ -43,7 +44,7 @@ export class PasswordError extends Error {}
  */
 export async function changePassword(username: string, current: string, next: string): Promise<void> {
   const token = await getAccess();
-  const res = await fetch('/allauth/app/v1/account/password/change', {
+  const res = await fetch(serverUrl('/allauth/app/v1/account/password/change'), {
     method: 'POST',
     credentials: 'omit',
     headers: { 'Content-Type': 'application/json', 'Accept-Language': 'es', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
