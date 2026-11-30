@@ -75,6 +75,8 @@ function wger() {
         body: page([
           { id: 'l1', plan: 'diary', meal: 'm0', ingredient: 60, weight_unit: null, datetime: dayToInstant(addDays(today, -1), '08:00'), amount: '500' },
           { id: 'l2', plan: 'diet', meal: 'x', ingredient: 60, weight_unit: null, datetime: dayToInstant(today, '08:00'), amount: '400' },
+          // Before the period: wger may ignore a filter, so the web drops it too.
+          { id: 'l0', plan: 'diary', meal: 'm0', ingredient: 60, weight_unit: null, datetime: dayToInstant(addDays(today, -90), '08:00'), amount: '900' },
         ]),
       };
     if (p === '/api/v2/workoutlog/')
@@ -116,6 +118,12 @@ it('shows weight, kcal against the goal and training for the chosen period', asy
   const volume = screen.getByRole('region', { name: 'Volumen por semana' });
   expect(within(volume).getAllByText('600 kg levantados').length).toBeGreaterThan(0);
   expect(screen.getAllByText('1 día').length).toBeGreaterThan(1);
+
+  const foodCall = calls.find((c) => c.url.startsWith('/api/v2/nutritiondiary/'))!;
+  const q = new URL(foodCall.url, 'http://x').searchParams;
+  expect(q.get('datetime__gte')).toBe(dayToInstant(periodStart('4s', today), '00:00'));
+  expect(q.get('datetime__lt')).toBe(dayToInstant(addDays(today, 1), '00:00'));
+  expect(q.has('datetime__date__gte')).toBe(false);
 
   await user.click(screen.getByRole('button', { name: '6 meses' }));
   expect(await screen.findByRole('region', { name: 'Kcal: media de cada semana' })).toBeInTheDocument();

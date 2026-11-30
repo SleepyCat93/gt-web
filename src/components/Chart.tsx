@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { shortDay } from '../lib/date';
 
 /**
@@ -27,16 +27,20 @@ interface Props {
 const H = 180;
 const PAD = { top: 12, right: 12, bottom: 24, left: 44 };
 
+/** Width of the chart box, followed as it resizes. A callback ref, because the box appears only once there is data. */
 function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(([e]) => setWidth(Math.max(240, Math.round(e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!el) return;
+    if (el.clientWidth) setWidth(Math.max(240, el.clientWidth));
+    if (typeof ResizeObserver === 'undefined') return;
+    observer.current = new ResizeObserver(([e]) => setWidth(Math.max(240, Math.round(e.contentRect.width))));
+    observer.current.observe(el);
   }, []);
+  useEffect(() => () => observer.current?.disconnect(), []);
   return { ref, width };
 }
 
@@ -65,7 +69,9 @@ function Frame({
 }: Props & { children: (width: number, pick: (i: number | null) => void, picked: number | null) => JSX.Element }) {
   const { ref, width } = useWidth();
   const [picked, setPicked] = useState<number | null>(null);
-  const shown = picked ?? data.length - 1;
+  // Until a point is picked, show the latest one with something in it.
+  const latest = data.reduce((best, d, i) => (d.value ? i : best), data.length - 1);
+  const shown = Math.min(picked ?? latest, data.length - 1);
 
   return (
     <section className="card chart" aria-label={title}>

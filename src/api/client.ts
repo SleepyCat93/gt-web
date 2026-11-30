@@ -60,3 +60,38 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+
+/** GET every page of a list, following wger's `next` links (at most `max` pages). */
+export async function apiAll<T>(path: string, max = 20): Promise<T[]> {
+  const out: T[] = [];
+  let next: string | null = path;
+  for (let i = 0; next && i < max; i++) {
+    const page: Page<T> = await api<Page<T>>(next);
+    out.push(...page.results);
+    next = page.next ? samePath(page.next) : null;
+  }
+  return out;
+}
+
+/** wger returns absolute `next` URLs; keep only the path so it goes through the same origin. */
+function samePath(url: string): string {
+  try {
+    const u = new URL(url, window.location.origin);
+    return u.pathname + u.search;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Query string for log entries from local day `from` (inclusive) to `to`
+ * (exclusive). wger's nutrition diary accepts datetime__gte/__lt but silently
+ * ignores datetime__date__gte/__lt, so the bounds are local midnights as instants.
+ */
+export function instantRange(from: string, to: string): string {
+  const at = (day: string) => {
+    const [y, m, d] = day.split('-').map(Number);
+    return encodeURIComponent(new Date(y, m - 1, d).toISOString());
+  };
+  return `datetime__gte=${at(from)}&datetime__lt=${at(to)}`;
+}

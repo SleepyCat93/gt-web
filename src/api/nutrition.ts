@@ -1,5 +1,5 @@
-import { api, type Page } from './client';
-import { logInstant } from '../lib/date';
+import { api, apiAll, instantRange, type Page } from './client';
+import { dayString, logInstant } from '../lib/date';
 import { spanishLanguageId } from './language';
 
 export interface WeightUnit {
@@ -121,10 +121,11 @@ export async function getDayLog(planId: string, day: string): Promise<LogItem[]>
 
 /** Log entries from `from` (inclusive) to `to` (exclusive), as YYYY-MM-DD days. */
 export async function getRangeLog(planId: string, from: string, to: string): Promise<LogItem[]> {
-  const page = await api<Page<LogItem>>(
-    `/api/v2/nutritiondiary/?plan=${planId}&datetime__date__gte=${from}&datetime__date__lt=${to}&limit=1000`,
-  );
-  return page.results;
+  const rows = await apiAll<LogItem>(`/api/v2/nutritiondiary/?plan=${planId}&${instantRange(from, to)}&limit=1000`);
+  return rows.filter((r) => {
+    const day = dayString(new Date(r.datetime));
+    return day >= from && day < to;
+  });
 }
 
 export function getIngredient(id: number): Promise<Ingredient> {
