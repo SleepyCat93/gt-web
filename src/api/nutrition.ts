@@ -293,3 +293,16 @@ export async function logSavedMeal(
     });
   }
 }
+
+/** Set the daily targets on the diary plan; null clears one. */
+export function updateGoals(planId: string, goals: Goals): Promise<unknown> {
+  return api(`/api/v2/nutritionplan/${planId}/`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      goal_energy: goals.energy,
+      goal_protein: goals.protein,
+      goal_carbohydrates: goals.carbohydrates,
+      goal_fat: goals.fat,
+    }),
+  });
+}

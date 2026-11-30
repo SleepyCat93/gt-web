@@ -146,3 +146,4 @@ a.button-link { font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--bor
 .table td { padding: 4px 0; border-bottom: 1px solid var(--border); }
 .table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .macros-avg { margin-top: -4px; }
+.plain { border: 0; padding: 0; margin: 0; min-width: 0; }

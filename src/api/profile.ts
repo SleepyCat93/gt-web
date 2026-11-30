@@ -1,0 +1,59 @@
+import { api, ApiError } from './client';
+import { getAccess } from './auth';
+
+/** The fields of wger's user profile that Ajustes shows. */
+export interface Profile {
+  username: string;
+  email: string;
+  birthdate: string | null;
+  /** cm, 140–230 in wger. */
+  height: number | null;
+  /** '1' man, '2' woman. */
+  gender: '1' | '2' | null;
+  /** IANA name; empty means the server's zone. */
+  time_zone: string;
+}
+
+export type ProfileChanges = Partial<Pick<Profile, 'birthdate' | 'height' | 'gender' | 'time_zone'>>;
+
+/** wger keeps exactly one profile per user at this address (no id). */
+export function getProfile(): Promise<Profile> {
+  return api<Profile>('/api/v2/userprofile/');
+}
+
+export function updateProfile(changes: ProfileChanges): Promise<Profile> {
+  return api<Profile>('/api/v2/userprofile/', { method: 'PATCH', body: JSON.stringify(changes) });
+}
+
+/** Zones of the people GT works with; the current value is added if it is another one. */
+export const TIME_ZONES = [
+  { id: 'Europe/Madrid', label: 'España (península y Baleares)' },
+  { id: 'Atlantic/Canary', label: 'Canarias' },
+  { id: 'America/Caracas', label: 'Venezuela' },
+  { id: 'America/Bogota', label: 'Colombia' },
+  { id: 'America/Mexico_City', label: 'México (centro)' },
+  { id: 'America/Argentina/Buenos_Aires', label: 'Argentina' },
+];
+
+export class PasswordError extends Error {}
+
+/**
+ * Change the password through wger's allauth app API, with the same access
+ * token the rest of the app uses. Never sent while working as a client.
+ */
+export async function changePassword(current: string, next: string): Promise<void> {
+  const token = await getAccess();
+  const res = await fetch('/allauth/app/v1/account/password/change', {
+    method: 'POST',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json', 'Accept-Language': 'es', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ current_password: current, new_password: next }),
+  });
+  if (res.ok) return;
+  const body = (await res.json().catch(() => null)) as { errors?: { message?: string; param?: string }[] } | null;
+  const first = body?.errors?.[0];
+  if (res.status === 400 && first?.param === 'current_password') throw new PasswordError('La contraseña actual no es correcta.');
+  if (res.status === 400 && first?.message) throw new PasswordError(`No se aceptó la nueva contraseña: ${first.message}`);
+  if (res.status === 401) throw new PasswordError('La sesión ha caducado. Vuelve a entrar y repite el cambio.');
+  throw new ApiError(res.status, '/allauth/app/v1/account/password/change', body);
+}
