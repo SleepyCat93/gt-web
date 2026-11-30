@@ -8,6 +8,7 @@ import { setActingAs } from '../api/acting';
 import { MEAL_NAMES } from '../api/nutrition';
 import { fakeFetch, page } from './fakeWger';
 
+const goal = { steps_per_day: 10000, cardio_minutes_week: null, use_macros: true };
 const profile = { username: 'cliente1', email: 'c1@example.test', birthdate: '1990-05-20', height: 175, gender: '1', time_zone: 'Europe/Madrid' };
 
 function wger({ coach = false, passwordStatus = 200 }: { coach?: boolean; passwordStatus?: number } = {}) {
@@ -20,6 +21,8 @@ function wger({ coach = false, passwordStatus = 200 }: { coach?: boolean; passwo
         ? { body: { status: 200 } }
         : { status: passwordStatus, body: { errors: [{ message: 'Incorrect password.', param: 'current_password' }] } };
     if (p === '/api/v2/trainer-client/') return coach ? { body: page([]) } : { status: 403 };
+    if (p === '/api/v2/client-goal/' && init.method === 'PATCH') return { body: { ...goal, ...body } };
+    if (p === '/api/v2/client-goal/') return { body: goal };
     if (p === '/api/v2/userprofile/' && init.method === 'PATCH') return { body: { ...profile, ...body } };
     if (p === '/api/v2/userprofile/') return { body: profile };
     if (p === '/api/v2/nutritionplan/diary/' && init.method === 'PATCH') return { body };
@@ -68,14 +71,16 @@ it('edits the profile and checks the height first', async () => {
   expect(await within(form).findByRole('button', { name: 'Guardado ✓' })).toBeInTheDocument();
 });
 
-it('shows a client the goals read-only', async () => {
+it('shows a client only the goals that are set', async () => {
   wger();
   await login('cliente1', '123456');
   renderSettings();
-  const goals = await screen.findByRole('form', { name: 'Objetivos diarios' });
-  expect(within(goals).getByLabelText('Kcal al día')).toHaveValue('2400');
-  expect(within(goals).getByLabelText('Kcal al día')).toBeDisabled();
-  expect(within(goals).getByText(/Los pone tu entrenador/)).toBeInTheDocument();
+  const goals = await screen.findByRole('region', { name: 'Objetivos' });
+  expect(within(goals).getByText('2.400 kcal al día')).toBeInTheDocument();
+  expect(within(goals).getByText('10.000 pasos al día')).toBeInTheDocument();
+  expect(within(goals).getByText('Proteína 170 g · hidratos — g · grasa — g')).toBeInTheDocument();
+  expect(within(goals).queryByText(/cardio/)).not.toBeInTheDocument();
+  expect(within(goals).queryByRole('textbox')).not.toBeInTheDocument();
 });
 
 it('lets a trainer working as a client set the goals, but not the profile or the password', async () => {
@@ -90,7 +95,9 @@ it('lets a trainer working as a client set the goals, but not the profile or the
   expect(screen.queryByRole('form', { name: 'Cambiar contraseña' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Cerrar sesión' })).not.toBeInTheDocument();
 
-  const goals = await screen.findByRole('form', { name: 'Objetivos diarios' });
+  const goals = await screen.findByRole('form', { name: 'Objetivos' });
+  expect(within(goals).getByLabelText('Pasos al día')).toHaveValue('10000');
+  await user.type(within(goals).getByLabelText('Cardio (min a la semana)'), '150');
   await user.type(within(goals).getByLabelText('Hidratos (g)'), '260');
   await user.type(within(goals).getByLabelText('Grasa (g)'), '70');
   expect(within(goals).getByText('Los macros suman 2350 kcal (objetivo 2400 kcal).')).toBeInTheDocument();
@@ -99,6 +106,19 @@ it('lets a trainer working as a client set the goals, but not the profile or the
   const patch = sent(calls, 'PATCH', '/api/v2/nutritionplan/diary/')[0];
   expect(patch.body).toEqual({ goal_energy: 2400, goal_protein: 170, goal_carbohydrates: 260, goal_fat: 70 });
   expect(patch.actAs).toBe('21');
+  await waitFor(() => expect(sent(calls, 'PATCH', '/api/v2/client-goal/')).toHaveLength(1));
+  expect(sent(calls, 'PATCH', '/api/v2/client-goal/')[0]).toMatchObject({
+    actAs: '21',
+    body: { steps_per_day: 10000, cardio_minutes_week: 150, use_macros: true },
+  });
+
+  // Without macros only kcal stays on the diary plan.
+  await user.click(within(goals).getByLabelText(/Trabajo con macros/));
+  expect(within(goals).queryByLabelText('Hidratos (g)')).not.toBeInTheDocument();
+  await user.click(within(goals).getByRole('button', { name: 'Guardar objetivos' }));
+  await waitFor(() => expect(sent(calls, 'PATCH', '/api/v2/nutritionplan/diary/')).toHaveLength(2));
+  expect(sent(calls, 'PATCH', '/api/v2/nutritionplan/diary/')[1].body).toEqual({ goal_energy: 2400, goal_protein: null, goal_carbohydrates: null, goal_fat: null });
+  expect(sent(calls, 'PATCH', '/api/v2/client-goal/')[1].body).toMatchObject({ use_macros: false });
 });
 
 it('changes the password, and explains a wrong current one', async () => {

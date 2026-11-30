@@ -4,7 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logout } from '../api/auth';
 import { ApiError } from '../api/client';
 import { updateGoals, type Goals } from '../api/nutrition';
-import { changePassword, getProfile, PasswordError, TIME_ZONES, updateProfile, type Profile } from '../api/profile';
+import {
+  changePassword,
+  getClientGoal,
+  getProfile,
+  PasswordError,
+  TIME_ZONES,
+  updateClientGoal,
+  updateProfile,
+  type ClientGoal,
+  type Profile,
+} from '../api/profile';
 import { keys, useActingAs, useDiary, useMyClients } from '../hooks';
 import { dayString } from '../lib/date';
 
@@ -125,84 +135,177 @@ function ProfileCard({ profile, readOnly }: { profile: Profile; readOnly: boolea
   );
 }
 
-const GOAL_FIELDS: { key: keyof Goals; label: string; max: number }[] = [
-  { key: 'energy', label: 'Kcal al día', max: 10000 },
+type GoalKey = keyof Goals | 'steps' | 'cardio';
+
+const MACROS: { key: 'protein' | 'carbohydrates' | 'fat'; label: string; max: number }[] = [
   { key: 'protein', label: 'Proteína (g)', max: 1000 },
   { key: 'carbohydrates', label: 'Hidratos (g)', max: 1500 },
   { key: 'fat', label: 'Grasa (g)', max: 1000 },
 ];
 
-/** Daily targets on the diary plan. The trainer sets them; a client only sees them. */
-function GoalsCard({ planId, goals, editable }: { planId: string; goals: Goals; editable: boolean }) {
+const LIMITS: Record<GoalKey, { label: string; max: number }> = {
+  energy: { label: 'Kcal al día', max: 10000 },
+  steps: { label: 'Pasos al día', max: 100000 },
+  cardio: { label: 'Cardio (min a la semana)', max: 5000 },
+  protein: MACROS[0],
+  carbohydrates: MACROS[1],
+  fat: MACROS[2],
+};
+
+const thousands = (n: number) => n.toLocaleString('es-ES', { useGrouping: true });
+
+/**
+ * The trainer's goals for the client: kcal, steps and cardio, and macros only
+ * when the trainer works with them. A client only sees the ones that are set.
+ */
+function GoalsCard({
+  planId,
+  goals,
+  activity,
+  editable,
+}: {
+  planId: string;
+  goals: Goals;
+  /** null when the server cannot keep steps and cardio. */
+  activity: ClientGoal | null;
+  editable: boolean;
+}) {
   const qc = useQueryClient();
-  const show = (v: number | null) => (v === null ? '' : String(v));
-  const [f, setF] = useState<Record<keyof Goals, string>>({
+  const show = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v));
+  const [f, setF] = useState<Record<GoalKey, string>>({
     energy: show(goals.energy),
     protein: show(goals.protein),
     carbohydrates: show(goals.carbohydrates),
     fat: show(goals.fat),
+    steps: show(activity?.steps_per_day),
+    cardio: show(activity?.cardio_minutes_week),
   });
+  const hadMacros = goals.protein !== null || goals.carbohydrates !== null || goals.fat !== null;
+  const [macros, setMacros] = useState(activity?.use_macros ?? hadMacros);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const save = useMutation({
-    mutationFn: (g: Goals) => updateGoals(planId, g),
+    mutationFn: async ({ g, a }: { g: Goals; a: Partial<ClientGoal> | null }) => {
+      await updateGoals(planId, g);
+      if (a) await updateClientGoal(a);
+    },
     onSuccess: async () => {
       setSaved(true);
-      await qc.invalidateQueries({ queryKey: keys.diary });
+      await Promise.all([qc.invalidateQueries({ queryKey: keys.diary }), qc.invalidateQueries({ queryKey: ['client-goal'] })]);
     },
   });
+  const edit = (k: GoalKey) => (e: { target: { value: string } }) => {
+    setSaved(false);
+    setF((x) => ({ ...x, [k]: e.target.value }));
+  };
 
-  const macroKcal = (['protein', 'carbohydrates', 'fat'] as const).reduce((a, k) => {
-    const v = toNumber(f[k]);
-    return a + (v && !Number.isNaN(v) ? v * (k === 'fat' ? 9 : 4) : 0);
+  const macroKcal = MACROS.reduce((a, { key }) => {
+    const v = toNumber(f[key]);
+    return a + (v && !Number.isNaN(v) ? v * (key === 'fat' ? 9 : 4) : 0);
   }, 0);
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const out = {} as Goals;
-    for (const { key, label, max } of GOAL_FIELDS) {
+    const out = {} as Record<GoalKey, number | null>;
+    for (const key of Object.keys(LIMITS) as GoalKey[]) {
+      const { label, max } = LIMITS[key];
       const v = toNumber(f[key]);
-      if (v !== null && (Number.isNaN(v) || v < 0 || v > max)) return setProblem(`${label}: escribe un número entre 0 y ${max}.`);
+      if (v !== null && (Number.isNaN(v) || v < 0 || v > max)) return setProblem(`${label}: escribe un número entre 0 y ${thousands(max)}.`);
       out[key] = v === null ? null : Math.round(v);
     }
     setProblem(null);
-    save.mutate(out);
+    save.mutate({
+      // Without macros the diary shows kcal only, so clear any old ones.
+      g: {
+        energy: out.energy,
+        protein: macros ? out.protein : null,
+        carbohydrates: macros ? out.carbohydrates : null,
+        fat: macros ? out.fat : null,
+      },
+      a: activity ? { steps_per_day: out.steps, cardio_minutes_week: out.cardio, use_macros: macros } : null,
+    });
+  }
+
+  if (!editable) {
+    const lines = [
+      goals.energy && `${thousands(goals.energy)} kcal al día`,
+      activity?.steps_per_day && `${thousands(activity.steps_per_day)} pasos al día`,
+      activity?.cardio_minutes_week && `${activity.cardio_minutes_week} min de cardio a la semana`,
+      (activity?.use_macros ?? hadMacros) &&
+        hadMacros &&
+        `Proteína ${goals.protein ?? '—'} g · hidratos ${goals.carbohydrates ?? '—'} g · grasa ${goals.fat ?? '—'} g`,
+    ].filter(Boolean) as string[];
+    return (
+      <section className="card" aria-label="Objetivos">
+        <h2>Objetivos</h2>
+        {lines.length ? (
+          <ul className="plain-list">
+            {lines.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Tu entrenador aún no ha puesto objetivos.</p>
+        )}
+        <p className="muted small">Los pone tu entrenador.</p>
+      </section>
+    );
   }
 
   return (
-    <form className="card" aria-label="Objetivos diarios" onSubmit={submit}>
-      <h2>Objetivos diarios</h2>
-      <fieldset disabled={!editable} className="plain">
-        <div className="nutrients">
-          {GOAL_FIELDS.map(({ key, label }) => (
-            <label key={key}>
-              {label}
-              <input
-                inputMode="numeric"
-                value={f[key]}
-                placeholder="—"
-                onChange={(e) => {
-                  setSaved(false);
-                  setF((x) => ({ ...x, [key]: e.target.value }));
-                }}
-              />
+    <form className="card" aria-label="Objetivos" onSubmit={submit}>
+      <h2>Objetivos</h2>
+      <p className="muted small">Rellena solo los que uses; los vacíos no se muestran al cliente.</p>
+      <div className="nutrients">
+        <label>
+          {LIMITS.energy.label}
+          <input inputMode="numeric" value={f.energy} placeholder="—" onChange={edit('energy')} />
+        </label>
+        {activity && (
+          <>
+            <label>
+              {LIMITS.steps.label}
+              <input inputMode="numeric" value={f.steps} placeholder="—" onChange={edit('steps')} />
             </label>
-          ))}
-        </div>
-      </fieldset>
-      {macroKcal > 0 && (
-        <p className="muted small">
-          Los macros suman {Math.round(macroKcal)} kcal
-          {toNumber(f.energy) ? ` (objetivo ${f.energy} kcal)` : ''}.
-        </p>
+            <label>
+              {LIMITS.cardio.label}
+              <input inputMode="numeric" value={f.cardio} placeholder="—" onChange={edit('cardio')} />
+            </label>
+          </>
+        )}
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={macros}
+          onChange={(e) => {
+            setSaved(false);
+            setMacros(e.target.checked);
+          }}
+        />
+        Trabajo con macros (proteína, hidratos y grasa)
+      </label>
+      {macros && (
+        <>
+          <div className="nutrients">
+            {MACROS.map(({ key, label }) => (
+              <label key={key}>
+                {label}
+                <input inputMode="numeric" value={f[key]} placeholder="—" onChange={edit(key)} />
+              </label>
+            ))}
+          </div>
+          {macroKcal > 0 && (
+            <p className="muted small">
+              Los macros suman {Math.round(macroKcal)} kcal
+              {toNumber(f.energy) ? ` (objetivo ${f.energy} kcal)` : ''}.
+            </p>
+          )}
+        </>
       )}
-      {editable ? (
-        <button type="submit" disabled={save.isPending}>
-          {saved && !save.isPending ? 'Guardado ✓' : 'Guardar objetivos'}
-        </button>
-      ) : (
-        <p className="muted small">Los pone tu entrenador. Salen en el diario y en Informes.</p>
-      )}
+      <button type="submit" disabled={save.isPending}>
+        {saved && !save.isPending ? 'Guardado ✓' : 'Guardar objetivos'}
+      </button>
       {(problem || save.isError) && (
         <p className="error small" role="alert">
           {problem ?? 'No se pudieron guardar los objetivos.'}
@@ -275,6 +378,7 @@ export default function SettingsPage() {
   const clients = useMyClients();
   const profile = useQuery({ queryKey: ['profile'], queryFn: getProfile });
   const diary = useDiary();
+  const activity = useQuery({ queryKey: ['client-goal'], queryFn: getClientGoal });
   // Targets are the trainer's call: editable by a trainer, for a client or for themselves.
   const canSetGoals = !!acting || !!clients.data;
 
@@ -289,7 +393,15 @@ export default function SettingsPage() {
       {profile.isLoading && <p className="muted">Cargando…</p>}
       {profile.isError && <p className="error">No se pudo cargar el perfil.</p>}
       {profile.data && <ProfileCard key={`p${key}`} profile={profile.data} readOnly={!!acting} />}
-      {diary.data && <GoalsCard key={`g${key}${diary.data.planId}`} planId={diary.data.planId} goals={diary.data.goals} editable={canSetGoals} />}
+      {diary.data && activity.isFetched && (
+        <GoalsCard
+          key={`g${key}${diary.data.planId}`}
+          planId={diary.data.planId}
+          goals={diary.data.goals}
+          activity={activity.data ?? null}
+          editable={canSetGoals}
+        />
+      )}
       {!acting && profile.data && <PasswordCard username={profile.data.username} />}
       {!acting && (
         <section className="card">

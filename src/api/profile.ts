@@ -63,3 +63,24 @@ export async function changePassword(username: string, current: string, next: st
   if (res.status === 401) throw new PasswordError('La sesión ha caducado. Vuelve a entrar y repite el cambio.');
   throw new ApiError(res.status, '/allauth/app/v1/account/password/change', body);
 }
+
+/** Steps and cardio goals, and whether the trainer works with macros (GT's wger). */
+export interface ClientGoal {
+  steps_per_day: number | null;
+  cardio_minutes_week: number | null;
+  use_macros: boolean;
+}
+
+/** null when the server has no goals endpoint (plain wger). */
+export async function getClientGoal(): Promise<ClientGoal | null> {
+  try {
+    return await api<ClientGoal>('/api/v2/client-goal/');
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+export function updateClientGoal(changes: Partial<ClientGoal>): Promise<ClientGoal> {
+  return api<ClientGoal>('/api/v2/client-goal/', { method: 'PATCH', body: JSON.stringify(changes) });
+}
