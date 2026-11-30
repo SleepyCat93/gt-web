@@ -13,10 +13,29 @@ export const PERIODS: { id: Period; label: string; days: number }[] = [
   { id: '1a', label: '1 año', days: 364 },
 ];
 
-/** First day of the period that ends today (inclusive). */
+/** First day of the period that ends today: a Monday, so weeks are whole. */
 export function periodStart(period: Period, today = dayString()): string {
   const days = PERIODS.find((p) => p.id === period)!.days;
-  return addDays(today, -(days - 1));
+  return weekOf(addDays(today, -(days - 1)));
+}
+
+/** Days from `from` to `to`, both included. */
+export function daysBetween(from: string, to: string): number {
+  const [a, b] = [from, to].map((d) => {
+    const [y, m, dd] = d.split('-').map(Number);
+    return Date.UTC(y, m - 1, dd);
+  });
+  return Math.round((b - a) / 86_400_000) + 1;
+}
+
+/**
+ * Where the charts start: the period start, or the Monday of the first data
+ * when the account has less history than the period, so rates and averages
+ * are not diluted by days before anything was logged.
+ */
+export function shownStart(from: string, firstDays: (string | undefined)[]): string {
+  const first = firstDays.filter((d): d is string => !!d).sort()[0];
+  return first && first > from ? weekOf(first) : from;
 }
 
 /** A wger date or instant as a local YYYY-MM-DD day. */

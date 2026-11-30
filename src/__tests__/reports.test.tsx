@@ -6,14 +6,19 @@ import App from '../App';
 import { login, logout } from '../api/auth';
 import { MEAL_NAMES } from '../api/nutrition';
 import { addDays, dayString, dayToInstant } from '../lib/date';
-import { kcalByDay, periodStart, trainingByWeek, weekOf, weeklyAverage, weightSeries } from '../lib/reports';
+import { daysBetween, kcalByDay, periodStart, shownStart, trainingByWeek, weekOf, weeklyAverage, weightSeries } from '../lib/reports';
 import { fakeFetch, page } from './fakeWger';
 
 const today = dayString();
 const avena = { id: 60, name: 'Copos de avena', brand: null, code: null, energy: 400, protein: '10', carbohydrates: '60', fat: '5', weight_units: [] };
 
 it('periods end today and weeks start on Monday', () => {
-  expect(periodStart('4s', '2026-11-30')).toBe('2026-11-03');
+  expect(periodStart('4s', '2026-11-30')).toBe('2026-11-02');
+  expect(periodStart('4s', '2026-12-02')).toBe('2026-11-02');
+  expect(daysBetween('2026-11-02', '2026-11-30')).toBe(29);
+  expect(shownStart('2026-06-01', ['2026-08-05', undefined, '2026-08-03'])).toBe('2026-08-03');
+  expect(shownStart('2026-11-02', ['2026-08-05'])).toBe('2026-11-02');
+  expect(shownStart('2026-11-02', [])).toBe('2026-11-02');
   expect(weekOf('2026-12-06')).toBe('2026-11-30');
   expect(weekOf('2026-11-30')).toBe('2026-11-30');
 });
@@ -111,7 +116,7 @@ it('shows weight, kcal against the goal and training for the chosen period', asy
 
   const kcal = screen.getByRole('region', { name: 'Kcal por día' });
   await waitFor(() => expect(within(kcal).getAllByText('1600 kcal').length).toBeGreaterThan(0));
-  expect(screen.getByText(/2 de 28 días con comida · objetivo 2000 kcal/)).toBeInTheDocument();
+  expect(screen.getByText(/2 de \d+ días con comida · objetivo 2000 kcal/)).toBeInTheDocument();
   // Ticked diet meals (another plan) count too: (2000 + 1600) / 2.
   expect(screen.getByText('1800 kcal')).toBeInTheDocument();
 

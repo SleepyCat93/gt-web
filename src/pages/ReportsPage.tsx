@@ -7,6 +7,9 @@ import {
   PERIODS,
   average,
   change,
+  daysBetween,
+  localDay,
+  shownStart,
   kcalByDay,
   periodStart,
   trainingByWeek,
@@ -42,8 +45,7 @@ export default function ReportsPage() {
   const [period, setPeriod] = useState<Period>('4s');
   const today = dayString();
   const from = periodStart(period, today);
-  const days = PERIODS.find((p) => p.id === period)!.days;
-  const daily = days <= 91;
+  const daily = PERIODS.find((p) => p.id === period)!.days <= 91;
 
   const weights = useQuery({ queryKey: ['report-weights', from], queryFn: () => weightsSince(from) });
   const food = useQuery({ queryKey: ['report-food', from, today], queryFn: () => foodLogsBetween(from, addDays(today, 1)) });
@@ -53,13 +55,18 @@ export default function ReportsPage() {
   const ingredients = useIngredients(ids);
   const missing = new Set(ids).size - ingredients.size;
 
-  const weight = weightSeries(weights.data ?? []);
+  const allWeight = weightSeries(weights.data ?? []);
+  const allDays = kcalByDay(food.data ?? [], ingredients);
+  const firstWorkout = (workouts.data ?? []).map((l) => localDay(l.date)).sort()[0];
+  const start = shownStart(from, [allWeight[0]?.day, allDays[0]?.day, firstWorkout]);
+  const days = daysBetween(start, today);
+  const weight = allWeight.filter((p) => p.day >= start);
   const weightChange = change(weight);
-  const perDay = kcalByDay(food.data ?? [], ingredients);
+  const perDay = allDays.filter((d) => d.day >= start);
   const goal = diary.data?.goals.energy ?? null;
   const kcalAvg = average(perDay.map((d) => d.energy));
   const macro = (k: 'protein' | 'carbohydrates' | 'fat') => r(average(perDay.map((d) => d[k])) ?? 0);
-  const training = trainingByWeek(workouts.data ?? [], from, today);
+  const training = trainingByWeek(workouts.data ?? [], start, today);
   const trainedDays = training.reduce((a, w) => a + w.days, 0);
 
   const failed = weights.isError || food.isError || workouts.isError;
@@ -76,7 +83,10 @@ export default function ReportsPage() {
           </button>
         ))}
       </div>
-      <p className="muted small">Del {shortDay(from)} al {shortDay(today)}.</p>
+      <p className="muted small">
+        Del {shortDay(start)} al {shortDay(today)}
+        {start > from ? ', desde el primer dato apuntado' : ''}.
+      </p>
       {failed && <p className="error">No se pudieron cargar todos los datos. Prueba a recargar.</p>}
 
       <div className="tiles">
