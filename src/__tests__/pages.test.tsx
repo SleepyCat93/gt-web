@@ -396,6 +396,25 @@ it('checks a new food before sending it', async () => {
   expect(await screen.findByRole('status')).toHaveTextContent('Guardado «Aceite»');
 });
 
+it('scans a food into the library from Alimentos, without logging it', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/alimentos');
+  await user.type(await screen.findByLabelText('Código de barras'), '8480000107206');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('«Tortilla de patatas» (Mercadona) ya está en la biblioteca: 200 kcal/100 g');
+  expect(calls.some((c) => c.method === 'POST')).toBe(calls.some((c) => c.method === 'POST' && c.url.startsWith('/allauth/')));
+
+  // Unknown: create it with the code already in place.
+  await user.clear(screen.getByLabelText('Código de barras'));
+  await user.type(screen.getByLabelText('Código de barras'), '8400000000017');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  await user.click(await screen.findByRole('button', { name: '+ Crear alimento con este código' }));
+  const form = screen.getByRole('form', { name: 'Nuevo alimento' });
+  expect(within(form).getByLabelText('Código de barras')).toHaveValue('8400000000017');
+});
+
 it('says so when the server does not allow new foods', async () => {
   wger();
   ingredientPostStatus = 405;

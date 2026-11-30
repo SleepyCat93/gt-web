@@ -8,6 +8,7 @@ import { keys, useIngredients, useSavedMeals } from '../hooks';
 import FoodPicker from '../components/FoodPicker';
 import AmountForm from '../components/AmountForm';
 import IngredientForm from '../components/IngredientForm';
+import BarcodeLookup from '../components/BarcodeLookup';
 import { savedMealSummary } from '../components/SavedMealRow';
 import { grams, itemTotals, sum } from '../lib/nutrients';
 
@@ -34,8 +35,9 @@ export default function SavedMealsPage() {
   const [picked, setPicked] = useState<Ingredient | null>(null);
   // Two taps to delete (no browser dialog: some embedded browsers block it).
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [newFood, setNewFood] = useState(false);
-  const [createdFood, setCreatedFood] = useState<string | null>(null);
+  // null: not creating; otherwise the barcode to prefill ('' for none).
+  const [newFood, setNewFood] = useState<string | null>(null);
+  const [foodNote, setFoodNote] = useState<string | null>(null);
 
   const reset = () => {
     setBuilding(false);
@@ -90,31 +92,46 @@ export default function SavedMealsPage() {
         <h1 className="day">Alimentos</h1>
       </header>
 
-      {newFood ? (
+      {newFood !== null ? (
         <IngredientForm
+          code={newFood}
           onCreated={(ing) => {
-            setNewFood(false);
-            setCreatedFood(ing.name);
+            setNewFood(null);
+            setFoodNote(`Guardado «${ing.name}». Ya lo puedes buscar al añadir comida.`);
           }}
-          onCancel={() => setNewFood(false)}
+          onCancel={() => setNewFood(null)}
         />
       ) : (
-        <div className="card">
-          <button
-            className="add"
-            onClick={() => {
-              setCreatedFood(null);
-              setNewFood(true);
+        <>
+          <BarcodeLookup
+            hint="Escanea un producto para guardarlo en la biblioteca sin apuntarlo en el diario."
+            onFound={(ing) =>
+              setFoodNote(
+                `«${ing.name}»${ing.brand ? ` (${ing.brand})` : ''} ya está en la biblioteca: ${Math.round(Number(ing.energy))} kcal/100 g. Ya lo puedes buscar al añadir comida.`,
+              )
+            }
+            onCreate={(code) => {
+              setFoodNote(null);
+              setNewFood(code);
             }}
-          >
-            + Nuevo alimento
-          </button>
-          {createdFood && (
-            <p className="muted" role="status">
-              Guardado «{createdFood}». Ya lo puedes buscar al añadir comida.
-            </p>
-          )}
-        </div>
+          />
+          <div className="card">
+            <button
+              className="add"
+              onClick={() => {
+                setFoodNote(null);
+                setNewFood('');
+              }}
+            >
+              + Nuevo alimento
+            </button>
+            {foodNote && (
+              <p className="muted" role="status">
+                {foodNote}
+              </p>
+            )}
+          </div>
+        </>
       )}
 
       <h2 className="section-title">Comidas guardadas</h2>
