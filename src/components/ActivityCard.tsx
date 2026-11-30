@@ -31,8 +31,9 @@ export default function ActivityCard({ initialDay }: { initialDay?: string }) {
   // Show what the chosen day already has, so saving replaces it knowingly.
   useEffect(() => {
     setF({ steps: daySteps ? String(daySteps.value) : '', cardio: dayCardio ? String(dayCardio.value) : '' });
-    setSaved(false);
   }, [day, daySteps?.value, dayCardio?.value]);
+  // A new day starts unsaved; new values after a save keep the «Guardado ✓».
+  useEffect(() => setSaved(false), [day]);
 
   const save = useMutation({
     mutationFn: async (v: { steps: number | null; cardio: number | null }) => {

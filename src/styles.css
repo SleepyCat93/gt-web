@@ -151,3 +151,4 @@ a.button-link { font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--bor
 .plain-list { margin: 0 0 8px; padding-left: 18px; }
 .bar-fill.a { background: var(--series); }
 .activity .macro + .macro { margin-top: 8px; }
+.chart .ref-label { paint-order: stroke; stroke: var(--card); stroke-width: 4px; stroke-linejoin: round; font-weight: 600; }
