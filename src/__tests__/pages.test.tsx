@@ -68,6 +68,7 @@ function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
     if (url.pathname === '/api/v2/measurement/' && init.method === 'POST') return { status: 201, body: { id: 'm2', ...JSON.parse(String(init.body)) } };
     if (url.pathname === '/api/v2/measurement/') return { body: page([{ id: 'm1', category: 'c-waist', date: '2026-11-20T08:00:00+01:00', value: '84.0' }]) };
     if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code') === '8480000107206') return { body: page([tortilla]) };
+    if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code') === '5555555555555') return { status: 503 };
     if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code')) return { body: page([]) };
     if (url.pathname === '/api/v2/ingredientinfo/') return { body: page([tortilla]) };
   });
@@ -159,7 +160,22 @@ it('says so when a barcode is unknown', async () => {
   await screen.findByRole('heading', { name: 'Añadir a Comida' });
   await user.type(screen.getByLabelText('Código de barras'), '0000');
   await user.click(screen.getByRole('button', { name: 'Buscar' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos el código 0000');
+  expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos el código 0000 ni en Open Food Facts ni en USDA');
+});
+
+it('offers to retry when the barcode lookup fails', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt(`/add/${dayString()}/${mealId(1)}`);
+  await screen.findByRole('heading', { name: 'Añadir a Comida' });
+  await user.type(screen.getByLabelText('Código de barras'), ' 5555555555555 ');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo buscar el código 5555555555555');
+  const lookups = () => calls.filter((c) => c.url.includes('code=5555555555555')).length;
+  const before = lookups();
+  await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+  await waitFor(() => expect(lookups()).toBeGreaterThan(before));
 });
 
 it('shows brand and kcal in search results', async () => {

@@ -20,6 +20,9 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
   const [barcode, setBarcode] = useState('');
   const [scanning, setScanning] = useState(false);
   const [miss, setMiss] = useState<string | null>(null);
+  // The code being looked up, and a lookup that failed (network, server busy).
+  const [looking, setLooking] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   // null: not creating; otherwise the barcode to prefill ('' for none).
   const [creating, setCreating] = useState<string | null>(null);
 
@@ -31,18 +34,28 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
 
   const lookup = useCallback(
     async (code: string) => {
+      const clean = code.trim();
       setScanning(false);
       setMiss(null);
-      const found = await findByBarcode(code);
-      if (found) onPick(found);
-      else setMiss(code);
+      setFailed(null);
+      setLooking(clean);
+      try {
+        // The server tries its own foods, then Open Food Facts, then USDA.
+        const found = await findByBarcode(clean);
+        if (found) onPick(found);
+        else setMiss(clean);
+      } catch {
+        setFailed(clean);
+      } finally {
+        setLooking(null);
+      }
     },
     [onPick],
   );
 
   function onBarcodeSubmit(e: FormEvent) {
     e.preventDefault();
-    if (barcode.trim()) void lookup(barcode);
+    if (barcode.trim() && !looking) void lookup(barcode);
   }
 
   if (creating !== null) {
@@ -57,7 +70,9 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
             Código de barras
             <input inputMode="numeric" value={barcode} onChange={(e) => setBarcode(e.target.value)} />
           </label>
-          <button type="submit">Buscar</button>
+          <button type="submit" disabled={!!looking}>
+            Buscar
+          </button>
           {cameraScanSupported() && (
             <button type="button" onClick={() => setScanning(true)}>
               📷 Escanear
@@ -68,10 +83,23 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
           <p className="muted small">Este navegador no puede escanear con la cámara: escribe el código.</p>
         )}
         {scanning && <BarcodeScanner onCode={(c) => void lookup(c)} onClose={() => setScanning(false)} />}
+        {looking && (
+          <p className="muted" role="status">
+            Buscando {looking} en nuestros alimentos, Open Food Facts y USDA…
+          </p>
+        )}
+        {failed && (
+          <p className="error" role="alert">
+            No se pudo buscar el código {failed}. Revisa la conexión.{' '}
+            <button type="button" className="ghost small" onClick={() => void lookup(failed)}>
+              Reintentar
+            </button>
+          </p>
+        )}
         {miss && (
           <>
             <p className="error" role="alert">
-              No encontramos el código {miss}. Búscalo por nombre o créalo.
+              No encontramos el código {miss} ni en Open Food Facts ni en USDA. Búscalo por nombre o créalo.
             </p>
             <button type="button" className="ghost" onClick={() => setCreating(miss)}>
               + Crear alimento con este código
