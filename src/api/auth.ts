@@ -67,10 +67,19 @@ export async function login(username: string, password: string): Promise<void> {
   writeRefresh(tokens.refresh_token ?? null);
 }
 
+const sessionListeners = new Set<() => void>();
+
+/** Called when the session ends (sign-out or a refresh the server refused). */
+export function subscribeSession(listener: () => void): () => void {
+  sessionListeners.add(listener);
+  return () => sessionListeners.delete(listener);
+}
+
 export function logout() {
   accessToken = null;
   writeRefresh(null);
   setActingAs(null);
+  sessionListeners.forEach((l) => l());
 }
 
 export function hasSession(): boolean {

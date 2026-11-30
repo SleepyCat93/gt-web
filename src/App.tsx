@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { hasSession } from './api/auth';
+import { useSyncExternalStore } from 'react';
+import { hasSession, subscribeSession } from './api/auth';
 import LoginPage from './pages/LoginPage';
 import DiaryPage from './pages/DiaryPage';
 import AddFoodPage from './pages/AddFoodPage';
@@ -18,7 +19,9 @@ import Footer from './components/Footer';
 
 function RequireSession({ children }: { children: JSX.Element }) {
   const location = useLocation();
-  if (!hasSession()) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  // Follows the session, so a refused refresh sends any page to the login.
+  const signedIn = useSyncExternalStore(subscribeSession, hasSession);
+  if (!signedIn) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return children;
 }
 

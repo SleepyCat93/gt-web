@@ -70,6 +70,10 @@ export default function ReportsPage() {
   const weightChange = change(weight);
   const perDay = allDays.filter((d) => d.day >= start);
   const goal = diary.data?.goals.energy ?? null;
+  const goalOf = (k: 'protein' | 'carbohydrates' | 'fat') => {
+    const g = diary.data?.goals[k];
+    return g ? ` (objetivo ${g})` : '';
+  };
   const kcalAvg = average(perDay.map((d) => d.energy));
   const macro = (k: 'protein' | 'carbohydrates' | 'fat') => r(average(perDay.map((d) => d[k])) ?? 0);
   const training = trainingByWeek(workouts.data ?? [], start, today);
@@ -122,7 +126,8 @@ export default function ReportsPage() {
       />
       {perDay.length > 0 && (
         <p className="muted small macros-avg">
-          Media de los días con comida: proteína {macro('protein')} g · hidratos {macro('carbohydrates')} g · grasa {macro('fat')} g.
+          Media de los días con comida: proteína {macro('protein')} g{goalOf('protein')} · hidratos {macro('carbohydrates')} g
+          {goalOf('carbohydrates')} · grasa {macro('fat')} g{goalOf('fat')}.
           {missing > 0 && ` Cargando ${missing} alimento${missing === 1 ? '' : 's'}…`}
         </p>
       )}

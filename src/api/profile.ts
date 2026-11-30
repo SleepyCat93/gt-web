@@ -1,5 +1,5 @@
 import { api, ApiError } from './client';
-import { getAccess } from './auth';
+import { getAccess, login } from './auth';
 
 /** The fields of wger's user profile that Ajustes shows. */
 export interface Profile {
@@ -41,7 +41,7 @@ export class PasswordError extends Error {}
  * Change the password through wger's allauth app API, with the same access
  * token the rest of the app uses. Never sent while working as a client.
  */
-export async function changePassword(current: string, next: string): Promise<void> {
+export async function changePassword(username: string, current: string, next: string): Promise<void> {
   const token = await getAccess();
   const res = await fetch('/allauth/app/v1/account/password/change', {
     method: 'POST',
@@ -49,11 +49,17 @@ export async function changePassword(current: string, next: string): Promise<voi
     headers: { 'Content-Type': 'application/json', 'Accept-Language': 'es', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({ current_password: current, new_password: next }),
   });
-  if (res.ok) return;
+  if (res.ok) {
+    // wger ends the other sessions, this one's refresh token included: sign in
+    // again with the new password so the app keeps working.
+    await login(username, next);
+    return;
+  }
   const body = (await res.json().catch(() => null)) as { errors?: { message?: string; param?: string }[] } | null;
-  const first = body?.errors?.[0];
-  if (res.status === 400 && first?.param === 'current_password') throw new PasswordError('La contraseña actual no es correcta.');
-  if (res.status === 400 && first?.message) throw new PasswordError(`No se aceptó la nueva contraseña: ${first.message}`);
+  const errors = body?.errors ?? [];
+  if (res.status === 400 && errors.some((e) => e.param === 'current_password')) throw new PasswordError('La contraseña actual no es correcta.');
+  const messages = errors.map((e) => e.message).filter(Boolean);
+  if (res.status === 400 && messages.length) throw new PasswordError(`No se aceptó la nueva contraseña: ${messages.join(' ')}`);
   if (res.status === 401) throw new PasswordError('La sesión ha caducado. Vuelve a entrar y repite el cambio.');
   throw new ApiError(res.status, '/allauth/app/v1/account/password/change', body);
 }

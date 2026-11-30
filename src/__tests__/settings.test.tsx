@@ -125,4 +125,16 @@ it('changes the password, and explains a wrong current one', async () => {
   await user.click(within(form).getByRole('button', { name: 'Cambiar contraseña' }));
   expect(await within(form).findByRole('status')).toHaveTextContent('Contraseña cambiada.');
   expect(within(form).getByLabelText('Contraseña actual')).toHaveValue('');
+  // wger ends the old session: the app signs in again with the new password.
+  expect(sent(calls, 'POST', '/allauth/app/v1/auth/login')[0].body).toEqual({ username: 'cliente1', password: 'nueva1234' });
+});
+
+it('sends any page to the login when the session ends', async () => {
+  wger();
+  await login('cliente1', '123456');
+  renderSettings();
+  await screen.findByRole('form', { name: 'Perfil' });
+  const { act } = await import('@testing-library/react');
+  act(() => logout());
+  expect(await screen.findByLabelText('Contraseña')).toBeInTheDocument();
 });

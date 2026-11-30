@@ -212,11 +212,11 @@ function GoalsCard({ planId, goals, editable }: { planId: string; goals: Goals; 
   );
 }
 
-function PasswordCard() {
+function PasswordCard({ username }: { username: string }) {
   const [f, setF] = useState({ current: '', next: '', repeat: '' });
   const [problem, setProblem] = useState<string | null>(null);
   const change = useMutation({
-    mutationFn: () => changePassword(f.current, f.next),
+    mutationFn: () => changePassword(username, f.current, f.next),
     onSuccess: () => setF({ current: '', next: '', repeat: '' }),
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -290,7 +290,7 @@ export default function SettingsPage() {
       {profile.isError && <p className="error">No se pudo cargar el perfil.</p>}
       {profile.data && <ProfileCard key={`p${key}`} profile={profile.data} readOnly={!!acting} />}
       {diary.data && <GoalsCard key={`g${key}${diary.data.planId}`} planId={diary.data.planId} goals={diary.data.goals} editable={canSetGoals} />}
-      {!acting && <PasswordCard />}
+      {!acting && profile.data && <PasswordCard username={profile.data.username} />}
       {!acting && (
         <section className="card">
           <button
