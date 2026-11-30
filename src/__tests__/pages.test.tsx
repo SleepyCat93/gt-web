@@ -160,7 +160,7 @@ it('says so when a barcode is unknown', async () => {
   await screen.findByRole('heading', { name: 'Añadir a Comida' });
   await user.type(screen.getByLabelText('Código de barras'), '0000');
   await user.click(screen.getByRole('button', { name: 'Buscar' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos el código 0000 ni en Open Food Facts ni en USDA');
+  expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos el código 0000 en nuestros alimentos ni en las bases de datos públicas');
 });
 
 it('offers to retry when the barcode lookup fails', async () => {

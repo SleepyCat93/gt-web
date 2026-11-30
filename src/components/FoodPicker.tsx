@@ -85,7 +85,7 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
         {scanning && <BarcodeScanner onCode={(c) => void lookup(c)} onClose={() => setScanning(false)} />}
         {looking && (
           <p className="muted" role="status">
-            Buscando {looking} en nuestros alimentos, Open Food Facts y USDA…
+            Buscando {looking} en nuestros alimentos y en bases de datos públicas…
           </p>
         )}
         {failed && (
@@ -99,7 +99,7 @@ export default function FoodPicker({ onPick }: { onPick: (ing: Ingredient) => vo
         {miss && (
           <>
             <p className="error" role="alert">
-              No encontramos el código {miss} ni en Open Food Facts ni en USDA. Búscalo por nombre o créalo.
+              No encontramos el código {miss} en nuestros alimentos ni en las bases de datos públicas. Búscalo por nombre o créalo.
             </p>
             <button type="button" className="ghost" onClick={() => setCreating(miss)}>
               + Crear alimento con este código
