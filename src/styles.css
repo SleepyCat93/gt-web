@@ -163,7 +163,6 @@ a.button-link { font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--bor
 .wide { width: 100%; }
 @media (min-width: 900px) {
   .wide { width: min(1080px, calc(100vw - 64px)); margin-left: calc((100% - min(1080px, calc(100vw - 64px))) / 2); }
-  .wide .narrow { max-width: 640px; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -202,5 +201,6 @@ label.inline select { width: auto; }
   .datatable td[data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; color: var(--muted); }
   .datatable.diets tr { grid-template-columns: 2fr 1.4fr 1fr; }
   .datatable td.actions { position: absolute; top: 8px; right: 0; width: auto; }
+  .menu { top: 0; right: 40px; }
   .pager { justify-content: space-between; }
 }
