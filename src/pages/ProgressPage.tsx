@@ -26,7 +26,7 @@ function Detail({ p, unit }: { p: ExerciseProgress; unit: string }) {
         <p className="muted small">Con dos días o más con peso verás aquí la curva del 1RM estimado.</p>
       )}
       <p className="small">
-        {p.days.length} {p.days.length === 1 ? 'día' : 'días'} · {p.sets} series
+        {p.days.length} {p.days.length === 1 ? 'día' : 'días'} · {p.sets} {p.sets === 1 ? 'serie' : 'series'}
         {p.volume > 0 && ` · volumen ${n(p.volume, 0)} ${unit}`}
         {p.max && ` · mejor 1RM el ${shortDay(p.max.day)}`}
       </p>
@@ -78,7 +78,7 @@ export default function ProgressPage() {
                 <span className="row spread">
                   <span>{g.group}</span>
                   <span className="muted small">
-                    {g.sets} series{g.volume > 0 ? ` · ${n(g.volume, 0)} ${unit}` : ''}
+                    {g.sets} {g.sets === 1 ? 'serie' : 'series'}{g.volume > 0 ? ` · ${n(g.volume, 0)} ${unit}` : ''}
                   </span>
                 </span>
                 <div className="meter" aria-hidden="true">
