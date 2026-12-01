@@ -12,6 +12,7 @@ const LISTS: [string, string][] = [
   ['rutinas', '/api/v2/routine/?limit=999'],
   ['sesiones_de_entrenamiento', '/api/v2/workoutsession/?limit=999'],
   ['series_apuntadas', '/api/v2/workoutlog/?ordering=date&limit=999'],
+  ['fotos_de_progreso', '/api/v2/gallery/?ordering=date&limit=999'],
 ];
 
 /** Lists of modules a plain wger lacks: left out when the server answers 404. */
@@ -19,6 +20,7 @@ const OPTIONAL_LISTS: [string, string][] = [
   ['medicacion', '/api/v2/medication/?limit=999'],
   ['tomas_de_medicacion', '/api/v2/medication-log/?ordering=datetime&limit=999'],
   ['analiticas', '/api/v2/lab-result/?ordering=date&limit=999'],
+  ['bienestar_y_agua', '/api/v2/daily-check/?ordering=date&limit=999'],
 ];
 
 const SINGLE: [string, string][] = [

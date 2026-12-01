@@ -14,7 +14,7 @@ export function fakeFetch(handler: Handler) {
       calls.push({
         method,
         url: url.pathname + url.search,
-        body: init.body ? JSON.parse(String(init.body)) : undefined,
+        body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body,
         auth: headers.Authorization,
         actAs: headers['X-Act-As-User'],
       });

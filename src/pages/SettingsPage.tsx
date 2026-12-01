@@ -138,7 +138,7 @@ function ProfileCard({ profile, readOnly }: { profile: Profile; readOnly: boolea
   );
 }
 
-type GoalKey = keyof Goals | 'steps' | 'cardio';
+type GoalKey = keyof Goals | 'steps' | 'cardio' | 'water';
 
 const MACROS: { key: 'protein' | 'carbohydrates' | 'fat'; label: string; max: number }[] = [
   { key: 'protein', label: 'Proteína (g)', max: 1000 },
@@ -150,6 +150,7 @@ const LIMITS: Record<GoalKey, { label: string; max: number }> = {
   energy: { label: 'Kcal al día', max: 10000 },
   steps: { label: 'Pasos al día', max: 100000 },
   cardio: { label: 'Cardio (min a la semana)', max: 5000 },
+  water: { label: 'Agua al día (ml)', max: 10000 },
   protein: MACROS[0],
   carbohydrates: MACROS[1],
   fat: MACROS[2],
@@ -182,6 +183,7 @@ function GoalsCard({
     fat: show(goals.fat),
     steps: show(activity?.steps_per_day),
     cardio: show(activity?.cardio_minutes_week),
+    water: show(activity?.water_ml_day),
   });
   const hadMacros = goals.protein !== null || goals.carbohydrates !== null || goals.fat !== null;
   const [macros, setMacros] = useState(activity?.use_macros ?? hadMacros);
@@ -226,7 +228,7 @@ function GoalsCard({
         carbohydrates: macros || activity ? out.carbohydrates : null,
         fat: macros || activity ? out.fat : null,
       },
-      a: activity ? { steps_per_day: out.steps, cardio_minutes_week: out.cardio, use_macros: macros } : null,
+      a: activity ? { steps_per_day: out.steps, cardio_minutes_week: out.cardio, water_ml_day: out.water, use_macros: macros } : null,
     });
   }
 
@@ -235,6 +237,7 @@ function GoalsCard({
       goals.energy && `${thousands(goals.energy)} kcal al día`,
       activity?.steps_per_day && `${thousands(activity.steps_per_day)} pasos al día`,
       activity?.cardio_minutes_week && `${activity.cardio_minutes_week} min de cardio a la semana`,
+      activity?.water_ml_day && `${thousands(activity.water_ml_day)} ml de agua al día`,
       (activity?.use_macros ?? hadMacros) &&
         hadMacros &&
         `Proteína ${goals.protein ?? '—'} g · hidratos ${goals.carbohydrates ?? '—'} g · grasa ${goals.fat ?? '—'} g`,
@@ -274,6 +277,10 @@ function GoalsCard({
             <label>
               {LIMITS.cardio.label}
               <input inputMode="numeric" value={f.cardio} placeholder="—" onChange={edit('cardio')} />
+            </label>
+            <label>
+              {LIMITS.water.label}
+              <input inputMode="numeric" value={f.water} placeholder="—" onChange={edit('water')} />
             </label>
           </>
         )}

@@ -13,6 +13,8 @@ import { dayString, formatDay } from '../lib/date';
 import { useActingAs } from '../hooks';
 import { useSearchParams } from 'react-router-dom';
 import ActivityCard from '../components/ActivityCard';
+import { WaterCard, WellbeingCard } from '../components/Wellbeing';
+import ProgressPhotos from '../components/ProgressPhotos';
 
 const num = (s: string) => Number(s.replace(',', '.'));
 const fmt = (v: string | number) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
@@ -138,6 +140,9 @@ export default function CheckInPage() {
         </form>
       </section>
 
+      <WellbeingCard day={day} readOnly={!!acting} />
+      <WaterCard day={day} readOnly={!!acting} />
+
       <section className="card">
         {adding ? (
           <form
@@ -198,6 +203,7 @@ export default function CheckInPage() {
           </ul>
         </section>
       )}
+      <ProgressPhotos day={day} readOnly={!!acting} />
       <ActivityCard initialDay={askedDay} />
     </>
   );
