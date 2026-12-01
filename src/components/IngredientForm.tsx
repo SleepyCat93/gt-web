@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '../api/client';
 import { createIngredient, type Ingredient, type NewIngredient } from '../api/nutrition';
+import { rememberFood } from '../api/library';
+import { keys } from '../hooks';
 
 type Field = keyof NewIngredient;
 
@@ -70,7 +72,19 @@ export default function IngredientForm({
   const [problem, setProblem] = useState<string | null>(null);
   const set = (k: string) => (e: { target: { value: string } }) => setText((t) => ({ ...t, [k]: e.target.value }));
 
-  const save = useMutation({ mutationFn: createIngredient, onSuccess: onCreated });
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: async (input: NewIngredient) => {
+      const ing = await createIngredient(input);
+      // Foods typed in by the user go to their own list as well.
+      await rememberFood(ing.id, 'created');
+      return ing;
+    },
+    onSuccess: (ing) => {
+      void qc.invalidateQueries({ queryKey: keys.myFoods });
+      onCreated(ing);
+    },
+  });
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();

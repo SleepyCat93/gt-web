@@ -1,0 +1,57 @@
+import { api, ApiError, type Page } from './client';
+import type { Ingredient } from './nutrition';
+
+/** How a food got into someone's list: typed in, scanned, or simply eaten. */
+export type FoodOrigin = 'created' | 'scanned' | 'logged';
+
+export interface MyFood {
+  id: number;
+  ingredient: number;
+  origin: FoodOrigin;
+  added: string;
+  ingredient_info: Ingredient;
+}
+
+export interface MyFoodQuery {
+  search?: string;
+  origin?: FoodOrigin | '';
+  limit: number;
+  offset: number;
+}
+
+/**
+ * One page of the user's own foods. Null when the server is a plain wger
+ * without this list (it answers 404).
+ */
+export async function listMyFoods(q: MyFoodQuery): Promise<Page<MyFood> | null> {
+  const params = new URLSearchParams({ limit: String(q.limit), offset: String(q.offset) });
+  if (q.search?.trim()) params.set('search', q.search.trim());
+  if (q.origin) params.set('origin', q.origin);
+  try {
+    return await api<Page<MyFood>>(`/api/v2/my-food/?${params}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Add a food to the user's list; adding it again is harmless. */
+export function addToMyFoods(ingredient: number, origin: FoodOrigin): Promise<MyFood> {
+  return api<MyFood>('/api/v2/my-food/', { method: 'POST', body: JSON.stringify({ ingredient, origin }) });
+}
+
+/**
+ * Same, for side effects of other actions (logging, creating): the list is a
+ * convenience, so a failure there must never break what the user did.
+ */
+export function rememberFood(ingredient: number, origin: FoodOrigin): Promise<void> {
+  return addToMyFoods(ingredient, origin).then(
+    () => undefined,
+    () => undefined,
+  );
+}
+
+/** Take a food off the list. The food itself stays in the shared library. */
+export function removeFromMyFoods(id: number): Promise<void> {
+  return api<void>(`/api/v2/my-food/${id}/`, { method: 'DELETE' });
+}

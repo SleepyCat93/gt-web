@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { addLogItem, logSavedMeal, type FoodPortion, type Ingredient, type SavedMeal } from '../api/nutrition';
+import { rememberFood } from '../api/library';
 import { keys, useDiary, useIngredients, useSavedMeals } from '../hooks';
 import FoodPicker from '../components/FoodPicker';
 import AmountForm from '../components/AmountForm';
@@ -27,7 +28,12 @@ export default function AddFoodPage() {
   const target = () => ({ planId: diary.data!.planId, mealId, mealTime: meal?.time ?? null, day });
 
   const addFood = useMutation({
-    mutationFn: (p: FoodPortion) => addLogItem({ ...target(), ...p }),
+    mutationFn: async (p: FoodPortion) => {
+      const item = await addLogItem({ ...target(), ...p });
+      await rememberFood(p.ingredientId, 'logged');
+      void qc.invalidateQueries({ queryKey: keys.myFoods });
+      return item;
+    },
     onSuccess: done,
   });
   const addSaved = useMutation({

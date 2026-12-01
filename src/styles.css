@@ -158,3 +158,49 @@ a.button-link { font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--bor
 .consent h1 { font-size: 1.3rem; margin-top: 0; }
 .consent .check { align-items: flex-start; }
 .consent .check input { margin-top: 4px; }
+
+/* Data tables (Alimentos): a table on wide screens, one card per row on a phone. */
+.wide { width: 100%; }
+@media (min-width: 900px) {
+  .wide { width: min(1080px, calc(100vw - 64px)); margin-left: calc((100% - min(1080px, calc(100vw - 64px))) / 2); }
+  .wide .narrow { max-width: 640px; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.toolbar input { flex: 1; min-width: 160px; }
+.toolbar select { width: auto; }
+.datatable { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.per100 { text-align: right; margin: 0 0 2px; }
+.datatable th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: .03em; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.datatable td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.datatable tbody tr:last-child td { border-bottom: 0; }
+.datatable tbody tr:hover { background: color-mix(in srgb, var(--border) 35%, transparent); }
+.datatable .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.datatable td.food { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.datatable td.food > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.datatable td.actions { position: relative; width: 1%; white-space: nowrap; text-align: right; }
+.thumb { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--bg); border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: var(--muted); }
+.tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.pill { font-size: 0.7rem; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.pill.origin-created { border-color: var(--p); color: var(--p); }
+.pill.origin-scanned { border-color: var(--c); color: var(--c); }
+.pill.status-now { border-color: var(--ok); color: var(--ok); }
+.menu { position: absolute; right: 8px; top: calc(100% - 6px); z-index: 5; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.menu button { white-space: nowrap; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+label.inline { flex-direction: row; align-items: center; gap: 6px; margin: 0; font-size: 0.85rem; color: var(--muted); }
+label.inline select { width: auto; }
+@media (max-width: 700px) {
+  .datatable thead { display: none; }
+  .datatable caption { text-align: left; }
+  .datatable, .datatable tbody { display: block; }
+  .datatable tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); position: relative; }
+  .datatable tbody tr:last-child { border-bottom: 0; }
+  .datatable td { display: block; padding: 0; border: 0; }
+  .datatable td.food { grid-column: 1 / -1; padding-right: 44px; min-width: 0; }
+  .datatable td.num { text-align: left; }
+  .datatable td[data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; color: var(--muted); }
+  .datatable.diets tr { grid-template-columns: 2fr 1.4fr 1fr; }
+  .datatable td.actions { position: absolute; top: 8px; right: 0; width: auto; }
+  .pager { justify-content: space-between; }
+}

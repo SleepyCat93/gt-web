@@ -12,6 +12,7 @@ export const keys = {
   ingredient: (id: number) => ['ingredient', id] as const,
   month: (planId: string, month: string) => ['month', planId, month] as const,
   saved: ['saved-meals'] as const,
+  myFoods: ['my-foods'] as const,
 };
 
 export function useDiary() {

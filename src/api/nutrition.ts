@@ -18,9 +18,16 @@ export interface Ingredient {
   protein: string | number;
   carbohydrates: string | number;
   fat: string | number;
+  carbohydrates_sugar?: string | number | null;
+  fat_saturated?: string | number | null;
+  fiber?: string | number | null;
+  sodium?: string | number | null;
   weight_units?: WeightUnit[];
   source_name?: string | null;
   license_author?: string | null;
+  /** Picture of the product, when it has one (Open Food Facts, mostly). */
+  thumbnails?: { small: string; medium: string } | null;
+  image?: { image: string } | null;
 }
 
 /** wger 2.8 uses UUID strings for plan, meal and log ids. */
