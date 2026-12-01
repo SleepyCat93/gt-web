@@ -135,7 +135,7 @@ function ShareFood({ food, clients, onClose }: { food: MyFood; clients: Client[]
       ) : (
         <fieldset className="plain">
           <label className="check">
-            <input type="checkbox" checked={all} onChange={() => setChosen(all ? new Set() : new Set(open.map((c) => c.client)))} />
+            <input type="checkbox" checked={all || open.length === 0} disabled={open.length === 0} onChange={() => setChosen(all ? new Set() : new Set(open.map((c) => c.client)))} />
             Todos mis clientes
           </label>
           {clients.map((c) =>
