@@ -51,9 +51,9 @@ function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
     const share = url.pathname.match(/^\/api\/v2\/my-food\/(\d+)\/share\/$/);
     if (share && init.method === 'POST') {
       shares[Number(share[1])] = JSON.parse(String(init.body)).clients;
-      return { body: { clients: shares[Number(share[1])] } };
+      return { body: { clients: shares[Number(share[1])], already: [] } };
     }
-    if (share) return { body: { clients: shares[Number(share[1])] ?? [] } };
+    if (share) return { body: { clients: shares[Number(share[1])] ?? [], already: Number(share[1]) === 1 ? [23] : [] } };
     if (url.pathname === '/api/v2/my-food/' && init.method === 'POST') return { status: 201, body: { id: 900, ...JSON.parse(String(init.body)) } };
     if (url.pathname === '/api/v2/my-food/') {
       const term = (url.searchParams.get('search') ?? '').toLowerCase();
@@ -584,6 +584,7 @@ it('lets a trainer choose which clients get a food', async () => {
   myClientRows = [
     { id: 1, trainer: 9, client: 21, client_username: 'ana', client_first_name: 'Ana', client_last_name: 'López' },
     { id: 2, trainer: 9, client: 22, client_username: 'luis2', client_first_name: '', client_last_name: '' },
+    { id: 3, trainer: 9, client: 23, client_username: 'eva', client_first_name: 'Eva', client_last_name: '' },
   ];
   shares = { 1: [22] };
   const calls = wger();
@@ -596,6 +597,9 @@ it('lets a trainer choose which clients get a food', async () => {
   // Starts with who already has it
   expect(await within(form).findByLabelText('luis2')).toBeChecked();
   expect(within(form).getByLabelText('Ana López')).not.toBeChecked();
+  // Eva has it on her own: nothing to choose there
+  expect(within(form).getByLabelText(/Eva/)).toBeDisabled();
+  expect(within(form).getByText('(ya lo tiene en su lista)')).toBeInTheDocument();
   await user.click(within(form).getByLabelText('Todos mis clientes'));
   expect(within(form).getByLabelText('Ana López')).toBeChecked();
   await user.click(within(form).getByLabelText('luis2'));

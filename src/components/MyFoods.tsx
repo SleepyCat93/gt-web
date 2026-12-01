@@ -98,7 +98,9 @@ function ShareFood({ food, clients, onClose }: { food: MyFood; clients: Client[]
   const name = food.ingredient_info.name;
   const current = useQuery({ queryKey: [...keys.myFoods, 'share', food.id], queryFn: () => getFoodShares(food.id) });
   const [chosen, setChosen] = useState<Set<number> | null>(null);
-  const picked = chosen ?? new Set(current.data ?? []);
+  const already = new Set(current.data?.already ?? []);
+  const picked = chosen ?? new Set(current.data?.clients ?? []);
+  const open = clients.filter((c) => !already.has(c.client));
   const save = useMutation({
     mutationFn: () => setFoodShares(food.id, [...picked]),
     onSuccess: () => {
@@ -106,7 +108,7 @@ function ShareFood({ food, clients, onClose }: { food: MyFood; clients: Client[]
       onClose();
     },
   });
-  const all = clients.length > 0 && clients.every((c) => picked.has(c.client));
+  const all = open.length > 0 && open.every((c) => picked.has(c.client));
   const toggle = (id: number) => {
     const next = new Set(picked);
     if (next.has(id)) next.delete(id);
@@ -133,15 +135,22 @@ function ShareFood({ food, clients, onClose }: { food: MyFood; clients: Client[]
       ) : (
         <fieldset className="plain">
           <label className="check">
-            <input type="checkbox" checked={all} onChange={() => setChosen(all ? new Set() : new Set(clients.map((c) => c.client)))} />
+            <input type="checkbox" checked={all} onChange={() => setChosen(all ? new Set() : new Set(open.map((c) => c.client)))} />
             Todos mis clientes
           </label>
-          {clients.map((c) => (
-            <label key={c.client} className="check">
-              <input type="checkbox" checked={picked.has(c.client)} onChange={() => toggle(c.client)} />
-              {clientName(c)}
-            </label>
-          ))}
+          {clients.map((c) =>
+            already.has(c.client) ? (
+              <label key={c.client} className="check muted">
+                <input type="checkbox" checked disabled />
+                {clientName(c)} <span className="sub">(ya lo tiene en su lista)</span>
+              </label>
+            ) : (
+              <label key={c.client} className="check">
+                <input type="checkbox" checked={picked.has(c.client)} onChange={() => toggle(c.client)} />
+                {clientName(c)}
+              </label>
+            ),
+          )}
         </fieldset>
       )}
       {(current.isError || save.isError) && <p className="error">No se pudo {save.isError ? 'guardar' : 'cargar'}.</p>}

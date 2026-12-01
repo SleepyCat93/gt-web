@@ -68,13 +68,19 @@ export function removeFromMyFoods(id: number): Promise<void> {
   return api<void>(`/api/v2/my-food/${id}/`, { method: 'DELETE' });
 }
 
-/** The trainer's clients that have this food from them (user ids). */
-export async function getFoodShares(id: number): Promise<number[]> {
-  return (await api<{ clients: number[] }>(`/api/v2/my-food/${id}/share/`)).clients;
+export interface FoodShares {
+  /** Clients that have the food from the trainer. */
+  clients: number[];
+  /** Clients that have it on their own, so sharing changes nothing for them. */
+  already: number[];
+}
+
+/** Who has this food among the trainer's clients (user ids). */
+export function getFoodShares(id: number): Promise<FoodShares> {
+  return api<FoodShares>(`/api/v2/my-food/${id}/share/`);
 }
 
 /** Give the food to exactly these clients; the others lose the copy. */
-export async function setFoodShares(id: number, clients: number[]): Promise<number[]> {
-  const res = await api<{ clients: number[] }>(`/api/v2/my-food/${id}/share/`, { method: 'POST', body: JSON.stringify({ clients }) });
-  return res.clients;
+export function setFoodShares(id: number, clients: number[]): Promise<FoodShares> {
+  return api<FoodShares>(`/api/v2/my-food/${id}/share/`, { method: 'POST', body: JSON.stringify({ clients }) });
 }
