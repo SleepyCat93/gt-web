@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { addLogItem, logSavedMeal, type FoodPortion, type Ingredient, type SavedMeal } from '../api/nutrition';
 import { rememberFood } from '../api/library';
-import { keys, useDiary, useIngredients, useSavedMeals } from '../hooks';
+import { keys, useDiary, useIngredients, useSavedMeals, useSharedMeals } from '../hooks';
 import FoodPicker from '../components/FoodPicker';
 import AmountForm from '../components/AmountForm';
 import { savedMealSummary } from '../components/SavedMealRow';
@@ -17,8 +17,11 @@ export default function AddFoodPage() {
   const [tab, setTab] = useState<'foods' | 'saved'>('foods');
   const [picked, setPicked] = useState<Ingredient | null>(null);
 
-  const saved = useSavedMeals();
-  const savedIngredients = useIngredients((saved.data ?? []).flatMap((m) => m.items.map((i) => i.ingredient)));
+  const own = useSavedMeals();
+  const shared = useSharedMeals();
+  // Your saved meals, then the ones your trainer shares with you (or, for a trainer, your clients').
+  const meals: (SavedMeal & { owner_name?: string })[] = [...(own.data ?? []), ...(shared.data ?? [])];
+  const savedIngredients = useIngredients(meals.flatMap((m) => m.items.map((i) => i.ingredient)));
 
   const done = () => {
     qc.invalidateQueries({ queryKey: keys.day(diary.data!.planId, day) });
@@ -74,14 +77,14 @@ export default function AddFoodPage() {
         <FoodPicker onPick={setPicked} />
       ) : (
         <section className="card">
-          {saved.isLoading && <p className="muted">Cargando…</p>}
-          {saved.data?.length === 0 && (
+          {own.isLoading && <p className="muted">Cargando…</p>}
+          {own.data !== undefined && meals.length === 0 && (
             <p className="muted">
               Aún no hay comidas guardadas. Crea una en <Link to="/alimentos">Alimentos</Link> o pulsa «Guardar como comida» en el diario.
             </p>
           )}
           <ul className="results">
-            {(saved.data ?? []).map((s) => (
+            {meals.map((s) => (
               <li key={s.id}>
                 <button
                   className="result"
@@ -89,7 +92,10 @@ export default function AddFoodPage() {
                   disabled={addSaved.isPending}
                   onClick={() => addSaved.mutate(s)}
                 >
-                  <span>{s.name}</span>
+                  <span>
+                    {s.name}
+                    {s.owner_name && <span className="pill shared"> Añadido por {s.owner_name}</span>}
+                  </span>
                   <span className="muted small">{savedMealSummary(s, savedIngredients)}</span>
                 </button>
               </li>

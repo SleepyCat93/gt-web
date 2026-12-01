@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getFoodShares, listMyFoods, removeFromMyFoods, setFoodShares, type FoodOrigin, type MyFood } from '../api/library';
-import type { Client } from '../api/coach';
+import ShareWithClients from './ShareWithClients';
 import type { Ingredient } from '../api/nutrition';
 import { keys, useActingAs, useMyClients } from '../hooks';
 
@@ -85,84 +85,6 @@ export function FoodThumb({ ingredient }: { ingredient: Ingredient }) {
     <span className="thumb" aria-hidden="true">
       {ingredient.name.trim().charAt(0).toUpperCase()}
     </span>
-  );
-}
-
-function clientName(c: Client): string {
-  return `${c.client_first_name} ${c.client_last_name}`.trim() || c.client_username;
-}
-
-/** A trainer picks which of their clients get a food from them. */
-function ShareFood({ food, clients, onClose }: { food: MyFood; clients: Client[]; onClose: () => void }) {
-  const qc = useQueryClient();
-  const name = food.ingredient_info.name;
-  const current = useQuery({ queryKey: [...keys.myFoods, 'share', food.id], queryFn: () => getFoodShares(food.id) });
-  const [chosen, setChosen] = useState<Set<number> | null>(null);
-  const already = new Set(current.data?.already ?? []);
-  const picked = chosen ?? new Set(current.data?.clients ?? []);
-  const open = clients.filter((c) => !already.has(c.client));
-  const save = useMutation({
-    mutationFn: () => setFoodShares(food.id, [...picked]),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.myFoods });
-      onClose();
-    },
-  });
-  const all = open.length > 0 && open.every((c) => picked.has(c.client));
-  const toggle = (id: number) => {
-    const next = new Set(picked);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setChosen(next);
-  };
-
-  return (
-    <form
-      className="share"
-      aria-label={`Compartir ${name}`}
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate();
-      }}
-    >
-      <p>
-        <strong>Compartir «{name}»</strong>
-        <br />
-        <span className="muted sub">Solo lo verán los clientes que marques, en su lista de alimentos.</span>
-      </p>
-      {current.isLoading ? (
-        <p className="muted">Cargando…</p>
-      ) : (
-        <fieldset className="plain">
-          <label className="check">
-            <input type="checkbox" checked={all || open.length === 0} disabled={open.length === 0} onChange={() => setChosen(all ? new Set() : new Set(open.map((c) => c.client)))} />
-            Todos mis clientes
-          </label>
-          {clients.map((c) =>
-            already.has(c.client) ? (
-              <label key={c.client} className="check muted">
-                <input type="checkbox" checked disabled />
-                {clientName(c)} <span className="sub">(ya lo tiene en su lista)</span>
-              </label>
-            ) : (
-              <label key={c.client} className="check">
-                <input type="checkbox" checked={picked.has(c.client)} onChange={() => toggle(c.client)} />
-                {clientName(c)}
-              </label>
-            ),
-          )}
-        </fieldset>
-      )}
-      {(current.isError || save.isError) && <p className="error">No se pudo {save.isError ? 'guardar' : 'cargar'}.</p>}
-      <div className="row">
-        <button type="submit" disabled={save.isPending || current.isLoading}>
-          Guardar
-        </button>
-        <button type="button" className="ghost" onClick={onClose}>
-          Cancelar
-        </button>
-      </div>
-    </form>
   );
 }
 
@@ -291,7 +213,19 @@ export default function MyFoods() {
           </select>
         </div>
 
-        {sharing && clients && <ShareFood key={sharing.id} food={sharing} clients={clients} onClose={() => setSharing(null)} />}
+        {sharing && clients && (
+          <ShareWithClients
+            key={sharing.id}
+            name={sharing.ingredient_info.name}
+            hint="Solo lo verán los clientes que marques, en su lista de alimentos."
+            clients={clients}
+            queryKey={[...keys.myFoods, 'share', sharing.id]}
+            load={() => getFoodShares(sharing.id)}
+            save={(ids) => setFoodShares(sharing.id, ids)}
+            invalidate={keys.myFoods}
+            onClose={() => setSharing(null)}
+          />
+        )}
 
         {foods.isError && <p className="error">No se pudo cargar la lista.</p>}
         {foods.isSuccess && count === 0 && (

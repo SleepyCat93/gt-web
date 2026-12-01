@@ -36,6 +36,9 @@ let myFoods: Food[] = [];
 let myClientRows: Record<string, unknown>[] = [];
 /** Who has each food from the trainer (food id → user ids). */
 let shares: Record<number, number[]> = {};
+/** Other people's saved meals the signed-in user can see on the fake server. */
+let sharedMealRows: Record<string, unknown>[] = [];
+let mealShares: Record<string, number[]> = {};
 const food = (id: number, origin: string, info: Record<string, unknown>): Food => ({
   id,
   ingredient: id + 100,
@@ -47,6 +50,13 @@ const food = (id: number, origin: string, info: Record<string, unknown>): Food =
 function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
   return fakeFetch((url, init) => {
     if (url.pathname === '/api/v2/language/') return { body: page([{ id: 4, short_name: 'es' }]) };
+    if (url.pathname === '/api/v2/shared-meal/') return { body: sharedMealRows };
+    const mealShare = url.pathname.match(/^\/api\/v2\/meal-share\/([^/]+)\/$/);
+    if (mealShare && init.method === 'POST') {
+      mealShares[mealShare[1]] = JSON.parse(String(init.body)).clients;
+      return { body: { clients: mealShares[mealShare[1]] } };
+    }
+    if (mealShare) return { body: { clients: mealShares[mealShare[1]] ?? [] } };
     if (url.pathname === '/api/v2/trainer-client/') return myClientRows.length ? { body: page(myClientRows) } : { status: 403 };
     const share = url.pathname.match(/^\/api\/v2\/my-food\/(\d+)\/share\/$/);
     if (share && init.method === 'POST') {
@@ -127,6 +137,8 @@ beforeEach(() => {
   myFoods = [];
   myClientRows = [];
   shares = {};
+  sharedMealRows = [];
+  mealShares = {};
   logout();
   localStorage.clear();
 });
@@ -616,4 +628,62 @@ it('does not offer sharing to someone without clients', async () => {
   renderAt('/alimentos');
   await user.click(await screen.findByRole('button', { name: 'Opciones de Tortitas de avena' }));
   expect(screen.queryByRole('menuitem', { name: 'Compartir con clientes…' })).not.toBeInTheDocument();
+});
+
+const anaMeal = {
+  id: 'ana-1',
+  name: 'Tostadas de Ana',
+  owner: 21,
+  owner_name: 'Ana López',
+  items: [{ id: 7, ingredient: 50, weight_unit: null, amount: '100' }],
+};
+
+it("shows a client's saved meals to their trainer and copies one into the trainer's own", async () => {
+  sharedMealRows = [anaMeal];
+  const calls = wger();
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/alimentos');
+  const meals = await screen.findByRole('region', { name: 'Comidas guardadas' });
+  const row = await within(meals).findByRole('row', { name: /Tostadas de Ana/ });
+  expect(within(row).getByText('Añadido por Ana López')).toBeInTheDocument();
+  // Read only: no delete
+  expect(within(row).queryByRole('button', { name: 'Borrar Tostadas de Ana' })).not.toBeInTheDocument();
+  await user.click(within(row).getByRole('button', { name: 'Guardar Tostadas de Ana en mis comidas' }));
+  expect(await within(meals).findByRole('status')).toHaveTextContent('«Tostadas de Ana» guardada en tus comidas.');
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/meal/')!.body).toEqual({ plan: SAVED, name: 'Tostadas de Ana' });
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/mealitem/')!.body).toMatchObject({ ingredient: 50, amount: 100 });
+});
+
+it('lets a trainer share a saved meal with the clients they choose', async () => {
+  myClientRows = [{ id: 1, trainer: 9, client: 21, client_username: 'ana', client_first_name: 'Ana', client_last_name: 'López' }];
+  const calls = wger();
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/alimentos');
+  await user.click(await screen.findByRole('button', { name: 'Compartir Avena con leche' }));
+  const form = screen.getByRole('form', { name: 'Compartir Avena con leche' });
+  await user.click(await within(form).findByLabelText('Ana López'));
+  await user.click(within(form).getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/meal-share/sm1/')?.body).toEqual({ clients: [21] }));
+});
+
+it('does not offer to share saved meals without clients', async () => {
+  wger();
+  await login('cliente1', '123456');
+  renderAt('/alimentos');
+  expect(await screen.findByRole('button', { name: 'Borrar Avena con leche' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Compartir Avena con leche' })).not.toBeInTheDocument();
+});
+
+it('logs a saved meal the trainer shared', async () => {
+  sharedMealRows = [{ ...anaMeal, id: 'coach-1', name: 'Batido del coach', owner: 9, owner_name: 'coach' }];
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt(`/add/${dayString()}/${mealId(0)}`);
+  await user.click(await screen.findByRole('tab', { name: 'Comidas guardadas' }));
+  expect(await screen.findByText(/Añadido por coach/)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: /Añadir Batido del coach/ }));
+  await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')?.body).toMatchObject({ ingredient: 50, amount: 100 }));
 });

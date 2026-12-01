@@ -1,26 +1,21 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { createSavedMeal, deleteSavedMeal, type FoodPortion, type Ingredient, type SavedMeal } from '../api/nutrition';
+import { createSavedMeal, type FoodPortion, type Ingredient } from '../api/nutrition';
 import { deleteDiet, listAssigned, weekdaysText } from '../api/diets';
 import { rememberFood } from '../api/library';
 import { dayRange, dayString } from '../lib/date';
 import { useQuery } from '@tanstack/react-query';
-import { keys, useIngredients, useSavedMeals } from '../hooks';
+import { keys, useActingAs, useIngredients, useMyClients, useSavedMeals, useSharedMeals } from '../hooks';
 import FoodPicker from '../components/FoodPicker';
 import AmountForm from '../components/AmountForm';
 import IngredientForm from '../components/IngredientForm';
 import BarcodeLookup from '../components/BarcodeLookup';
-import MyFoods, { g100 } from '../components/MyFoods';
+import MyFoods from '../components/MyFoods';
+import SavedMealsTable from '../components/SavedMealsTable';
 import { grams, itemTotals, sum } from '../lib/nutrients';
 
 interface Draft extends FoodPortion {
   ingredient: Ingredient;
-}
-
-/** «3 alimentos: avena, leche, plátano». */
-function savedMealFoods(meal: SavedMeal, ingredients: Map<number, Ingredient>): string {
-  const names = meal.items.map((i) => ingredients.get(i.ingredient)?.name ?? '…');
-  return `${meal.items.length} alimento${meal.items.length === 1 ? '' : 's'}: ${names.join(', ')}`;
 }
 
 type DietStatus = 'next' | 'now' | 'past';
@@ -41,7 +36,12 @@ function dietStatus(start: string | null, end: string | null): DietStatus {
 export default function SavedMealsPage() {
   const qc = useQueryClient();
   const saved = useSavedMeals();
-  const ingredients = useIngredients((saved.data ?? []).flatMap((m) => m.items.map((i) => i.ingredient)));
+  const shared = useSharedMeals();
+  const ingredients = useIngredients([...(saved.data ?? []), ...(shared.data ?? [])].flatMap((m) => m.items.map((i) => i.ingredient)));
+  // Trainers share their saved meals; never while working as one of their clients.
+  const myClients = useMyClients();
+  const acting = useActingAs();
+  const clients = !acting && myClients.data?.length ? myClients.data : null;
   const assigned = useQuery({
     queryKey: ['assigned-diets'],
     queryFn: () => listAssigned(),
@@ -57,8 +57,6 @@ export default function SavedMealsPage() {
   const [foods, setFoods] = useState<Draft[]>([]);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Ingredient | null>(null);
-  // Two taps to delete (no browser dialog: some embedded browsers block it).
-  const [confirming, setConfirming] = useState<string | null>(null);
   // null: not creating; otherwise the barcode to prefill ('' for none).
   const [newFood, setNewFood] = useState<string | null>(null);
   const [foodNote, setFoodNote] = useState<string | null>(null);
@@ -74,10 +72,6 @@ export default function SavedMealsPage() {
       reset();
       return qc.invalidateQueries({ queryKey: keys.saved });
     },
-  });
-  const remove = useMutation({
-    mutationFn: deleteSavedMeal,
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.saved }),
   });
 
   if (picked) {
@@ -213,76 +207,7 @@ export default function SavedMealsPage() {
         </button>
       )}
 
-      <section className="card datacard" aria-label="Comidas guardadas">
-        {saved.data?.length === 0 && <p className="muted">Aún no hay comidas guardadas.</p>}
-        {(saved.data?.length ?? 0) > 0 && (
-          <table className="datatable meals">
-            <thead>
-              <tr>
-                <th scope="col">Comida</th>
-                <th scope="col" className="num">
-                  kcal
-                </th>
-                <th scope="col" className="num">
-                  Prot.
-                </th>
-                <th scope="col" className="num">
-                  Hidr.
-                </th>
-                <th scope="col" className="num">
-                  Grasa
-                </th>
-                <th scope="col">
-                  <span className="sr-only">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {saved.data!.map((s) => {
-                const t = sum(s.items.map((i) => itemTotals(i, ingredients.get(i.ingredient))));
-                return (
-                  <tr key={s.id}>
-                    <td className="food">
-                      <span>
-                        <strong>{s.name}</strong>
-                        <span className="muted sub">{savedMealFoods(s, ingredients)}</span>
-                      </span>
-                    </td>
-                    <td className="num" data-label="kcal">
-                      {Math.round(t.energy)}
-                    </td>
-                    <td className="num" data-label="Prot.">
-                      {g100(t.protein)}
-                    </td>
-                    <td className="num" data-label="Hidr.">
-                      {g100(t.carbohydrates)}
-                    </td>
-                    <td className="num" data-label="Grasa">
-                      {g100(t.fat)}
-                    </td>
-                    <td className="actions">
-                      {confirming === s.id ? (
-                        <span className="row">
-                          <button className="small danger" onClick={() => remove.mutate(s.id)} disabled={remove.isPending}>
-                            Borrar
-                          </button>
-                          <button className="ghost small" onClick={() => setConfirming(null)}>
-                            No
-                          </button>
-                        </span>
-                      ) : (
-                        <button className="ghost small" aria-label={`Borrar ${s.name}`} onClick={() => setConfirming(s.id)}>
-                          ✕
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </section>
+      <SavedMealsTable own={saved.data} shared={shared.data ?? []} ingredients={ingredients} clients={clients} />
       {(assigned.data?.length ?? 0) > 0 && (
         <>
           <h2 className="section-title">Dietas asignadas</h2>

@@ -4,6 +4,7 @@ import { getActingAs, subscribeActingAs } from './api/acting';
 import { listGymMembers, listMyClients } from './api/coach';
 import { getClientGoal } from './api/profile';
 import { ensureDiary, getDayLog, getIngredient, getRangeLog, listSavedMeals, type Goals, type Ingredient } from './api/nutrition';
+import { listSharedMeals } from './api/sharedMeals';
 import { dayString } from './lib/date';
 
 export const keys = {
@@ -13,6 +14,7 @@ export const keys = {
   month: (planId: string, month: string) => ['month', planId, month] as const,
   saved: ['saved-meals'] as const,
   myFoods: ['my-foods'] as const,
+  sharedMeals: ['shared-meals'] as const,
 };
 
 export function useDiary() {
@@ -61,6 +63,11 @@ export function useLoggedDays(planId: string | undefined, month: string) {
 
 export function useSavedMeals() {
   return useQuery({ queryKey: keys.saved, queryFn: listSavedMeals });
+}
+
+/** Saved meals of others: a trainer's clients', or the ones a trainer shares. */
+export function useSharedMeals() {
+  return useQuery({ queryKey: keys.sharedMeals, queryFn: listSharedMeals });
 }
 
 /** The client a trainer is working as, or null. */
