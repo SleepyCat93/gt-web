@@ -94,7 +94,7 @@ export default function AddFoodPage() {
                 >
                   <span>
                     {s.name}
-                    {s.owner_name && <span className="pill shared"> Añadido por {s.owner_name}</span>}
+                    {s.owner_name && <span className="pill shared gap">Añadido por {s.owner_name}</span>}
                   </span>
                   <span className="muted small">{savedMealSummary(s, savedIngredients)}</span>
                 </button>

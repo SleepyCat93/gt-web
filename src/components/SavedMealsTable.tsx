@@ -38,7 +38,10 @@ export default function SavedMealsTable({
   const [copied, setCopied] = useState<string | null>(null);
   const remove = useMutation({
     mutationFn: deleteSavedMeal,
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.saved }),
+    onSuccess: () => {
+      setCopied(null);
+      return qc.invalidateQueries({ queryKey: keys.saved });
+    },
   });
   const copy = useMutation({
     mutationFn: (m: SharedMeal) =>
@@ -152,8 +155,8 @@ export default function SavedMealsTable({
                     ) : (
                       <span className="row">
                         {clients && (
-                          <button className="ghost small" aria-label={`Compartir ${s.name}`} title="Compartir con clientes" onClick={() => setSharing(s)}>
-                            ⇪
+                          <button className="small" aria-label={`Compartir ${s.name}`} title="Compartir con clientes" onClick={() => setSharing(s)}>
+                            Compartir
                           </button>
                         )}
                         <button className="ghost small" aria-label={`Borrar ${s.name}`} onClick={() => setConfirming(s.id)}>
