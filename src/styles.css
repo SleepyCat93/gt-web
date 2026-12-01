@@ -330,3 +330,6 @@ fieldset.scale .row button { min-width: 2.5rem; }
 .compare figure { margin: 0; }
 .group-volume li { margin-bottom: 6px; }
 .group-volume .meter { margin: 2px 0 0; height: 6px; }
+.welcome h1 { font-size: 1.4rem; }
+.guide li { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+.guide-icon { font-size: 1.5rem; line-height: 1; }

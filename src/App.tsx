@@ -19,6 +19,7 @@ import TeamPage from './pages/TeamPage';
 import Layout from './components/Layout';
 import Footer from './components/Footer';
 import ConsentGate from './components/ConsentGate';
+import WelcomeGate from './components/Welcome';
 import LegalPage from './pages/LegalPage';
 import MedicationPage from './pages/MedicationPage';
 import LabsPage from './pages/LabsPage';
@@ -45,7 +46,9 @@ export default function App() {
             element={
               <RequireSession>
                 <ConsentGate>
-                  <Layout />
+                  <WelcomeGate>
+                    <Layout />
+                  </WelcomeGate>
                 </ConsentGate>
               </RequireSession>
             }
