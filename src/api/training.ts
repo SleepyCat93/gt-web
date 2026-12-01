@@ -145,6 +145,8 @@ export function logSet(input: {
   repetitions: number;
   weight: number | null;
   day: string;
+  /** The session of a live workout; without it wger opens or reuses one. */
+  session?: string | null;
 }): Promise<WorkoutLog> {
   const { set } = input;
   return api<WorkoutLog>('/api/v2/workoutlog/', {
@@ -158,6 +160,7 @@ export function logSet(input: {
       ...(set
         ? { slot_entry: set.slot_entry_id, repetitions_target: set.repetitions, weight_target: set.weight }
         : {}),
+      ...(input.session ? { session: input.session } : {}),
       // wger opens (or reuses) the session from this time.
       date: logInstant(input.day, '18:00'),
     }),
@@ -166,6 +169,27 @@ export function logSet(input: {
 
 export function deleteWorkoutLog(id: string): Promise<void> {
   return api<void>(`/api/v2/workoutlog/${id}/`, { method: 'DELETE' });
+}
+
+export type Impression = '1' | '2' | '3';
+
+/** Open a session for a live workout, from the moment it started. */
+export function startSession(input: { routineId: number; dayId: number | null; start: Date }): Promise<Session> {
+  return api<Session>('/api/v2/workoutsession/', {
+    method: 'POST',
+    body: JSON.stringify({ routine: input.routineId, day: input.dayId, datetime_start: input.start.toISOString() }),
+  });
+}
+
+/** Close a session with how it went. */
+export function finishSession(
+  id: string,
+  input: { end: Date; impression: Impression; notes: string },
+): Promise<Session> {
+  return api<Session>(`/api/v2/workoutsession/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify({ datetime_end: input.end.toISOString(), impression: input.impression, notes: input.notes }),
+  });
 }
 
 export interface PastSession extends Session {

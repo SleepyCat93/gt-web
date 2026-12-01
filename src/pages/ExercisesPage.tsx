@@ -17,6 +17,8 @@ import {
   type WorkoutLog,
 } from '../api/training';
 import { addDays, dayString, formatDay } from '../lib/date';
+import { fmt, loadWorkout, num, setText, targetText } from '../lib/workout';
+import { getActingAs } from '../api/acting';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -26,9 +28,6 @@ function mondayOf(day: string): string {
   const dow = (new Date(y, m - 1, d).getDay() + 6) % 7;
   return addDays(day, -dow);
 }
-
-const num = (v: string | number | null | undefined) => (v === null || v === undefined ? null : Number(v));
-const fmt = (n: number | null) => (n === null ? '' : String(Math.round(n * 100) / 100));
 
 function useExercises(ids: number[]): Map<number, Exercise> {
   const unique = [...new Set(ids)];
@@ -52,18 +51,6 @@ function exercisesOf(day: RoutineDay): { exercise: number; sets: PlannedSet[] }[
   return out;
 }
 
-const range = (a: number | null, b: number | null) => (a === null ? null : b !== null && b !== a ? `${fmt(a)}-${fmt(b)}` : fmt(a));
-
-/** "8-12 rep × 40 kg", built here because wger's own text is in English. */
-function targetText(set: PlannedSet | undefined): string | null {
-  if (!set) return null;
-  const reps = range(num(set.repetitions), num(set.max_repetitions));
-  const kg = range(num(set.weight), num(set.max_weight));
-  const rir = num(set.rir);
-  const parts = [reps ? `${reps} rep` : null, kg ? `${kg} kg` : null].filter(Boolean).join(' × ');
-  return [parts || null, rir !== null ? `RIR ${fmt(rir)}` : null].filter(Boolean).join(' · ') || null;
-}
-
 function planText(sets: PlannedSet[]): string {
   const first = sets[0];
   const parts = [`${sets.length} ${sets.length === 1 ? 'serie' : 'series'}`];
@@ -72,12 +59,6 @@ function planText(sets: PlannedSet[]): string {
   const rest = num(first?.rest);
   if (rest) parts.push(`descanso ${fmt(rest)} s`);
   return parts.join(' · ');
-}
-
-function logText(l: WorkoutLog): string {
-  const reps = num(l.repetitions);
-  const kg = num(l.weight);
-  return `${reps === null ? '–' : fmt(reps)} rep${kg ? ` × ${fmt(kg)} kg` : ''}`;
 }
 
 function ExerciseCard({
@@ -129,7 +110,7 @@ function ExerciseCard({
         {logs.map((l, i) => (
           <li key={l.id} className="draft">
             <span>
-              Serie {i + 1}: {logText(l)}
+              Serie {i + 1}: {setText(l)}
             </span>
             {canLog &&
               (confirming === l.id ? (
@@ -326,6 +307,13 @@ export default function ExercisesPage() {
           <h2 className="section-title">{entry.day.name}</h2>
           {entry.day.description && <p className="muted small">{entry.day.description}</p>}
           {selected > today && <p className="muted small">Podrás registrar las series ese día.</p>}
+          {selected === today && groups.length > 0 && (
+            <Link className="start" to={`/ejercicios/entreno?rutina=${routine.id}`}>
+              {loadWorkout(getActingAs()?.id ?? null, routine.id, today) || (dayLogs.data ?? []).length > 0
+                ? '▶ Seguir con el entreno guiado'
+                : '▶ Empezar entreno guiado'}
+            </Link>
+          )}
           {groups.map((g) => (
             <ExerciseCard
               key={`${selected}-${g.exercise}`}

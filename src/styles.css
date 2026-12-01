@@ -32,7 +32,7 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 h1 { font-size: 1.3rem; margin: 0 0 8px; }
 h2 { font-size: 1.05rem; margin: 0; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; margin-bottom: 10px; }
-input, select { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+input, select, textarea { font: inherit; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 button, .add { font: inherit; padding: 10px 14px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-text); cursor: pointer; text-decoration: none; display: inline-block; }
 button:disabled { opacity: 0.6; }
 button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
@@ -207,3 +207,38 @@ label.inline select { width: auto; }
 .pill.shared { border-color: var(--f); color: var(--f); }
 .share { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: var(--bg); }
 .pill.gap { margin-left: 6px; }
+
+/* Guided workout: one set at a time, big touch targets for the gym. */
+a.start { display: block; text-align: center; padding: 14px; margin: 4px 0 12px; border-radius: 12px; background: var(--ok); color: #fff; font-weight: 600; text-decoration: none; }
+.workout { display: flex; flex-direction: column; gap: 10px; }
+.wk-top { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
+.wk-title { display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.wk-title [role=timer] { font-variant-numeric: tabular-nums; }
+.ghost-link { color: var(--text); text-decoration: none; padding: 6px 4px; }
+.wk-progress { display: flex; align-items: center; gap: 10px; }
+.wk-progress .bar { flex: 1; margin: 0; }
+.bar-fill.ok-fill { background: var(--ok); transition: width .3s; }
+.wk-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.wk-chip { flex: none; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 0.85rem; white-space: nowrap; }
+.wk-chip.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+.wk-chip.full { color: var(--ok); border-color: var(--ok); }
+.now { text-align: center; }
+.now-kicker { margin: 0; text-transform: uppercase; letter-spacing: .04em; }
+.now-title { font-size: 1.45rem; margin: 2px 0 4px; }
+.now-set { font-size: 1.05rem; font-weight: 600; margin: 0 0 4px; }
+.now-target { margin: 0 0 4px; }
+.steppers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.stepper { display: flex; flex-direction: column; gap: 4px; }
+.stepper-label { font-size: 0.8rem; color: var(--muted); }
+.stepper-row { display: grid; grid-template-columns: 44px 1fr 44px; gap: 4px; }
+.stepper-row button { padding: 0; height: 52px; font-size: 1.4rem; }
+.stepper-row input { height: 52px; text-align: center; font-size: 1.35rem; font-weight: 600; min-width: 0; padding: 4px; font-variant-numeric: tabular-nums; }
+.done-btn { width: 100%; padding: 16px; font-size: 1.1rem; font-weight: 600; background: var(--ok); color: #fff; border-radius: 12px; }
+.skip { margin-top: 10px; }
+.now .results { text-align: left; }
+.rest { text-align: center; }
+.rest-ring { position: relative; width: 140px; height: 140px; margin: 10px auto; }
+.rest-ring .ring-fill { transition: stroke-dashoffset 1s linear; }
+.rest-clock { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-variant-numeric: tabular-nums; }
+.row.center { justify-content: center; align-items: center; }
+.center-text { text-align: center; }
