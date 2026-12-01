@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listRoutineLibrary, type Routine } from '../api/training';
@@ -47,6 +47,9 @@ function AssignForm({ routine, clients, onClose }: { routine: Routine; clients: 
     else next.add(id);
     setPicked(next);
   };
+  // Opened from a row far down the list: bring it into view.
+  const box = useRef<HTMLFormElement>(null);
+  useEffect(() => box.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), []);
   const who = (id: number) => {
     const c = clients.find((x) => x.client === id);
     return c ? clientName(c) : `#${id}`;
@@ -75,6 +78,7 @@ function AssignForm({ routine, clients, onClose }: { routine: Routine; clients: 
 
   return (
     <form
+      ref={box}
       className="share"
       aria-label={`Asignar ${routine.name}`}
       onSubmit={(e) => {
@@ -118,6 +122,7 @@ function AssignForm({ routine, clients, onClose }: { routine: Routine; clients: 
           <input type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} required />
         </label>
       </div>
+      {start && end && end >= start && <p className="muted sub">Del {shortDay(start)} al {shortDay(end)}</p>}
       <label>
         Nombre para el cliente
         <input value={name} maxLength={25} onChange={(e) => setName(e.target.value)} />

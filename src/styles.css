@@ -291,3 +291,12 @@ button.linklike:hover strong { text-decoration: underline; }
 }
 code.password { font-size: 1.1rem; padding: 4px 8px; border-radius: 6px; background: var(--card); border: 1px solid var(--border); user-select: all; }
 .tags.inline { display: inline-flex; }
+.pill.flag-high, .pill.flag-low { border-color: var(--error); color: var(--error); }
+.pill.flag-ok { border-color: var(--ok); color: var(--ok); }
+.lab-row { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
+.row.weekdays button.check { min-width: 36px; padding: 6px; }
+li.dose select { width: auto; }
+@media (max-width: 700px) {
+  .datatable.labs tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .datatable.labs tr.detail { display: block; }
+}

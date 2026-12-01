@@ -1,0 +1,284 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { addLabResult, deleteLabResult, listLabResults, type LabResult } from '../api/clinical';
+import { dayString, shortDay } from '../lib/date';
+import { LAB_TESTS, flagOf, type Flag } from '../lib/clinical';
+
+const FLAG: Record<Exclude<Flag, null>, string> = { low: 'Bajo', high: 'Alto', ok: 'En rango' };
+const n = (v: string | null) => (v === null || v === '' ? null : Number(v));
+const show = (v: string | number) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2 });
+
+function rangeText(low: string | null, high: string | null): string {
+  if (low !== null && high !== null) return `${show(low)}–${show(high)}`;
+  if (low !== null) return `> ${show(low)}`;
+  if (high !== null) return `< ${show(high)}`;
+  return '';
+}
+
+interface Row {
+  test: string;
+  name: string;
+  value: string;
+  unit: string;
+  low: string;
+  high: string;
+}
+
+const rowFor = (key: string): Row => {
+  const t = LAB_TESTS.find((x) => x.key === key);
+  return t
+    ? { test: t.key, name: t.name, value: '', unit: t.unit, low: t.low === null ? '' : String(t.low), high: t.high === null ? '' : String(t.high) }
+    : { test: 'custom', name: '', value: '', unit: '', low: '', high: '' };
+};
+
+function AddResults({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient();
+  const [date, setDate] = useState(dayString());
+  const [lab, setLab] = useState('');
+  const [rows, setRows] = useState<Row[]>([rowFor('glucose')]);
+  const setRow = (i: number, r: Partial<Row>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...r } : x)));
+  const filled = rows.filter((r) => r.value.trim() && r.name.trim());
+  const save = useMutation({
+    mutationFn: async () => {
+      for (const r of filled)
+        await addLabResult({
+          date,
+          test: r.test,
+          name: r.name.trim(),
+          value: r.value.replace(',', '.'),
+          unit: r.unit,
+          reference_low: r.low.trim() ? r.low.replace(',', '.') : null,
+          reference_high: r.high.trim() ? r.high.replace(',', '.') : null,
+          laboratory: lab.trim(),
+          notes: '',
+        });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['lab-results'] }),
+    onSuccess: onClose,
+  });
+  return (
+    <form
+      className="share"
+      aria-label="Añadir resultados"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <div className="grid2">
+        <label>
+          Fecha del análisis
+          <input type="date" value={date} max={dayString()} onChange={(e) => setDate(e.target.value)} required />
+        </label>
+        <label>
+          Laboratorio (opcional)
+          <input value={lab} onChange={(e) => setLab(e.target.value)} maxLength={100} />
+        </label>
+      </div>
+      {rows.map((r, i) => (
+        <fieldset key={i} className="plain lab-row" aria-label={`Prueba ${i + 1}`}>
+          <label>
+            Prueba
+            <select value={r.test === 'custom' ? 'custom' : r.test} onChange={(e) => setRow(i, rowFor(e.target.value))}>
+              {LAB_TESTS.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.name}
+                </option>
+              ))}
+              <option value="custom">Otra prueba…</option>
+            </select>
+          </label>
+          {r.test === 'custom' && (
+            <label>
+              Nombre
+              <input value={r.name} onChange={(e) => setRow(i, { name: e.target.value })} maxLength={100} />
+            </label>
+          )}
+          <div className="grid2">
+            <label>
+              Resultado
+              <input inputMode="decimal" value={r.value} onChange={(e) => setRow(i, { value: e.target.value })} />
+            </label>
+            <label>
+              Unidad
+              <input value={r.unit} onChange={(e) => setRow(i, { unit: e.target.value })} maxLength={20} />
+            </label>
+            <label>
+              Mínimo
+              <input inputMode="decimal" value={r.low} onChange={(e) => setRow(i, { low: e.target.value })} />
+            </label>
+            <label>
+              Máximo
+              <input inputMode="decimal" value={r.high} onChange={(e) => setRow(i, { high: e.target.value })} />
+            </label>
+          </div>
+          {rows.length > 1 && (
+            <button type="button" className="ghost small" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+              Quitar
+            </button>
+          )}
+        </fieldset>
+      ))}
+      <button type="button" className="ghost small" onClick={() => setRows([...rows, rowFor(LAB_TESTS.find((t) => !rows.some((r) => r.test === t.key))?.key ?? 'custom')])}>
+        + Otra prueba
+      </button>
+      <p className="muted sub">Los rangos que salen son orientativos: si tu informe trae otros, escribe los suyos.</p>
+      {save.isError && <p className="error small">No se pudo guardar todo. Revisa los números.</p>}
+      <div className="row">
+        <button type="submit" disabled={save.isPending || filled.length === 0}>
+          Guardar {filled.length > 1 ? `${filled.length} resultados` : 'resultado'}
+        </button>
+        <button type="button" className="ghost" onClick={onClose}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function TestRow({ results }: { results: LabResult[] }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const remove = useMutation({ mutationFn: deleteLabResult, onSuccess: () => qc.invalidateQueries({ queryKey: ['lab-results'] }) });
+  const [last, prev] = results;
+  const flag = flagOf(Number(last.value), n(last.reference_low), n(last.reference_high));
+  const delta = prev ? Number(last.value) - Number(prev.value) : 0;
+  return (
+    <>
+      <tr>
+        <td className="food">
+          <span>
+            <button className="linklike" aria-expanded={open} onClick={() => setOpen(!open)}>
+              <strong>{last.name}</strong>
+            </button>
+            <span className="tags">{flag && <span className={`pill flag-${flag}`}>{FLAG[flag]}</span>}</span>
+          </span>
+        </td>
+        <td className="num" data-label="Último">
+          {show(last.value)} <span className="muted small">{last.unit}</span>
+        </td>
+        <td className="num" data-label="Fecha">
+          {shortDay(last.date)}
+        </td>
+        <td className="num" data-label="Anterior">
+          {prev ? (
+            <>
+              {show(prev.value)} {delta > 0 ? '↑' : delta < 0 ? '↓' : '='}
+            </>
+          ) : (
+            '—'
+          )}
+        </td>
+        <td className="num" data-label="Rango">
+          {rangeText(last.reference_low, last.reference_high) || '—'}
+        </td>
+      </tr>
+      {open && (
+        <tr className="detail">
+          <td colSpan={5}>
+            <ul className="results">
+              {results.map((r) => (
+                <li key={r.id} className="draft">
+                  <span>
+                    {shortDay(r.date)} · <strong>{show(r.value)}</strong> {r.unit}
+                    {r.laboratory && <span className="muted small"> · {r.laboratory}</span>}
+                  </span>
+                  {confirming === r.id ? (
+                    <span className="row">
+                      <button className="small danger" onClick={() => remove.mutate(r.id)}>
+                        Borrar
+                      </button>
+                      <button className="ghost small" onClick={() => setConfirming(null)}>
+                        No
+                      </button>
+                    </span>
+                  ) : (
+                    <button className="ghost small" aria-label={`Borrar ${r.name} del ${shortDay(r.date)}`} onClick={() => setConfirming(r.id)}>
+                      ✕
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+/** Lab results: the latest value of each test against its range, and its history. */
+export default function LabsPage() {
+  const results = useQuery({ queryKey: ['lab-results'], queryFn: listLabResults });
+  const [adding, setAdding] = useState(false);
+  const header = (
+    <header className="topbar">
+      <h1 className="day">Analíticas</h1>
+    </header>
+  );
+  if (results.isLoading) return <p className="muted">Cargando…</p>;
+  if (results.isError) return <p className="error">No se pudieron cargar las analíticas.</p>;
+  if (results.data === null)
+    return (
+      <>
+        {header}
+        <p className="muted">Este servidor aún no tiene el módulo de analíticas.</p>
+      </>
+    );
+
+  // One row per test, newest result first; known tests in their usual order.
+  const groups = new Map<string, LabResult[]>();
+  for (const r of results.data ?? []) {
+    const key = r.test === 'custom' ? `custom:${r.name.toLowerCase()}` : r.test;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const order = (k: string) => {
+    const i = LAB_TESTS.findIndex((t) => t.key === k);
+    return i < 0 ? LAB_TESTS.length : i;
+  };
+  const keys = [...groups.keys()].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+
+  return (
+    <>
+      {header}
+      <section className="card datacard" aria-label="Resultados">
+        <div className="toolbar">
+          <button className="small" onClick={() => setAdding(!adding)} aria-expanded={adding}>
+            + Añadir resultados
+          </button>
+        </div>
+        {adding && <AddResults onClose={() => setAdding(false)} />}
+        {keys.length === 0 ? (
+          <p className="muted">Aún no hay resultados. Añade los de tu última analítica: glucosa, colesterol, vitamina D…</p>
+        ) : (
+          <table className="datatable labs">
+            <thead>
+              <tr>
+                <th scope="col">Prueba</th>
+                <th scope="col" className="num">
+                  Último
+                </th>
+                <th scope="col" className="num">
+                  Fecha
+                </th>
+                <th scope="col" className="num">
+                  Anterior
+                </th>
+                <th scope="col" className="num">
+                  Rango
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {keys.map((k) => (
+                <TestRow key={k} results={groups.get(k)!} />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+      <p className="muted sub">Un valor fuera de rango no es un diagnóstico: coméntalo con tu médico.</p>
+    </>
+  );
+}

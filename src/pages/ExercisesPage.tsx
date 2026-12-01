@@ -106,11 +106,10 @@ function ExerciseCard({
         </span>
       </div>
       <p className="muted small">{planned ? planText(sets, unit) : 'Fuera de la rutina'}</p>
-      {[...new Set(sets.map((x) => x.comment).filter((c) => c && !WARM_UP.test(c)))].map((c) => (
-        <p key={c} className="small">
-          {c}
-        </p>
-      ))}
+      {/* A note every set shares; per-set labels are already in the plan text */}
+      {sets.length > 0 && sets.every((x) => x.comment && x.comment === sets[0].comment) && !WARM_UP.test(sets[0].comment) && (
+        <p className="small">{sets[0].comment}</p>
+      )}
       <ul className="results">
         {logs.map((l, i) => (
           <li key={l.id} className="draft">

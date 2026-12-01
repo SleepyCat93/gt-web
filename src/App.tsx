@@ -7,7 +7,6 @@ import AddFoodPage from './pages/AddFoodPage';
 import SavedMealsPage from './pages/SavedMealsPage';
 import CheckInPage from './pages/CheckInPage';
 import SettingsPage from './pages/SettingsPage';
-import ComingSoonPage from './pages/ComingSoonPage';
 import ExercisesPage from './pages/ExercisesPage';
 import WorkoutPage from './pages/WorkoutPage';
 import ExerciseLibraryPage from './pages/ExerciseLibraryPage';
@@ -21,6 +20,8 @@ import Layout from './components/Layout';
 import Footer from './components/Footer';
 import ConsentGate from './components/ConsentGate';
 import LegalPage from './pages/LegalPage';
+import MedicationPage from './pages/MedicationPage';
+import LabsPage from './pages/LabsPage';
 
 function RequireSession({ children }: { children: JSX.Element }) {
   const location = useLocation();
@@ -63,14 +64,8 @@ export default function App() {
             <Route path="/dietas" element={<DietsPage />} />
             <Route path="/dietas/:id" element={<DietEditorPage />} />
             <Route path="/informes" element={<ReportsPage />} />
-            <Route
-              path="/medicacion"
-              element={<ComingSoonPage title="Medicación" note="Necesita un módulo nuevo en el servidor." />}
-            />
-            <Route
-              path="/analiticas"
-              element={<ComingSoonPage title="Analíticas" note="Resultados de laboratorio (glucosa, colesterol…)." />}
-            />
+            <Route path="/medicacion" element={<MedicationPage />} />
+            <Route path="/analiticas" element={<LabsPage />} />
             <Route path="/ajustes" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

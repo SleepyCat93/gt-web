@@ -14,6 +14,13 @@ const LISTS: [string, string][] = [
   ['series_apuntadas', '/api/v2/workoutlog/?ordering=date&limit=999'],
 ];
 
+/** Lists of modules a plain wger lacks: left out when the server answers 404. */
+const OPTIONAL_LISTS: [string, string][] = [
+  ['medicacion', '/api/v2/medication/?limit=999'],
+  ['tomas_de_medicacion', '/api/v2/medication-log/?ordering=datetime&limit=999'],
+  ['analiticas', '/api/v2/lab-result/?ordering=date&limit=999'],
+];
+
 const SINGLE: [string, string][] = [
   ['perfil', '/api/v2/userprofile/'],
   ['objetivos_de_actividad', '/api/v2/client-goal/'],
@@ -25,6 +32,7 @@ export async function collectMyData(): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = { exportado: new Date().toISOString() };
   for (const [name, path] of SINGLE) out[name] = await api(path).catch(() => null);
   for (const [name, path] of LISTS) out[name] = await apiAll(path, 100);
+  for (const [name, path] of OPTIONAL_LISTS) out[name] = await apiAll(path, 100).catch(() => null);
   return out;
 }
 

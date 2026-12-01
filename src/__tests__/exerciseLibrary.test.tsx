@@ -166,6 +166,10 @@ it('hides assigning from someone without clients', async () => {
   expect(await screen.findByText('TIRON')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Asignar TIRON' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Editar TIRON' })).toHaveAttribute('href', '/ejercicios/rutina/5');
+  await userEvent.setup().type(screen.getByLabelText('Buscar rutina'), 'tir');
+  expect(screen.queryByText('PIERNA')).not.toBeInTheDocument();
+  expect(screen.getByText('TIRON')).toBeInTheDocument();
+  await userEvent.setup().clear(screen.getByLabelText('Buscar rutina'));
   // Templates come first and are marked as such
   const rows = screen.getAllByRole('row').slice(1);
   expect(within(rows[0]).getByText('PIERNA')).toBeInTheDocument();

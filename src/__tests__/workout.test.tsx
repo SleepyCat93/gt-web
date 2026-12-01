@@ -356,6 +356,9 @@ describe('planText', () => {
       '3 series · 10 rep × 40 kg · descanso 90 s / + 1 de calentamiento: 8 rep × 20 kg',
     );
   });
+  it('names the sets that carry their own label', () => {
+    expect(planText([set(10, 70), set(15, 60, 'Back-off')])).toBe('1 serie · 10 rep × 70 kg / 1 serie · 15 rep × 60 kg (back-off) · descanso 90 s');
+  });
   it('lists different work sets one after another', () => {
     expect(planText([set(12, 30), set(10, 35)])).toBe('1 serie · 12 rep × 30 kg / 1 serie · 10 rep × 35 kg · descanso 90 s');
   });

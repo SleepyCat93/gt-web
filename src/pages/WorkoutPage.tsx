@@ -290,11 +290,12 @@ function SetPanel({
         {timed && ' · Por tiempo'}
       </p>
       <h2 className="now-title">{name}</h2>
+      {/* The set's label (warm-up, back-off…) shares the line, so the buttons below never move */}
       <p className="now-set">
         Serie {step.setNo} de {step.setsOfExercise}
+        {step.set.comment && <span className="pill gap">{step.set.comment}</span>}
       </p>
       {target && <p className="now-target">Objetivo: {target}</p>}
-      {step.set.comment && <p className="small">{step.set.comment}</p>}
       {before && <p className="muted small">La última vez: {setText(before, unit)}</p>}
       <form onSubmit={submit}>
         {timed && <Stopwatch target={plannedSeconds(step.set)} onStop={(sec) => setReps(String(sec))} />}

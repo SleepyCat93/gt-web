@@ -47,21 +47,25 @@ export const isWarmUp = (set: PlannedSet | undefined) => !!set && WARM_UP.test(s
 
 /**
  * "3 series · 10 rep × 40 kg · descanso 90 s", with warm-up sets apart
- * ("+ 1 de calentamiento: 8 rep × 20 kg") so they never read as the work sets.
+ * ("+ 1 de calentamiento: 8 rep × 20 kg") so they never read as the work sets,
+ * and the label of sets that carry one ("1 serie · 15 rep × 60 kg (back-off)").
  */
 export function planText(sets: PlannedSet[], unit: WeightUnit = 'kg'): string {
   const warm = sets.filter(isWarmUp);
   const work = sets.filter((x) => !isWarmUp(x));
   const main = work.length ? work : sets;
-  const groups: { text: string | null; n: number }[] = [];
+  // A label only some sets carry tells those sets apart; one all of them carry is a note.
+  const labelled = new Set(main.map((x) => x.comment ?? ''));
+  const label = (x: PlannedSet) => (labelled.size > 1 && x.comment ? x.comment.toLowerCase() : '');
+  const groups: { text: string | null; label: string; n: number }[] = [];
   for (const x of main) {
     const text = targetText(x, unit);
-    const g = groups.find((y) => y.text === text);
+    const g = groups.find((y) => y.text === text && y.label === label(x));
     if (g) g.n++;
-    else groups.push({ text, n: 1 });
+    else groups.push({ text, label: label(x), n: 1 });
   }
   const series = (n: number) => `${n} ${n === 1 ? 'serie' : 'series'}`;
-  const parts = groups.map((g) => [series(g.n), g.text].filter(Boolean).join(' · '));
+  const parts = groups.map((g) => [series(g.n), g.text].filter(Boolean).join(' · ') + (g.label ? ` (${g.label})` : ''));
   const rest = num(main[0]?.rest);
   if (rest) parts[parts.length - 1] += ` · descanso ${fmt(rest)} s`;
   if (work.length && warm.length) {
