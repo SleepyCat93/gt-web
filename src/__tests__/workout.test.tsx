@@ -106,6 +106,7 @@ let sequence = [day([{ comment: '', is_superset: false, exercises: [73], sets: [
 
 function wger(logs: unknown[] = []) {
   const stored = [...logs];
+  const sessions: unknown[] = [];
   return fakeFetch((url, init) => {
     const method = init.method ?? 'GET';
     if (url.pathname === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
@@ -116,10 +117,13 @@ function wger(logs: unknown[] = []) {
       return { body: { id: 73, category: { name: 'Chest' }, translations: [{ language: 4, name: 'Press de Banca' }] } };
     if (url.pathname === '/api/v2/exerciseinfo/90/')
       return { body: { id: 90, category: { name: 'Abs' }, translations: [{ language: 4, name: 'Plancha' }] } };
-    if (url.pathname === '/api/v2/workoutsession/' && method === 'POST')
-      return { status: 201, body: { id: 'live', datetime_end: null, ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/workoutsession/' && method === 'POST') {
+      const s = { id: 'live', datetime_end: null, ...JSON.parse(String(init.body)) };
+      sessions.push(s);
+      return { status: 201, body: s };
+    }
     if (url.pathname === '/api/v2/workoutsession/live/' && method === 'PATCH') return { body: { id: 'live' } };
-    if (url.pathname === '/api/v2/workoutsession/') return { body: page([]) };
+    if (url.pathname === '/api/v2/workoutsession/') return { body: page(sessions) };
     if (url.pathname === '/api/v2/workoutlog/' && method === 'POST') {
       const log = { id: `log${stored.length + 1}`, ...JSON.parse(String(init.body)) };
       stored.push(log);
@@ -332,6 +336,13 @@ it('does another routine day on a rest day', async () => {
     await user.click(screen.getByRole('link', { name: 'Salir del entreno guiado' }));
     await user.click(await screen.findByRole('link', { name: '▶ Seguir con el entreno guiado' }));
     expect(await screen.findByText('1 de 1 series')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }));
+    // Back in Ejercicios the day shows as Torso, done instead of the rest.
+    expect(await screen.findByText('✓ Entreno guardado. ¡Buen trabajo!')).toBeInTheDocument();
+    expect(await screen.findByText('Hecho en lugar del descanso.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Torso' })).toBeInTheDocument();
+    expect(screen.queryByText('Fuera de la rutina')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Entrenar otro día' })).not.toBeInTheDocument();
   } finally {
     sequence = saved;
   }

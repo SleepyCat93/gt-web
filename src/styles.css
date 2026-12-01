@@ -258,7 +258,7 @@ label.inline-check { flex: 0 0 100%; min-width: 0; flex-direction: row; align-it
 .tabs.spaced { margin-top: 10px; }
 /* Phone keyboard open: the bottom bar would ride up over the fields. */
 @media (max-width: 640px) {
-  body:has(input:focus, textarea:focus, select:focus) .mainnav.phone { display: none; }
+  body:has(input:focus, textarea:focus) .mainnav.phone { display: none; }
 }
 .other-day { display: block; margin: -4px auto 12px; }
 .other-day-pick { margin-top: 10px; }

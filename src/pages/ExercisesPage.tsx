@@ -17,7 +17,7 @@ import {
   type WorkoutLog,
 } from '../api/training';
 import { addDays, dayString, formatDay } from '../lib/date';
-import { fmt, loadWorkout, trainingDays, workoutLink, logWeight, num, plannedSeconds, plannedWeight, setText, targetText, timedSet } from '../lib/workout';
+import { entryFor, fmt, loadWorkout, trainingDays, workoutLink, logWeight, num, plannedSeconds, plannedWeight, setText, targetText, timedSet } from '../lib/workout';
 import { isTimed, toSeconds, usuallyTimed, useWeightUnit, type WeightUnit } from '../lib/units';
 import { getActingAs } from '../api/acting';
 
@@ -229,7 +229,12 @@ export default function ExercisesPage() {
     enabled: !!routine,
   });
 
-  const entry = days.data?.find((d) => d.date === selected);
+  const plannedDay = days.data?.find((d) => d.date === selected);
+  // A day done instead of the planned one (guided workout on another day): show that day.
+  const doneSession = history.data?.find((x) => x.id === dayLogs.data?.find((l) => l.session)?.session);
+  const swapped =
+    days.data && doneSession?.day && doneSession.day !== plannedDay?.day?.id ? entryFor(days.data, doneSession.day, selected) : null;
+  const entry = swapped ?? plannedDay;
   const groups = entry?.day && !entry.day.is_rest ? exercisesOf(entry) : [];
   // Exercises done that day outside the plan: logged ones plus the one just picked.
   const [picking, setPicking] = useState(false);
@@ -371,18 +376,23 @@ export default function ExercisesPage() {
       {entry?.day && !entry.day.is_rest && (
         <>
           <h2 className="section-title">{entry.day.name}</h2>
+          {swapped && (
+            <p className="muted small">
+              Hecho en lugar {plannedDay?.day && !plannedDay.day.is_rest ? `de ${plannedDay.day.name}` : 'del descanso'}.
+            </p>
+          )}
           {entry.day.description && <p className="muted small">{entry.day.description}</p>}
           {selected > today && <p className="muted small">Podrás registrar las series ese día.</p>}
           {selected === today && groups.length > 0 && (
             <>
-              <Link className="start" to={workoutLink(routine.id, inProgress?.dayId)}>
+              <Link className="start" to={workoutLink(routine.id, inProgress?.dayId ?? (swapped ? entry.day.id : null))}>
                 {inProgress
                   ? '▶ Seguir con el entreno guiado'
                   : (dayLogs.data ?? []).length > 0
                     ? '▶ Abrir el entreno guiado'
                     : '▶ Empezar entreno guiado'}
               </Link>
-              {!inProgress && days.data && (
+              {!inProgress && !swapped && (dayLogs.data ?? []).length === 0 && days.data && (
                 <OtherDay days={trainingDays(days.data).filter((d) => d.id !== entry.day!.id)} routineId={routine.id} />
               )}
             </>
