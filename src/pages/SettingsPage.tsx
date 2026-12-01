@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logout } from '../api/auth';
+import CycleSettingsCard from '../components/CycleSettingsCard';
 import { deleteAccount, WrongPassword } from '../api/consent';
 import { collectMyData, downloadJson } from '../api/export';
 import { ApiError } from '../api/client';
@@ -496,6 +497,7 @@ export default function SettingsPage() {
           editable={canSetGoals}
         />
       )}
+      {!acting && <CycleSettingsCard />}
       {!acting && profile.data && <PasswordCard username={profile.data.username} />}
       {!acting && profile.data && <MyDataCard username={profile.data.username} />}
       {!acting && (

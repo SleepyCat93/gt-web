@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { getCycleSettings } from '../api/cycle';
 import { setActingAs } from '../api/acting';
 import { useActingAs, useGymMembers, useMyClients } from '../hooks';
 import { workoutInProgress, workoutLink } from '../lib/workout';
@@ -23,6 +24,8 @@ const COACH = [
   { to: '/clientes', label: 'Clientes', icon: '👥' },
   { to: '/dietas', label: 'Dietas', icon: '📋' },
 ];
+
+const CYCLE = { to: '/ciclo', label: 'Ciclo', icon: '🌸' };
 
 const MANAGER = { to: '/equipo', label: 'Equipo', icon: '🗂️' };
 
@@ -58,8 +61,11 @@ export default function Layout() {
   // Trainers get «Clientes»; the server says who is one.
   // While working as a client the trainer's own library would only confuse.
   // Gym managers get «Equipo» to assign clients to trainers.
+  // Only the user who turned it on sees it; never a trainer working as them.
+  const cycle = useQuery({ queryKey: ['cycle-settings'], queryFn: getCycleSettings, enabled: !acting, staleTime: 60_000 });
   const sections = [
     ...SECTIONS,
+    ...(cycle.data?.enabled && !acting ? [CYCLE] : []),
     ...(clients.data ? (acting ? COACH.slice(0, 1) : COACH) : []),
     ...(members.data && !acting ? [MANAGER] : []),
   ];

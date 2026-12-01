@@ -9,12 +9,15 @@ export default function MonthCalendar({
   logged,
   onPick,
   onMonth,
+  mark,
 }: {
   month: string;
   selected: string;
   logged: Set<string>;
   onPick: (day: string) => void;
   onMonth: (delta: number) => void;
+  /** An extra class and words for a day, e.g. a period day. */
+  mark?: (day: string) => { className: string; label: string } | null;
 }) {
   const [y, m] = month.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
@@ -44,12 +47,13 @@ export default function MonthCalendar({
             {w}
           </span>
         ))}
-        {cells.map((day, i) =>
-          day ? (
+        {cells.map((day, i) => {
+          const extra = day ? mark?.(day) : null;
+          return day ? (
             <button
               key={day}
-              className={['cal-day', day === selected && 'sel', day === today && 'today'].filter(Boolean).join(' ')}
-              aria-label={formatDay(day)}
+              className={['cal-day', day === selected && 'sel', day === today && 'today', extra?.className].filter(Boolean).join(' ')}
+              aria-label={extra ? `${formatDay(day)}, ${extra.label}` : formatDay(day)}
               aria-pressed={day === selected}
               onClick={() => onPick(day)}
             >
@@ -58,8 +62,8 @@ export default function MonthCalendar({
             </button>
           ) : (
             <span key={`e${i}`} />
-          ),
-        )}
+          );
+        })}
       </div>
     </section>
   );

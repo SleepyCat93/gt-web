@@ -24,6 +24,7 @@ import LegalPage from './pages/LegalPage';
 import MedicationPage from './pages/MedicationPage';
 import LabsPage from './pages/LabsPage';
 import ProgressPage from './pages/ProgressPage';
+import CyclePage from './pages/CyclePage';
 
 function RequireSession({ children }: { children: JSX.Element }) {
   const location = useLocation();
@@ -71,6 +72,7 @@ export default function App() {
             <Route path="/informes" element={<ReportsPage />} />
             <Route path="/medicacion" element={<MedicationPage />} />
             <Route path="/analiticas" element={<LabsPage />} />
+            <Route path="/ciclo" element={<CyclePage />} />
             <Route path="/ajustes" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

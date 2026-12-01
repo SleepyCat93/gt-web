@@ -20,6 +20,7 @@ const OPTIONAL_LISTS: [string, string][] = [
   ['medicacion', '/api/v2/medication/?limit=999'],
   ['tomas_de_medicacion', '/api/v2/medication-log/?ordering=datetime&limit=999'],
   ['analiticas', '/api/v2/lab-result/?ordering=date&limit=999'],
+  ['ciclo_menstrual', '/api/v2/cycle-day/?ordering=date&limit=999'],
   ['bienestar_y_agua', '/api/v2/daily-check/?ordering=date&limit=999'],
 ];
 
