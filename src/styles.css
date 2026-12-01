@@ -311,3 +311,4 @@ li.dose .row { flex-wrap: wrap; }
   .datatable.foods td[data-label]::before { font-size: 0.6rem; }
   .datatable.foods .thumb { width: 32px; height: 32px; }
 }
+.datatable td.food .pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
