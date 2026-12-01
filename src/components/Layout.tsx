@@ -6,6 +6,7 @@ import { useActingAs, useGymMembers, useMyClients } from '../hooks';
 import { workoutInProgress, workoutLink } from '../lib/workout';
 import { dayString } from '../lib/date';
 import { Link } from 'react-router-dom';
+import MedicationReminders from './MedicationReminders';
 
 export const SECTIONS = [
   { to: '/', label: 'Diario', icon: '📓' },
@@ -111,6 +112,7 @@ export default function Layout() {
       )}
       <WorkoutBanner owner={acting?.id ?? null} />
       <Outlet />
+      <MedicationReminders />
     </>
   );
 }

@@ -56,8 +56,9 @@ async function orMissing<T>(p: Promise<T>): Promise<T | null> {
   }
 }
 
-export async function listMedications(): Promise<Medication[] | null> {
-  const page = await orMissing(api<Page<Medication>>('/api/v2/medication/?limit=200'));
+/** `own`: the signed-in user's, even while working as a client (phone reminders). */
+export async function listMedications(own = false): Promise<Medication[] | null> {
+  const page = await orMissing(api<Page<Medication>>('/api/v2/medication/?limit=200', {}, own));
   return page ? page.results : null;
 }
 
@@ -77,13 +78,13 @@ export function deleteMedication(id: number): Promise<void> {
 }
 
 /** Doses from a day on (inclusive), newest first. */
-export async function listMedicationLogs(since: string): Promise<MedicationLog[]> {
-  const page = await api<Page<MedicationLog>>(`/api/v2/medication-log/?datetime__date__gte=${since}&ordering=-datetime&limit=500`);
+export async function listMedicationLogs(since: string, own = false): Promise<MedicationLog[]> {
+  const page = await api<Page<MedicationLog>>(`/api/v2/medication-log/?datetime__date__gte=${since}&ordering=-datetime&limit=500`, {}, own);
   return page.results;
 }
 
-export function logDose(input: Omit<MedicationLog, 'id'>): Promise<MedicationLog> {
-  return api<MedicationLog>('/api/v2/medication-log/', { method: 'POST', body: JSON.stringify(input) });
+export function logDose(input: Omit<MedicationLog, 'id'>, own = false): Promise<MedicationLog> {
+  return api<MedicationLog>('/api/v2/medication-log/', { method: 'POST', body: JSON.stringify(input) }, own);
 }
 
 export function deleteDose(id: number): Promise<void> {

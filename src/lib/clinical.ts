@@ -1,5 +1,5 @@
 import type { Medication, MedicationLog } from '../api/clinical';
-import { addDays } from './date';
+import { addDays, dayString } from './date';
 
 /** Monday = 0, like the server. */
 export const weekdayOf = (day: string) => (new Date(`${day}T12:00`).getDay() + 6) % 7;
@@ -35,6 +35,44 @@ export function dosesOf(meds: Medication[], logs: MedicationLog[], day: string, 
     times.forEach((time, i) => out.push({ medication: m, time, log: mine[i] ?? null }));
   }
   return out.sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.medication.name.localeCompare(b.medication.name, 'es'));
+}
+
+/** The instant of a dose on a day: its planned time, or now (midday on another day) when it has none. */
+export function doseInstant(day: string, time: string | null, now = new Date()): string {
+  if (time) return new Date(`${day}T${time}`).toISOString();
+  return day === dayString(now) ? now.toISOString() : new Date(`${day}T12:00`).toISOString();
+}
+
+export interface Reminder {
+  medication: Medication;
+  day: string;
+  time: string;
+  at: Date;
+}
+
+/**
+ * The reminders to set on the phone: every timed dose from now on, within
+ * `days` days, that is not logged yet. At most `max`, the soonest first.
+ */
+export function remindersFrom(
+  meds: Medication[],
+  logs: MedicationLog[],
+  now: Date,
+  dayOfLog: (l: MedicationLog) => string,
+  days = 14,
+  max = 200,
+): Reminder[] {
+  const out: Reminder[] = [];
+  const today = dayString(now);
+  for (let i = 0; i < days; i++) {
+    const day = addDays(today, i);
+    for (const d of dosesOf(meds, logs, day, dayOfLog)) {
+      if (!d.time || d.log) continue;
+      const at = new Date(`${day}T${d.time}`);
+      if (at > now) out.push({ medication: d.medication, day, time: d.time, at });
+    }
+  }
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, max);
 }
 
 /** "Lunes y jueves", "Todos los días", "L X V". */

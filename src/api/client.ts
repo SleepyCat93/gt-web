@@ -33,33 +33,52 @@ async function tokenRejected(res: Response): Promise<boolean> {
   return body?.code === 'token_not_valid';
 }
 
-/** JSON request to the wger REST API, retrying once after a token refresh. */
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const acting = OWN_PATHS.some((p) => path.startsWith(p)) ? null : getActingAs();
-  const send = (token: string | null) =>
+/** A request to wger with the user's token, retrying once after a token refresh. */
+async function send(path: string, init: RequestInit, own: boolean, json: boolean): Promise<Response> {
+  const acting = own || OWN_PATHS.some((p) => path.startsWith(p)) ? null : getActingAs();
+  const go = (token: string | null) =>
     fetch(serverUrl(path), {
       ...init,
       // Never send wger's session cookie: with it DRF uses session auth and demands CSRF.
       credentials: 'omit',
       headers: {
         Accept: 'application/json',
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(json && init.body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(acting ? { 'X-Act-As-User': String(acting.id) } : {}),
         ...init.headers,
       },
     });
 
-  let res = await send(await getAccess());
+  let res = await go(await getAccess());
   if (await tokenRejected(res)) {
     const fresh = await refreshAccess();
     if (!fresh) throw new AuthError('Sesión caducada');
-    res = await send(fresh);
+    res = await go(fresh);
   }
   if (await tokenRejected(res)) throw new AuthError('Sesión caducada');
   if (!res.ok) throw new ApiError(res.status, path, await res.json().catch(() => null));
+  return res;
+}
+
+/**
+ * JSON request to the wger REST API, retrying once after a token refresh.
+ * `own` sends it as the signed-in user even while working as a client.
+ */
+export async function api<T>(path: string, init: RequestInit = {}, own = false): Promise<T> {
+  const res = await send(path, init, own, true);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** A form upload (files): the browser sets its own Content-Type. */
+export async function apiForm<T>(path: string, form: FormData, method = 'POST'): Promise<T> {
+  return (await (await send(path, { method, body: form }, false, false)).json()) as T;
+}
+
+/** A file behind the user's token, such as a private photo. */
+export async function apiBlob(path: string): Promise<Blob> {
+  return (await send(path, {}, false, false)).blob();
 }
 
 /** GET every page of a list, following wger's `next` links (at most `max` pages). */

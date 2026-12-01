@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   deleteDose,
@@ -14,7 +14,18 @@ import {
   type MedicationLog,
 } from '../api/clinical';
 import { addDays, dayString, formatDay } from '../lib/date';
-import { WEEKDAY_SHORT, dosesOf, nextDue, scheduleText, type Dose } from '../lib/clinical';
+import {
+  SNOOZE_MINUTES,
+  askExact,
+  disableReminders,
+  enableReminders,
+  exactAllowed,
+  remindersAvailable,
+  remindersOn,
+  subscribeReminders,
+} from '../api/reminders';
+import { useActingAs } from '../hooks';
+import { WEEKDAY_SHORT, doseInstant, dosesOf, nextDue, scheduleText, type Dose } from '../lib/clinical';
 
 const KIND: Record<MedicationKind, string> = { medication: 'Medicamento', supplement: 'Suplemento', glp1: 'GLP-1' };
 const SITES = ['Abdomen izq.', 'Abdomen dcha.', 'Muslo izq.', 'Muslo dcha.', 'Brazo izq.', 'Brazo dcha.'];
@@ -23,20 +34,13 @@ const logDay = (l: MedicationLog) => dayString(new Date(l.datetime));
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const doseText = (dose: string | null, unit: string) => (dose ? `${Number(dose).toLocaleString('es-ES')} ${unit}`.trim() : unit);
 
-/** The instant of a dose on a day: its planned time, or now when it has none. */
-function instant(day: string, time: string | null): string {
-  if (time) return new Date(`${day}T${time}`).toISOString();
-  const now = new Date();
-  return day === dayString(now) ? now.toISOString() : new Date(`${day}T12:00`).toISOString();
-}
-
 function DoseRow({ dose, day, onDone }: { dose: Dose; day: string; onDone: () => Promise<unknown> }) {
   const m = dose.medication;
   const glp1 = m.kind === 'glp1';
   const [site, setSite] = useState('');
   const save = useMutation({
     mutationFn: (taken: boolean) =>
-      logDose({ medication: m.id, datetime: instant(day, dose.time), dose: m.dose, unit: m.unit, taken, site: taken ? site : '', notes: '' }),
+      logDose({ medication: m.id, datetime: doseInstant(day, dose.time), dose: m.dose, unit: m.unit, taken, site: taken ? site : '', notes: '' }),
     onSuccess: onDone,
   });
   const undo = useMutation({ mutationFn: deleteDose, onSuccess: onDone });
@@ -74,6 +78,56 @@ function DoseRow({ dose, day, onDone }: { dose: Dose; day: string; onDone: () =>
         </span>
       )}
     </li>
+  );
+}
+
+/** Turn the phone reminders on or off (Android app; the signed-in user's own medication). */
+function RemindersCard() {
+  const on = useSyncExternalStore(subscribeReminders, remindersOn);
+  const [denied, setDenied] = useState(false);
+  const [exact, setExact] = useState(true);
+  useEffect(() => {
+    if (on) void exactAllowed().then(setExact);
+  }, [on]);
+  const enable = useMutation({
+    mutationFn: enableReminders,
+    onSuccess: (p) => setDenied(p === 'denied'),
+  });
+  const disable = useMutation({ mutationFn: disableReminders });
+  return (
+    <section className="card" aria-label="Recordatorios">
+      <h2>Recordatorios en el móvil</h2>
+      {on ? (
+        <>
+          <p className="small">✓ Activados en este móvil. Suenan a la hora de cada toma, aunque la app esté cerrada.</p>
+          {!exact && (
+            <p className="small">
+              Pueden llegar con unos minutos de retraso. Para que suenen a la hora justa, permite «Alarmas y recordatorios».{' '}
+              <button className="ghost small" onClick={() => void askExact().then(setExact)}>
+                Permitir hora exacta
+              </button>
+            </p>
+          )}
+          <button className="ghost small" disabled={disable.isPending} onClick={() => disable.mutate()}>
+            Desactivar
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="small">
+            Un aviso con sonido a la hora de cada toma, aunque la app esté cerrada. Desde el aviso la marcas como tomada o la pospones{' '}
+            {SNOOZE_MINUTES} minutos.
+          </p>
+          {denied && (
+            <p className="error small">Android no deja mostrar avisos a la app. Actívalos en Ajustes del móvil → Aplicaciones → la app → Notificaciones.</p>
+          )}
+          <button className="small" disabled={enable.isPending} onClick={() => enable.mutate()}>
+            Activar recordatorios
+          </button>
+        </>
+      )}
+      <p className="muted sub">Solo avisan las tomas con hora; las de «cuando sea», no.</p>
+    </section>
   );
 }
 
@@ -186,7 +240,8 @@ export default function MedicationPage() {
   const [day, setDay] = useState(today);
   const [editing, setEditing] = useState<Medication | 'new' | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
-  const meds = useQuery({ queryKey: ['medications'], queryFn: listMedications });
+  const acting = useActingAs();
+  const meds = useQuery({ queryKey: ['medications'], queryFn: () => listMedications() });
   const since = addDays(today, -30);
   const logs = useQuery({ queryKey: ['medication-logs', since], queryFn: () => listMedicationLogs(since), enabled: !!meds.data });
   const refresh = () => qc.invalidateQueries({ queryKey: ['medication-logs'] });
@@ -264,6 +319,8 @@ export default function MedicationPage() {
           </section>
         );
       })}
+
+      {remindersAvailable() && !acting && <RemindersCard />}
 
       <h2 className="section-title">Lo que tomo</h2>
       <section className="card" aria-label="Lo que tomo">

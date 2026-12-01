@@ -13,6 +13,10 @@ const config: CapacitorConfig = {
     // Only HTTPS servers; no mixed content.
     allowMixedContent: false,
   },
+  plugins: {
+    // Medication reminders: the status-bar icon (res/drawable/ic_stat_pill.xml).
+    LocalNotifications: { smallIcon: 'ic_stat_pill', iconColor: '#111827' },
+  },
 };
 
 export default config;
