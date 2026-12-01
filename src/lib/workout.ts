@@ -1,4 +1,5 @@
 import type { PastSession, PlannedSet, RoutineDay, WorkoutLog } from '../api/training';
+import { convertWeight, duration, isTimed, toSeconds, weightUnitOf, type WeightUnit } from './units';
 
 /** One set to do, in the order it is done in the gym (supersets already interleaved by wger). */
 export interface Step {
@@ -20,17 +21,46 @@ export const num = (v: string | number | null | undefined): number | null =>
 
 export const fmt = (n: number | null): string => (n === null ? '' : String(Math.round(n * 100) / 100));
 
-const range = (a: number | null, b: number | null) =>
-  a === null ? null : b !== null && b !== a ? `${fmt(a)}-${fmt(b)}` : fmt(a);
+const range = (a: number | null, b: number | null, show: (n: number) => string = fmt) =>
+  a === null ? null : b !== null && b !== a ? `${show(a)}-${show(b)}` : show(a);
 
-/** "8-12 rep × 40 kg · RIR 2", built here because wger's own text is in English. */
-export function targetText(set: PlannedSet | undefined): string | null {
+/** "8-12 rep × 40 kg · RIR 2" or "45 s", built here because wger's own text is in English. */
+export function targetText(set: PlannedSet | undefined, unit: WeightUnit = 'kg'): string | null {
   if (!set) return null;
-  const reps = range(num(set.repetitions), num(set.max_repetitions));
-  const kg = range(num(set.weight), num(set.max_weight));
+  const timed = isTimed(set.repetitions_unit);
+  const r = num(set.repetitions);
+  const rMax = num(set.max_repetitions);
+  const reps = timed
+    ? range(r === null ? null : toSeconds(r, set.repetitions_unit), rMax === null ? null : toSeconds(rMax, set.repetitions_unit), duration)
+    : range(r, rMax);
+  const from = weightUnitOf(set.weight_unit);
+  const w = num(set.weight);
+  const wMax = num(set.max_weight);
+  const kg = range(w === null ? null : convertWeight(w, from, unit), wMax === null ? null : convertWeight(wMax, from, unit));
   const rir = num(set.rir);
-  const parts = [reps ? `${reps} rep` : null, kg ? `${kg} kg` : null].filter(Boolean).join(' × ');
+  const parts = [reps ? (timed ? reps : `${reps} rep`) : null, kg ? `${kg} ${unit}` : null].filter(Boolean).join(' × ');
   return [parts || null, rir !== null ? `RIR ${fmt(rir)}` : null].filter(Boolean).join(' · ') || null;
+}
+
+/** Whether a planned set is measured in time. */
+export const timedSet = (set: PlannedSet | undefined) => isTimed(set?.repetitions_unit);
+
+/** The planned time of a set in seconds, or null. */
+export function plannedSeconds(set: PlannedSet | undefined): number | null {
+  const r = num(set?.repetitions);
+  return r === null || !set ? null : toSeconds(r, set.repetitions_unit);
+}
+
+/** The weight of a log in the unit shown, or null. */
+export function logWeight(l: Pick<WorkoutLog, 'weight' | 'weight_unit'>, unit: WeightUnit): number | null {
+  const w = num(l.weight);
+  return w === null ? null : convertWeight(w, weightUnitOf(l.weight_unit), unit);
+}
+
+/** The planned weight of a set in the unit shown, or null. */
+export function plannedWeight(set: PlannedSet | undefined, unit: WeightUnit): number | null {
+  const w = num(set?.weight);
+  return w === null || !set ? null : convertWeight(w, weightUnitOf(set.weight_unit), unit);
 }
 
 export function stepsOf(day: RoutineDay): Step[] {
@@ -106,11 +136,13 @@ export interface Totals {
   volume: number;
 }
 
-export function totals(logs: WorkoutLog[]): Totals {
+/** Sets, repetitions and kg × reps (or lb × reps); timed sets add only to the sets. */
+export function totals(logs: WorkoutLog[], unit: WeightUnit = 'kg'): Totals {
   return logs.reduce(
     (t, l) => {
+      if (isTimed(l.repetitions_unit)) return { ...t, sets: t.sets + 1 };
       const reps = num(l.repetitions) ?? 0;
-      return { sets: t.sets + 1, reps: t.reps + reps, volume: t.volume + reps * (num(l.weight) ?? 0) };
+      return { sets: t.sets + 1, reps: t.reps + reps, volume: t.volume + reps * (logWeight(l, unit) ?? 0) };
     },
     { sets: 0, reps: 0, volume: 0 },
   );
@@ -126,10 +158,20 @@ export function lastTime(history: PastSession[], exercise: number, before: strin
   return [];
 }
 
-export function setText(l: Pick<WorkoutLog, 'repetitions' | 'weight'>): string {
+/** "10 rep × 40 kg", "45 s"; the weight in the unit it was saved in unless one is given. */
+export function setText(
+  l: Pick<WorkoutLog, 'repetitions' | 'weight' | 'repetitions_unit' | 'weight_unit'>,
+  /** Show the weight in this unit instead of the one it was saved in. */
+  unit?: WeightUnit,
+): string {
   const reps = num(l.repetitions);
-  const kg = num(l.weight);
-  return `${reps === null ? '–' : fmt(reps)} rep${kg ? ` × ${fmt(kg)} kg` : ''}`;
+  const kg = unit ? logWeight(l, unit) : num(l.weight);
+  const what = isTimed(l.repetitions_unit)
+    ? reps === null
+      ? '–'
+      : duration(toSeconds(reps, l.repetitions_unit))
+    : `${reps === null ? '–' : fmt(reps)} rep`;
+  return `${what}${kg ? ` × ${fmt(kg)} ${unit ?? weightUnitOf(l.weight_unit)}` : ''}`;
 }
 
 /** "mm:ss", or "h:mm:ss" past an hour. */
@@ -163,6 +205,17 @@ export function loadWorkout(owner: number | null, routineId: number, day: string
     const raw = localStorage.getItem(KEY);
     const w = raw ? (JSON.parse(raw) as ActiveWorkout) : null;
     return w && w.owner === owner && w.routineId === routineId && w.day === day ? w : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The workout in progress today for this account, whatever the routine. */
+export function workoutInProgress(owner: number | null, day: string): ActiveWorkout | null {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const w = raw ? (JSON.parse(raw) as ActiveWorkout) : null;
+    return w && w.owner === owner && w.day === day ? w : null;
   } catch {
     return null;
   }

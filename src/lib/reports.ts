@@ -1,6 +1,7 @@
 import type { WeightEntry } from '../api/body';
 import type { Ingredient, LogItem } from '../api/nutrition';
 import type { WorkoutLog } from '../api/training';
+import { totals } from './workout';
 import { addDays, dayString } from './date';
 import { itemTotals } from './nutrients';
 
@@ -104,7 +105,7 @@ export interface WeekTraining {
   /** Days with at least one set logged. */
   days: number;
   sets: number;
-  /** Sum of kg × reps. */
+  /** Sum of kg × reps (lb converted, timed sets left out). */
   volume: number;
 }
 
@@ -118,7 +119,7 @@ export function trainingByWeek(logs: WorkoutLog[], from: string, to = dayString(
     if (!cur) continue;
     cur.days.add(day);
     cur.sets += 1;
-    cur.volume += (Number(l.weight) || 0) * (Number(l.repetitions) || 0);
+    cur.volume += totals([l], 'kg').volume;
   }
   return [...weeks.entries()].map(([week, v]) => ({ week, days: v.days.size, sets: v.sets, volume: v.volume }));
 }

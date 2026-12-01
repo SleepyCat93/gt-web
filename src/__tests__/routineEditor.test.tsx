@@ -120,7 +120,7 @@ it('adds an exercise from the catalogue with its plan', async () => {
   await user.click(within(form).getByRole('button', { name: 'Añadir' }));
   await waitFor(() => expect(posts(calls, '/api/v2/rest-config/')).toHaveLength(1));
   expect(posts(calls, '/api/v2/slot/')[0].body).toEqual({ day: 1, order: 2 });
-  expect(posts(calls, '/api/v2/slot-entry/')[0].body).toEqual({ slot: 900, exercise: 615, order: 1 });
+  expect(posts(calls, '/api/v2/slot-entry/')[0].body).toEqual({ slot: 900, exercise: 615, order: 1, repetition_unit: 1, weight_unit: 1 });
   const entry = 901;
   expect(posts(calls, '/api/v2/sets-config/')[0].body).toEqual({ slot_entry: entry, iteration: 1, value: 4 });
   expect(posts(calls, '/api/v2/repetitions-config/')[0].body).toEqual({ slot_entry: entry, iteration: 1, value: 8 });

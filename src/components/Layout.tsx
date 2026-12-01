@@ -3,6 +3,9 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { setActingAs } from '../api/acting';
 import { useActingAs, useGymMembers, useMyClients } from '../hooks';
+import { workoutInProgress } from '../lib/workout';
+import { dayString } from '../lib/date';
+import { Link } from 'react-router-dom';
 
 export const SECTIONS = [
   { to: '/', label: 'Diario', icon: '📓' },
@@ -106,7 +109,22 @@ export default function Layout() {
           ))}
         </div>
       )}
+      <WorkoutBanner owner={acting?.id ?? null} />
       <Outlet />
     </>
+  );
+}
+
+/** A workout left open today (the app was closed mid-session): one tap back into it. */
+function WorkoutBanner({ owner }: { owner: number | null }) {
+  const location = useLocation();
+  if (location.pathname.startsWith('/ejercicios')) return null;
+  const w = workoutInProgress(owner, dayString());
+  if (!w) return null;
+  return (
+    <p className="notice" role="status">
+      <span>Tienes un entreno a medias.</span>
+      <Link to={`/ejercicios/entreno?rutina=${w.routineId}`}>▶ Seguir entrenando</Link>
+    </p>
   );
 }

@@ -19,6 +19,7 @@ import {
 } from '../api/profile';
 import { keys, useActingAs, useDiary, useMyClients } from '../hooks';
 import { dayString } from '../lib/date';
+import { setWeightUnit, useWeightUnit } from '../lib/units';
 
 const toNumber = (v: string): number | null => {
   const t = v.trim().replace(',', '.');
@@ -504,7 +505,28 @@ export default function SettingsPage() {
           </button>
         </section>
       )}
-      <p className="muted small">Unidades: kg y cm. Idioma: español.</p>
+      <TrainingUnits />
+      <p className="muted small">Peso corporal en kg y medidas en cm. Idioma: español.</p>
     </>
+  );
+}
+
+/** kg or lb for the weights lifted; each set keeps the unit it was saved in. */
+function TrainingUnits() {
+  const unit = useWeightUnit();
+  return (
+    <section className="card" aria-label="Unidades de entrenamiento">
+      <h2>Peso en los entrenos</h2>
+      <div className="tabs">
+        {(['kg', 'lb'] as const).map((u) => (
+          <button key={u} type="button" className={`tab${unit === u ? ' on' : ''}`} aria-pressed={unit === u} onClick={() => setWeightUnit(u)}>
+            {u === 'kg' ? 'Kilos (kg)' : 'Libras (lb)'}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">
+        Se usa en rutinas, series y el entreno guiado de este dispositivo. Lo que ya apuntaste se queda en la unidad en que lo guardaste.
+      </p>
+    </section>
   );
 }

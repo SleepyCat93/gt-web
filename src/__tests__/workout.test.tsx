@@ -6,7 +6,9 @@ import App from '../App';
 import { login, logout } from '../api/auth';
 import type { PlannedSet, RoutineDay, WorkoutLog } from '../api/training';
 import { addDays, dayString } from '../lib/date';
-import { bump, clock, matchLogs, nextPending, restAfter, stepsOf, totals } from '../lib/workout';
+import { bump, clock, matchLogs, nextPending, restAfter, setText, stepsOf, targetText, totals } from '../lib/workout';
+import { convertWeight, setWeightUnit } from '../lib/units';
+import { savePlan, type EntryStructure } from '../api/training';
 import { fakeFetch, page } from './fakeWger';
 
 const today = dayString();
@@ -64,7 +66,40 @@ describe('workout steps', () => {
   });
 });
 
-const sequence = [day([{ comment: '', is_superset: false, exercises: [73], sets: [set(73, 543), set(73, 543)] }])];
+describe('units', () => {
+  it('shows plans and sets in kg or lb, and timed sets as time', () => {
+    const bench = set(73, 1);
+    expect(targetText(bench, 'kg')).toBe('8-12 rep × 40 kg');
+    expect(targetText(bench, 'lb')).toBe('8-12 rep × 88 lb');
+    expect(convertWeight(100, 'lb', 'kg')).toBe(45.25);
+    const plank = { ...set(90, 2), repetitions: '45', max_repetitions: null, repetitions_unit: 3 };
+    expect(targetText(plank)).toBe('45 s');
+    expect(targetText({ ...plank, repetitions: '1.5', repetitions_unit: 4 })).toBe('1:30 min');
+    expect(setText({ repetitions: '60', weight: null, repetitions_unit: 3, weight_unit: null })).toBe('1:00 min');
+    expect(setText({ repetitions: '10', weight: '95', repetitions_unit: 1, weight_unit: 2 })).toBe('10 rep × 95 lb');
+    // Volume in the unit shown; timed sets count only as sets.
+    expect(
+      totals(
+        [
+          { repetitions: '10', weight: '100', weight_unit: 2 },
+          { repetitions: '45', weight: null, repetitions_unit: 3 },
+        ] as WorkoutLog[],
+        'kg',
+      ),
+    ).toEqual({ sets: 2, reps: 10, volume: 452.5 });
+  });
+
+  it('stores timed plans in seconds and the weight unit on the slot entry', async () => {
+    const calls = fakeFetch(() => ({ status: 200, body: {} }));
+    const entry = { id: 7, repetition_unit: 1, weight_unit: 1, set_nr_configs: [], repetitions_configs: [], max_repetitions_configs: [], weight_configs: [], rest_configs: [] } as unknown as EntryStructure;
+    await savePlan(entry, { sets: 3, repetitions: 45, maxRepetitions: null, weight: 20, rest: 60, timed: true }, 'lb');
+    expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ url: '/api/v2/slot-entry/7/', body: { repetition_unit: 3, weight_unit: 2 } });
+    expect(calls.find((c) => c.url === '/api/v2/repetitions-config/')!.body).toMatchObject({ slot_entry: 7, value: 45 });
+  });
+});
+
+const plank = { ...set(90, 544), repetitions: '45', max_repetitions: null, repetitions_unit: 3, weight: null };
+let sequence = [day([{ comment: '', is_superset: false, exercises: [73], sets: [set(73, 543), set(73, 543)] }])];
 
 function wger(logs: unknown[] = []) {
   const stored = [...logs];
@@ -76,6 +111,8 @@ function wger(logs: unknown[] = []) {
     if (url.pathname === '/api/v2/routine/86/date-sequence-gym/') return { body: sequence };
     if (url.pathname === '/api/v2/exerciseinfo/73/')
       return { body: { id: 73, category: { name: 'Chest' }, translations: [{ language: 4, name: 'Press de Banca' }] } };
+    if (url.pathname === '/api/v2/exerciseinfo/90/')
+      return { body: { id: 90, category: { name: 'Abs' }, translations: [{ language: 4, name: 'Plancha' }] } };
     if (url.pathname === '/api/v2/workoutsession/' && method === 'POST')
       return { status: 201, body: { id: 'live', datetime_end: null, ...JSON.parse(String(init.body)) } };
     if (url.pathname === '/api/v2/workoutsession/live/' && method === 'PATCH') return { body: { id: 'live' } };
@@ -104,7 +141,10 @@ beforeEach(() => {
   logout();
   localStorage.clear();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setWeightUnit('kg');
+});
 
 it('guides a workout set by set, with rest and a summary', async () => {
   const calls = wger();
@@ -154,6 +194,7 @@ it('guides a workout set by set, with rest and a summary', async () => {
   await waitFor(() => expect(calls.some((c) => c.method === 'PATCH' && c.url === '/api/v2/workoutsession/live/')).toBe(true));
   expect(calls.find((c) => c.method === 'PATCH')!.body).toMatchObject({ impression: '3', notes: '' });
   expect(await screen.findByRole('heading', { name: 'Ejercicios' })).toBeInTheDocument();
+  expect(screen.getByText('✓ Entreno guardado. ¡Buen trabajo!')).toBeInTheDocument();
   expect(localStorage.getItem('gt.workout')).toBeNull();
 });
 
@@ -179,11 +220,82 @@ it('picks up a workout already started today', async () => {
   wger(logs);
   await login('cliente1', '123456');
   renderAt('/ejercicios');
-  const start = await screen.findByRole('link', { name: '▶ Seguir con el entreno guiado' });
+  const start = await screen.findByRole('link', { name: '▶ Abrir el entreno guiado' });
   expect(start).toHaveAttribute('href', '/ejercicios/entreno?rutina=86');
   const user = userEvent.setup();
   await user.click(start);
   const panel = await screen.findByRole('region', { name: 'Serie actual' });
   expect(within(panel).getByText('Serie 2 de 2')).toBeInTheDocument();
   expect(screen.getByText('1 de 2 series')).toBeInTheDocument();
+});
+
+it('switches to lb during the workout and saves the set in lb', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/ejercicios/entreno');
+  const panel = await screen.findByRole('region', { name: 'Serie actual' });
+  expect(within(panel).getByLabelText('Kg')).toHaveValue('40');
+  await user.click(within(panel).getByRole('button', { name: 'Cambiar a lb' }));
+  expect(within(panel).getByLabelText('Lb')).toHaveValue('88');
+  expect(within(panel).getByText('Objetivo: 8-12 rep × 88 lb')).toBeInTheDocument();
+  await user.click(within(panel).getByRole('button', { name: 'Más lb' }));
+  expect(within(panel).getByLabelText('Lb')).toHaveValue('93');
+  await user.click(within(panel).getByRole('button', { name: '✓ Serie hecha' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')).toBe(true));
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')!.body).toMatchObject({
+    weight: 93,
+    weight_unit: 2,
+    weight_target: 88,
+    repetitions_unit: 1,
+  });
+  expect(localStorage.getItem('gt.weightUnit')).toBe('lb');
+});
+
+it('times a plank instead of counting repetitions', async () => {
+  const saved = sequence;
+  sequence = [day([{ comment: '', is_superset: false, exercises: [90], sets: [plank, plank] }])];
+  try {
+    const calls = wger();
+    await login('cliente1', '123456');
+    const user = userEvent.setup();
+    renderAt('/ejercicios/entreno');
+    const panel = await screen.findByRole('region', { name: 'Serie actual' });
+    expect(await within(panel).findByRole('heading', { name: 'Plancha' })).toBeInTheDocument();
+    expect(within(panel).getByText('Objetivo: 45 s')).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Segundos')).toHaveValue('45');
+    expect(within(panel).queryByLabelText('Kg')).not.toBeInTheDocument();
+    expect(within(panel).getByRole('timer', { name: 'Cronómetro' })).toHaveTextContent('0:00');
+    await user.click(within(panel).getByRole('button', { name: '▶ Iniciar cronómetro' }));
+    await user.click(within(panel).getByRole('button', { name: '■ Parar' }));
+    // Stopped at once: 0 s is not a set, so put the time by hand.
+    await user.clear(within(panel).getByLabelText('Segundos'));
+    await user.type(within(panel).getByLabelText('Segundos'), '50');
+    await user.click(within(panel).getByRole('button', { name: '✓ Serie hecha' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')).toBe(true));
+    expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')!.body).toMatchObject({
+      exercise: 90,
+      repetitions: 50,
+      repetitions_unit: 3,
+      repetitions_target: 45,
+      weight: null,
+      weight_unit: null,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Saltar descanso' }));
+    expect(await screen.findByText('Serie 1: 50 s')).toBeInTheDocument();
+  } finally {
+    sequence = saved;
+  }
+});
+
+it('offers to go back to a workout left half done from any section', async () => {
+  wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/ejercicios/entreno');
+  await screen.findByRole('region', { name: 'Serie actual' });
+  await user.click(screen.getByRole('link', { name: 'Salir del entreno guiado' }));
+  await user.click((await screen.findAllByRole('link', { name: 'Check-In' }))[0]);
+  const back = await screen.findByRole('link', { name: '▶ Seguir entrenando' });
+  expect(back).toHaveAttribute('href', '/ejercicios/entreno?rutina=86');
 });

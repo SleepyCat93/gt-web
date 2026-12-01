@@ -1,6 +1,7 @@
 import { api, type Page } from './client';
 import { spanishLanguageId } from './language';
 import { logInstant } from '../lib/date';
+import { REP_UNIT, WEIGHT_UNIT_ID, convertWeight, isTimed, toSeconds, weightUnitOf, type WeightUnit } from '../lib/units';
 
 export interface Routine {
   id: number;
@@ -26,8 +27,12 @@ export interface PlannedSet {
   exercise: number;
   weight: string | number | null;
   max_weight: string | number | null;
+  /** wger weight unit id (1 kg, 2 lb); null when no weight is planned. */
+  weight_unit?: number | null;
   repetitions: string | number | null;
   max_repetitions: string | number | null;
+  /** wger repetition unit id (1 repetitions, 3 seconds, 4 minutes…). */
+  repetitions_unit?: number | null;
   rir: string | number | null;
   rest: string | number | null;
   text_repr_short: string;
@@ -60,6 +65,8 @@ export interface WorkoutLog {
   exercise: number;
   repetitions: string | number | null;
   weight: string | number | null;
+  repetitions_unit?: number | null;
+  weight_unit?: number | null;
 }
 
 export interface Session {
@@ -142,13 +149,21 @@ export function logSet(input: {
   iteration: number | null;
   exercise: number;
   set?: PlannedSet | null;
+  /** Repetitions, or seconds when timed. */
   repetitions: number;
   weight: number | null;
+  /** The unit the weight was typed in. */
+  weightUnit?: WeightUnit;
+  timed?: boolean;
   day: string;
   /** The session of a live workout; without it wger opens or reuses one. */
   session?: string | null;
 }): Promise<WorkoutLog> {
   const { set } = input;
+  const unit = input.weightUnit ?? 'kg';
+  const timed = input.timed ?? isTimed(set?.repetitions_unit);
+  const plannedReps = set && set.repetitions !== null ? Number(set.repetitions) : null;
+  const plannedKg = set && set.weight !== null ? Number(set.weight) : null;
   return api<WorkoutLog>('/api/v2/workoutlog/', {
     method: 'POST',
     body: JSON.stringify({
@@ -156,9 +171,17 @@ export function logSet(input: {
       iteration: input.iteration,
       exercise: input.exercise,
       repetitions: input.repetitions,
+      repetitions_unit: timed ? REP_UNIT.seconds : REP_UNIT.repetitions,
       weight: input.weight,
+      weight_unit: input.weight !== null ? WEIGHT_UNIT_ID[unit] : null,
       ...(set
-        ? { slot_entry: set.slot_entry_id, repetitions_target: set.repetitions, weight_target: set.weight }
+        ? {
+            slot_entry: set.slot_entry_id,
+            // Targets in the same units as the set itself.
+            repetitions_target:
+              plannedReps === null ? null : timed ? toSeconds(plannedReps, set.repetitions_unit) : set.repetitions,
+            weight_target: plannedKg === null ? null : convertWeight(plannedKg, weightUnitOf(set.weight_unit), unit),
+          }
         : {}),
       ...(input.session ? { session: input.session } : {}),
       // wger opens (or reuses) the session from this time.
@@ -220,6 +243,8 @@ export interface EntryStructure {
   id: number;
   exercise: number;
   order: number;
+  repetition_unit?: number | null;
+  weight_unit?: number | null;
   set_nr_configs: Config[];
   repetitions_configs: Config[];
   max_repetitions_configs: Config[];
@@ -279,6 +304,8 @@ export interface ExercisePlan {
   maxRepetitions: number | null;
   weight: number | null;
   rest: number | null;
+  /** Measured in seconds instead of repetitions (repetitions then hold seconds). */
+  timed?: boolean;
 }
 
 const CONFIGS = [
@@ -289,18 +316,25 @@ const CONFIGS = [
   ['rest', 'rest-config', 'rest_configs'],
 ] as const;
 
-/** Read the plan back from the first-iteration configs. */
-export function planOf(entry: EntryStructure): ExercisePlan {
+/**
+ * Read the plan back from the first-iteration configs: times in seconds and
+ * the weight in the unit shown (kg unless lb was chosen).
+ */
+export function planOf(entry: EntryStructure, unit: WeightUnit = 'kg'): ExercisePlan {
   const v = (list: Config[]) => {
     const c = list.find((x) => x.iteration === 1);
     return c ? Number(c.value) : null;
   };
+  const timed = isTimed(entry.repetition_unit);
+  const reps = (n: number | null) => (n !== null && timed ? toSeconds(n, entry.repetition_unit) : n);
+  const weight = v(entry.weight_configs);
   return {
     sets: v(entry.set_nr_configs) ?? 1,
-    repetitions: v(entry.repetitions_configs),
-    maxRepetitions: v(entry.max_repetitions_configs),
-    weight: v(entry.weight_configs),
+    repetitions: reps(v(entry.repetitions_configs)),
+    maxRepetitions: reps(v(entry.max_repetitions_configs)),
+    weight: weight === null ? null : convertWeight(weight, weightUnitOf(entry.weight_unit), unit),
     rest: v(entry.rest_configs),
+    timed,
   };
 }
 
@@ -309,7 +343,19 @@ export function planOf(entry: EntryStructure): ExercisePlan {
  * create the missing ones and delete the cleared ones. Progression rules
  * (later iterations) made elsewhere are left alone.
  */
-export async function savePlan(entry: Pick<EntryStructure, 'id'> & Partial<EntryStructure>, plan: ExercisePlan): Promise<void> {
+export async function savePlan(
+  entry: Pick<EntryStructure, 'id'> & Partial<EntryStructure>,
+  plan: ExercisePlan,
+  unit: WeightUnit = 'kg',
+): Promise<void> {
+  // The units live on the slot entry: seconds for timed sets, and the weight unit shown.
+  const units: Record<string, number> = {};
+  const repUnit = plan.timed ? REP_UNIT.seconds : REP_UNIT.repetitions;
+  if ((entry.repetition_unit ?? REP_UNIT.repetitions) !== repUnit) units.repetition_unit = repUnit;
+  if (plan.weight !== null && (entry.weight_unit ?? WEIGHT_UNIT_ID.kg) !== WEIGHT_UNIT_ID[unit])
+    units.weight_unit = WEIGHT_UNIT_ID[unit];
+  if (Object.keys(units).length)
+    await api(`/api/v2/slot-entry/${entry.id}/`, { method: 'PATCH', body: JSON.stringify(units) });
   await Promise.all(
     CONFIGS.map(async ([key, path, field]) => {
       const value = plan[key];
@@ -330,13 +376,21 @@ export async function savePlan(entry: Pick<EntryStructure, 'id'> & Partial<Entry
 }
 
 /** Add an exercise at the end of a day, with its plan. */
-export async function addExerciseToDay(dayId: number, order: number, exercise: number, plan: ExercisePlan): Promise<void> {
+export async function addExerciseToDay(
+  dayId: number,
+  order: number,
+  exercise: number,
+  plan: ExercisePlan,
+  unit: WeightUnit = 'kg',
+): Promise<void> {
   const slot = await api<{ id: number }>('/api/v2/slot/', { method: 'POST', body: JSON.stringify({ day: dayId, order }) });
+  const repetition_unit = plan.timed ? REP_UNIT.seconds : REP_UNIT.repetitions;
+  const weight_unit = WEIGHT_UNIT_ID[unit];
   const entry = await api<{ id: number }>('/api/v2/slot-entry/', {
     method: 'POST',
-    body: JSON.stringify({ slot: slot.id, exercise, order: 1 }),
+    body: JSON.stringify({ slot: slot.id, exercise, order: 1, repetition_unit, weight_unit }),
   });
-  await savePlan({ id: entry.id }, plan);
+  await savePlan({ id: entry.id, repetition_unit, weight_unit }, plan, unit);
 }
 
 export function deleteSlot(id: number): Promise<void> {

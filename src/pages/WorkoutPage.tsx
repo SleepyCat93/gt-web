@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,6 +17,7 @@ import {
   type WorkoutLog,
 } from '../api/training';
 import { getActingAs } from '../api/acting';
+import { convertWeight, isTimed, setWeightUnit, toSeconds, useWeightUnit, type WeightUnit } from '../lib/units';
 import { dayString, dayToInstant } from '../lib/date';
 import {
   bump,
@@ -32,12 +33,17 @@ import {
   setText,
   stepsOf,
   targetText,
+  timedSet,
+  plannedSeconds,
+  plannedWeight,
+  logWeight,
   totals,
   type ActiveWorkout,
   type Step,
 } from '../lib/workout';
 
-const KG_STEP = 2.5;
+/** One tap on − or +: the smallest usual plate pair. */
+const WEIGHT_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 };
 
 /** The current time, ticking every second while mounted. */
 function useNow(): number {
@@ -112,10 +118,27 @@ function useExercises(ids: number[]): Map<number, Exercise> {
   return map;
 }
 
-function Stepper({ label, value, onChange, step, placeholder }: { label: string; value: string; onChange: (v: string) => void; step: number; placeholder?: string }) {
+function Stepper({
+  label,
+  value,
+  onChange,
+  step,
+  placeholder,
+  extra,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  step: number;
+  placeholder?: string;
+  extra?: ReactNode;
+}) {
   return (
     <div className="stepper">
-      <span className="stepper-label">{label}</span>
+      <span className="stepper-label">
+        {label}
+        {extra}
+      </span>
       <div className="stepper-row">
         <button type="button" className="ghost" aria-label={`Menos ${label.toLowerCase()}`} onClick={() => onChange(bump(value, -step))}>
           −
@@ -129,6 +152,82 @@ function Stepper({ label, value, onChange, step, placeholder }: { label: string;
   );
 }
 
+/** Weight in the unit chosen, with a switch between kg and lb that converts what is typed. */
+function WeightStepper({ value, onChange, unit }: { value: string; onChange: (v: string) => void; unit: WeightUnit }) {
+  const other: WeightUnit = unit === 'kg' ? 'lb' : 'kg';
+  return (
+    <Stepper
+      label={unit === 'kg' ? 'Kg' : 'Lb'}
+      value={value}
+      onChange={onChange}
+      step={WEIGHT_STEP[unit]}
+      placeholder="sin peso"
+      extra={
+        <button
+          type="button"
+          className="unit-toggle"
+          aria-label={`Cambiar a ${other}`}
+          onClick={() => {
+            const n = Number(value.replace(',', '.'));
+            if (value.trim() && Number.isFinite(n)) onChange(fmt(convertWeight(n, unit, other)));
+            setWeightUnit(other);
+          }}
+        >
+          {unit} ⇄ {other}
+        </button>
+      }
+    />
+  );
+}
+
+/** A stopwatch for timed sets; beeps when the planned time is reached. */
+function Stopwatch({ target, onStop }: { target: number | null; onStop: (seconds: number) => void }) {
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const now = useNow();
+  const elapsed = startedAt === null ? 0 : Math.max(0, (now - startedAt) / 1000);
+  const beeped = useRef(false);
+  useEffect(() => {
+    if (startedAt !== null && target && elapsed >= target && !beeped.current) {
+      beeped.current = true;
+      signalRestOver();
+    }
+  });
+  return (
+    <div className="stopwatch">
+      <strong className="stopwatch-clock" role="timer" aria-label="Cronómetro">
+        {clock(elapsed)}
+      </strong>
+      {target !== null && startedAt !== null && (
+        <div className="bar">
+          <div className="bar-fill ok-fill" style={{ width: `${Math.min(100, (elapsed / target) * 100)}%` }} />
+        </div>
+      )}
+      {startedAt === null ? (
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => {
+            beeped.current = false;
+            setStartedAt(Date.now());
+          }}
+        >
+          ▶ Iniciar cronómetro
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            onStop(Math.round(elapsed));
+            setStartedAt(null);
+          }}
+        >
+          ■ Parar
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** The set to do now: what is planned, what was done last time, and the numbers to save. */
 function SetPanel({
   step,
@@ -137,6 +236,7 @@ function SetPanel({
   doneToday,
   previous,
   saving,
+  unit,
   onDone,
   onSkip,
   onDelete,
@@ -147,26 +247,37 @@ function SetPanel({
   doneToday: WorkoutLog[];
   previous: WorkoutLog[];
   saving: boolean;
-  onDone: (reps: number, kg: number | null) => void;
+  unit: WeightUnit;
+  onDone: (reps: number, kg: number | null, timed: boolean) => void;
   onSkip: () => void;
   onDelete: (id: string) => void;
 }) {
+  const timed = timedSet(step.set);
   const before = previous[step.setNo - 1] ?? previous[previous.length - 1];
   const lastToday = doneToday[doneToday.length - 1];
-  // Start from what was just lifted, else the plan, else last time.
+  const amount = (l: WorkoutLog | undefined) => {
+    const v = num(l?.repetitions);
+    if (!l || v === null || isTimed(l.repetitions_unit) !== timed) return null;
+    return timed ? toSeconds(v, l.repetitions_unit) : v;
+  };
+  // Start from what was just done, else the plan, else last time.
   const [reps, setReps] = useState(
-    fmt(num(lastToday?.repetitions) ?? num(step.set.repetitions) ?? num(before?.repetitions)),
+    fmt(amount(lastToday) ?? (timed ? plannedSeconds(step.set) : num(step.set.repetitions)) ?? amount(before)),
   );
-  const [kg, setKg] = useState(fmt(num(lastToday?.weight) ?? num(step.set.weight) ?? num(before?.weight)));
+  const startWeight =
+    (lastToday && logWeight(lastToday, unit)) ?? plannedWeight(step.set, unit) ?? (before ? logWeight(before, unit) : null);
+  const [kg, setKg] = useState(fmt(startWeight));
+  // Timed sets (plank…) usually go without weight; show it only when there is one.
+  const [withWeight, setWithWeight] = useState(!timed || startWeight !== null);
   const [confirming, setConfirming] = useState<string | null>(null);
-  const target = targetText(step.set);
+  const target = targetText(step.set, unit);
 
   function submit(e: FormEvent) {
     e.preventDefault();
     const r = Number(reps.replace(',', '.'));
     if (!Number.isFinite(r) || r <= 0) return;
-    const w = kg.trim() ? Number(kg.replace(',', '.')) : null;
-    onDone(r, w !== null && Number.isFinite(w) && w > 0 ? w : null);
+    const w = withWeight && kg.trim() ? Number(kg.replace(',', '.')) : null;
+    onDone(r, w !== null && Number.isFinite(w) && w > 0 ? w : null, timed);
   }
 
   return (
@@ -174,6 +285,7 @@ function SetPanel({
       <p className="muted small now-kicker">
         {category ?? 'Ejercicio'}
         {step.superset && ' · Superserie'}
+        {timed && ' · Por tiempo'}
       </p>
       <h2 className="now-title">{name}</h2>
       <p className="now-set">
@@ -181,12 +293,18 @@ function SetPanel({
       </p>
       {target && <p className="now-target">Objetivo: {target}</p>}
       {step.set.comment && <p className="small">{step.set.comment}</p>}
-      {before && <p className="muted small">La última vez: {setText(before)}</p>}
+      {before && <p className="muted small">La última vez: {setText(before, unit)}</p>}
       <form onSubmit={submit}>
-        <div className="steppers">
-          <Stepper label="Kg" value={kg} onChange={setKg} step={KG_STEP} placeholder="sin peso" />
-          <Stepper label="Repeticiones" value={reps} onChange={setReps} step={1} />
+        {timed && <Stopwatch target={plannedSeconds(step.set)} onStop={(sec) => setReps(String(sec))} />}
+        <div className={withWeight ? 'steppers' : 'steppers one'}>
+          {withWeight && <WeightStepper value={kg} onChange={setKg} unit={unit} />}
+          <Stepper label={timed ? 'Segundos' : 'Repeticiones'} value={reps} onChange={setReps} step={timed ? 5 : 1} />
         </div>
+        {!withWeight && (
+          <button type="button" className="ghost small add-weight" onClick={() => setWithWeight(true)}>
+            + Añadir peso
+          </button>
+        )}
         <button type="submit" className="done-btn" disabled={saving}>
           {saving ? 'Guardando…' : '✓ Serie hecha'}
         </button>
@@ -199,7 +317,7 @@ function SetPanel({
           {doneToday.map((l, i) => (
             <li key={l.id} className="draft">
               <span className="small">
-                Serie {i + 1}: {setText(l)}
+                Serie {i + 1}: {setText(l, unit)}
               </span>
               {confirming === l.id ? (
                 <span className="row">
@@ -279,6 +397,7 @@ export default function WorkoutPage() {
   const asked = Number(params.get('rutina'));
   const owner = getActingAs()?.id ?? null;
   const now = useNow();
+  const unit = useWeightUnit();
   useWakeLock();
 
   const routines = useQuery({ queryKey: ['routines'], queryFn: listRoutines });
@@ -360,7 +479,7 @@ export default function WorkoutPage() {
   });
 
   const add = useMutation({
-    mutationFn: async (input: { step: Step; index: number; reps: number; kg: number | null }) => {
+    mutationFn: async (input: { step: Step; index: number; reps: number; kg: number | null; timed: boolean }) => {
       let sessionId = state?.sessionId ?? null;
       if (!sessionId) {
         const s = await startSession({
@@ -378,6 +497,8 @@ export default function WorkoutPage() {
         set: input.step.set,
         repetitions: input.reps,
         weight: input.kg,
+        weightUnit: unit,
+        timed: input.timed,
         day: today,
         session: sessionId,
       });
@@ -406,7 +527,7 @@ export default function WorkoutPage() {
       saveWorkout(null);
       qc.invalidateQueries({ queryKey: ['sessions', routine?.id] });
       qc.invalidateQueries({ queryKey: ['workout-logs', routine?.id] });
-      navigate('/ejercicios');
+      navigate('/ejercicios', { state: { workoutSaved: true } });
     },
   });
 
@@ -429,7 +550,7 @@ export default function WorkoutPage() {
   const nextText = (() => {
     if (current === null) return null;
     const s = steps[current];
-    const t = targetText(s.set);
+    const t = targetText(s.set, unit);
     return `${nameOf(s.exercise)} · serie ${s.setNo} de ${s.setsOfExercise}${t ? ` · ${t}` : ''}`;
   })();
   const showSummary = finishing || current === null;
@@ -494,6 +615,7 @@ export default function WorkoutPage() {
       {showSummary ? (
         <Summary
           logs={logs}
+          unit={unit}
           elapsed={elapsed}
           pending={current !== null}
           previous={(history.data ?? []).find(
@@ -538,7 +660,8 @@ export default function WorkoutPage() {
             doneToday={logs.filter((l) => l.exercise === step.exercise)}
             previous={lastTime(history.data ?? [], step.exercise, dayToInstant(today, '00:00'))}
             saving={add.isPending}
-            onDone={(reps, kg) => add.mutate({ step, index: current, reps, kg })}
+            unit={unit}
+            onDone={(reps, kg, timed) => add.mutate({ step, index: current, reps, kg, timed })}
             onSkip={() => {
               update({ skipped: [...skipped, current] });
               setCursor(current + 1);
@@ -558,6 +681,7 @@ export default function WorkoutPage() {
 
 function Summary({
   logs,
+  unit,
   elapsed,
   pending,
   previous,
@@ -573,6 +697,7 @@ function Summary({
   onDiscard,
 }: {
   logs: WorkoutLog[];
+  unit: WeightUnit;
   elapsed: number;
   pending: boolean;
   previous: WorkoutLog[] | undefined;
@@ -587,8 +712,8 @@ function Summary({
   onSave: () => void;
   onDiscard: () => void;
 }) {
-  const t = totals(logs);
-  const before = previous ? totals(previous) : null;
+  const t = totals(logs, unit);
+  const before = previous ? totals(previous, unit) : null;
   const diff = before && before.volume > 0 ? Math.round(((t.volume - before.volume) / before.volume) * 100) : null;
 
   if (logs.length === 0)
@@ -625,7 +750,7 @@ function Summary({
         </div>
         <div className="tile">
           <span className="muted small">Volumen</span>
-          <strong>{Math.round(t.volume).toLocaleString('es-ES')} kg</strong>
+          <strong>{Math.round(t.volume).toLocaleString('es-ES')} {unit}</strong>
           {diff !== null && (
             <span className={`small ${diff >= 0 ? 'ok' : 'warn'}`}>
               {diff >= 0 ? '+' : ''}
@@ -654,12 +779,6 @@ function Summary({
         Notas (opcional)
         <textarea value={notes} rows={2} onChange={(e) => setNotes(e.target.value)} placeholder="Cómo te has sentido, molestias, cambios…" />
       </label>
-      {confirmEnd && <p className="warn small">Quedan series sin hacer. Pulsa otra vez para terminar igualmente.</p>}
-      {error && (
-        <p className="error" role="alert">
-          No se pudo guardar el entreno.
-        </p>
-      )}
       <div className="row">
         {pending && (
           <button className="ghost" onClick={onBack}>
@@ -667,9 +786,16 @@ function Summary({
           </button>
         )}
         <button className="grow" onClick={onSave} disabled={saving}>
-          {saving ? 'Guardando…' : 'Guardar y terminar'}
+          {saving ? 'Guardando…' : confirmEnd ? 'Sí, terminar' : 'Guardar y terminar'}
         </button>
       </div>
+      {/* Below the buttons, so the second tap lands on the same place. */}
+      {confirmEnd && <p className="warn small">Quedan series sin hacer. Pulsa otra vez para terminar igualmente.</p>}
+      {error && (
+        <p className="error" role="alert">
+          No se pudo guardar el entreno.
+        </p>
+      )}
     </section>
   );
 }

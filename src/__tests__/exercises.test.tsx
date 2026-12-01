@@ -106,7 +106,7 @@ it("shows today's exercises in Spanish and logs a set with the planned values", 
     repetitions: 10,
     repetitions_target: '8',
     weight: 40,
-    weight_target: '40',
+    weight_target: 40,
   });
 });
 

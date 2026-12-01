@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import ExercisePicker from '../components/ExercisePicker';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,7 +17,8 @@ import {
   type WorkoutLog,
 } from '../api/training';
 import { addDays, dayString, formatDay } from '../lib/date';
-import { fmt, loadWorkout, num, setText, targetText } from '../lib/workout';
+import { fmt, loadWorkout, logWeight, num, plannedSeconds, plannedWeight, setText, targetText, timedSet } from '../lib/workout';
+import { isTimed, toSeconds, useWeightUnit, type WeightUnit } from '../lib/units';
 import { getActingAs } from '../api/acting';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -51,10 +52,10 @@ function exercisesOf(day: RoutineDay): { exercise: number; sets: PlannedSet[] }[
   return out;
 }
 
-function planText(sets: PlannedSet[]): string {
+function planText(sets: PlannedSet[], unit: WeightUnit): string {
   const first = sets[0];
   const parts = [`${sets.length} ${sets.length === 1 ? 'serie' : 'series'}`];
-  const target = targetText(first);
+  const target = targetText(first, unit);
   if (target) parts.push(target);
   const rest = num(first?.rest);
   if (rest) parts.push(`descanso ${fmt(rest)} s`);
@@ -74,16 +75,24 @@ function ExerciseCard({
   sets: PlannedSet[];
   logs: WorkoutLog[];
   canLog: boolean;
-  onLog: (set: PlannedSet | null, reps: number, kg: number | null) => void;
+  onLog: (set: PlannedSet | null, reps: number, kg: number | null, unit: WeightUnit, timed: boolean) => void;
   onDelete: (id: string) => void;
   saving: boolean;
 }) {
   // Exercises outside the plan have no planned sets.
   const next: PlannedSet | undefined = sets[Math.min(logs.length, sets.length - 1)];
   const last = logs[logs.length - 1];
-  const [reps, setReps] = useState(fmt(num(last?.repetitions) ?? num(next?.repetitions)));
-  const [kg, setKg] = useState(fmt(num(last?.weight) ?? num(next?.weight)));
+  const unit = useWeightUnit();
   const planned = sets.length > 0;
+  // Planned sets say whether they are timed; outside the plan the person chooses.
+  const [timedChoice, setTimedChoice] = useState(isTimed(last?.repetitions_unit));
+  const timed = planned ? timedSet(next) : timedChoice;
+  const lastAmount = (() => {
+    const v = num(last?.repetitions);
+    return v === null || !last || isTimed(last.repetitions_unit) !== timed ? null : toSeconds(v, last.repetitions_unit);
+  })();
+  const [reps, setReps] = useState(fmt(lastAmount ?? (timed ? plannedSeconds(next) : num(next?.repetitions))));
+  const [kg, setKg] = useState(fmt((last && logWeight(last, unit)) ?? plannedWeight(next, unit)));
   const done = planned && logs.length >= sets.length;
   // Two taps to delete, as elsewhere in the app.
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -93,7 +102,7 @@ function ExerciseCard({
     const r = Number(reps.replace(',', '.'));
     if (!Number.isFinite(r) || r <= 0) return;
     const w = kg.trim() ? Number(kg.replace(',', '.')) : null;
-    onLog(next ?? null, r, w !== null && Number.isFinite(w) ? w : null);
+    onLog(next ?? null, r, w !== null && Number.isFinite(w) ? w : null, unit, timed);
   }
 
   return (
@@ -104,13 +113,13 @@ function ExerciseCard({
           {planned ? `${logs.length}/${sets.length}` : logs.length}
         </span>
       </div>
-      <p className="muted small">{planned ? planText(sets) : 'Fuera de la rutina'}</p>
+      <p className="muted small">{planned ? planText(sets, unit) : 'Fuera de la rutina'}</p>
       {sets[0]?.comment && <p className="small">{sets[0].comment}</p>}
       <ul className="results">
         {logs.map((l, i) => (
           <li key={l.id} className="draft">
             <span>
-              Serie {i + 1}: {setText(l)}
+              Serie {i + 1}: {setText(l, unit)}
             </span>
             {canLog &&
               (confirming === l.id ? (
@@ -132,12 +141,18 @@ function ExerciseCard({
       </ul>
       {canLog && (
         <form className="row" onSubmit={submit}>
+          {!planned && (
+            <label className="check inline-check">
+              <input type="checkbox" checked={timedChoice} onChange={(e) => setTimedChoice(e.target.checked)} />
+              Por tiempo
+            </label>
+          )}
           <label>
-            Repeticiones
+            {timed ? 'Segundos' : 'Repeticiones'}
             <input inputMode="decimal" value={reps} onChange={(e) => setReps(e.target.value)} />
           </label>
           <label>
-            Kg
+            {unit === 'kg' ? 'Kg' : 'Lb'}
             <input inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="sin peso" />
           </label>
           <button type="submit" disabled={saving} className={done ? 'ghost' : undefined}>
@@ -155,6 +170,7 @@ export default function ExercisesPage() {
   const today = dayString();
   // Reports link here with ?day=YYYY-MM-DD.
   const [params] = useSearchParams();
+  const saved = (useLocation().state as { workoutSaved?: boolean } | null)?.workoutSaved;
   const asked = params.get('day');
   const [startDay] = useState(asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : today);
   const [selected, setSelected] = useState(startDay);
@@ -234,6 +250,11 @@ export default function ExercisesPage() {
       <header className="topbar">
         <h1 className="day">Ejercicios</h1>
       </header>
+      {saved && (
+        <p className="notice" role="status">
+          ✓ Entreno guardado. ¡Buen trabajo!
+        </p>
+      )}
 
       {routines.data && routines.data.length > 1 ? (
         <label>
@@ -309,9 +330,11 @@ export default function ExercisesPage() {
           {selected > today && <p className="muted small">Podrás registrar las series ese día.</p>}
           {selected === today && groups.length > 0 && (
             <Link className="start" to={`/ejercicios/entreno?rutina=${routine.id}`}>
-              {loadWorkout(getActingAs()?.id ?? null, routine.id, today) || (dayLogs.data ?? []).length > 0
+              {loadWorkout(getActingAs()?.id ?? null, routine.id, today)
                 ? '▶ Seguir con el entreno guiado'
-                : '▶ Empezar entreno guiado'}
+                : (dayLogs.data ?? []).length > 0
+                  ? '▶ Abrir el entreno guiado'
+                  : '▶ Empezar entreno guiado'}
             </Link>
           )}
           {groups.map((g) => (
@@ -322,7 +345,7 @@ export default function ExercisesPage() {
               logs={(dayLogs.data ?? []).filter((l) => l.exercise === g.exercise)}
               canLog={canLog}
               saving={add.isPending}
-              onLog={(set, reps, kg) =>
+              onLog={(set, reps, kg, weightUnit, timed) =>
                 add.mutate({
                   routineId: routine.id,
                   iteration: entry.iteration,
@@ -330,6 +353,8 @@ export default function ExercisesPage() {
                   set,
                   repetitions: reps,
                   weight: kg,
+                  weightUnit,
+                  timed,
                   day: selected,
                 })
               }
@@ -347,13 +372,15 @@ export default function ExercisesPage() {
           logs={(dayLogs.data ?? []).filter((l) => l.exercise === id)}
           canLog={selected <= today}
           saving={add.isPending}
-          onLog={(_set, reps, kg) =>
+          onLog={(_set, reps, kg, weightUnit, timed) =>
             add.mutate({
               routineId: routine.id,
               iteration: entry?.iteration ?? null,
               exercise: id,
               repetitions: reps,
               weight: kg,
+              weightUnit,
+              timed,
               day: selected,
             })
           }

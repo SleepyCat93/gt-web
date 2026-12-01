@@ -1,3 +1,4 @@
+import { useWeightUnit } from '../lib/units';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -52,6 +53,8 @@ function PlanForm({
   onSave: (p: ExercisePlan) => void;
   saving: boolean;
 }) {
+  const unit = useWeightUnit();
+  const [timed, setTimed] = useState(!!initial.timed);
   const [f, setF] = useState({
     sets: show(initial.sets),
     repetitions: show(initial.repetitions),
@@ -70,10 +73,13 @@ function PlanForm({
       maxRepetitions: parse(f.maxRepetitions),
       weight: parse(f.weight),
       rest: f.rest.trim() ? Math.round(parse(f.rest) ?? 0) : null,
+      timed,
     };
     if (plan.sets < 1) return setProblem('Pon al menos 1 serie.');
     if (plan.maxRepetitions !== null && plan.repetitions !== null && plan.maxRepetitions < plan.repetitions)
-      return setProblem('El máximo de repeticiones no puede ser menor que el mínimo.');
+      return setProblem(
+        timed ? 'El tiempo máximo no puede ser menor que el mínimo.' : 'El máximo de repeticiones no puede ser menor que el mínimo.',
+      );
     if (plan.maxRepetitions !== null && plan.repetitions === null) plan.repetitions = plan.maxRepetitions;
     if (plan.maxRepetitions === plan.repetitions) plan.maxRepetitions = null;
     setProblem(null);
@@ -87,15 +93,22 @@ function PlanForm({
         <input inputMode="numeric" value={f.sets} onChange={set('sets')} />
       </label>
       <label>
-        Reps mín.
+        Medir por
+        <select value={timed ? 'time' : 'reps'} onChange={(e) => setTimed(e.target.value === 'time')}>
+          <option value="reps">Repeticiones</option>
+          <option value="time">Tiempo</option>
+        </select>
+      </label>
+      <label>
+        {timed ? 'Seg. mín.' : 'Reps mín.'}
         <input inputMode="numeric" value={f.repetitions} onChange={set('repetitions')} />
       </label>
       <label>
-        Reps máx.
+        {timed ? 'Seg. máx.' : 'Reps máx.'}
         <input inputMode="numeric" value={f.maxRepetitions} onChange={set('maxRepetitions')} />
       </label>
       <label>
-        Kg
+        {unit === 'kg' ? 'Kg' : 'Lb'}
         <input inputMode="decimal" value={f.weight} onChange={set('weight')} placeholder="—" />
       </label>
       <label>
@@ -115,11 +128,12 @@ function PlanForm({
 }
 
 function EntryRow({ entry, slotId, onChanged }: { entry: EntryStructure; slotId: number; onChanged: () => void }) {
+  const unit = useWeightUnit();
   const exercise = useQuery({ queryKey: ['exercise', entry.exercise], queryFn: () => getExercise(entry.exercise), staleTime: Infinity });
   const [confirming, setConfirming] = useState(false);
   const [saved, setSaved] = useState(false);
   const save = useMutation({
-    mutationFn: (p: ExercisePlan) => savePlan(entry, p),
+    mutationFn: (p: ExercisePlan) => savePlan(entry, p, unit),
     onSuccess: () => {
       setSaved(true);
       onChanged();
@@ -148,7 +162,7 @@ function EntryRow({ entry, slotId, onChanged }: { entry: EntryStructure; slotId:
         )}
       </div>
       <PlanForm
-        initial={planOf(entry)}
+        initial={planOf(entry, unit)}
         label={`Plan de ${name}`}
         submitLabel={saved && !save.isPending ? 'Guardado ✓' : 'Guardar'}
         saving={save.isPending}
@@ -160,6 +174,7 @@ function EntryRow({ entry, slotId, onChanged }: { entry: EntryStructure; slotId:
 }
 
 function DayCard({ day, onChanged }: { day: DayStructure; onChanged: () => void }) {
+  const unit = useWeightUnit();
   const [name, setName] = useState(day.name);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Exercise | null>(null);
@@ -169,7 +184,7 @@ function DayCard({ day, onChanged }: { day: DayStructure; onChanged: () => void 
   const remove = useMutation({ mutationFn: () => deleteDay(day.id), onSuccess: onChanged });
   const add = useMutation({
     mutationFn: (p: ExercisePlan) =>
-      addExerciseToDay(day.id, Math.max(0, ...day.slots.map((s) => s.order)) + 1, picked!.id, p),
+      addExerciseToDay(day.id, Math.max(0, ...day.slots.map((s) => s.order)) + 1, picked!.id, p, unit),
     onSuccess: () => {
       setPicked(null);
       onChanged();
