@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addLabResult, deleteLabResult, listLabResults, type LabResult } from '../api/clinical';
 import { dayString, shortDay } from '../lib/date';
 import { LAB_TESTS, flagOf, type Flag } from '../lib/clinical';
+import { readLabReport, reportDate } from '../lib/labReport';
+import { pdfLines } from '../lib/pdfText';
 
 const FLAG: Record<Exclude<Flag, null>, string> = { low: 'Bajo', high: 'Alto', ok: 'En rango' };
 const n = (v: string | null) => (v === null || v === '' ? null : Number(v));
@@ -36,6 +38,21 @@ function AddResults({ onClose }: { onClose: () => void }) {
   const [date, setDate] = useState(dayString());
   const [lab, setLab] = useState('');
   const [rows, setRows] = useState<Row[]>([rowFor('glucose')]);
+  const [read, setRead] = useState<'reading' | 'none' | 'error' | number | null>(null);
+  async function fromPdf(file: File) {
+    setRead('reading');
+    try {
+      const lines = await pdfLines(file);
+      const found = readLabReport(lines);
+      if (!found.length) return setRead('none');
+      setRows(found);
+      const d = reportDate(lines);
+      if (d && d <= dayString()) setDate(d);
+      setRead(found.length);
+    } catch {
+      setRead('error');
+    }
+  }
   const setRow = (i: number, r: Partial<Row>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...r } : x)));
   const filled = rows.filter((r) => r.value.trim() && r.name.trim());
   const save = useMutation({
@@ -65,6 +82,33 @@ function AddResults({ onClose }: { onClose: () => void }) {
         save.mutate();
       }}
     >
+      <label className="button-link small">
+        {read === 'reading' ? 'Leyendo…' : '📄 Leer de un PDF'}
+        <input
+          type="file"
+          accept="application/pdf"
+          className="sr-only"
+          aria-label="Leer de un PDF"
+          disabled={read === 'reading'}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void fromPdf(f);
+            e.target.value = '';
+          }}
+        />
+      </label>
+      {typeof read === 'number' && (
+        <p className="notice small" role="status">
+          He encontrado {read} {read === 1 ? 'resultado' : 'resultados'}. Revisa cada valor, unidad y rango con el informe antes de guardar.
+        </p>
+      )}
+      {read === 'none' && (
+        <p className="muted small" role="status">
+          No he encontrado resultados que reconozca. Si es un informe escaneado (una foto), no tiene texto que leer: escribe los valores.
+        </p>
+      )}
+      {read === 'error' && <p className="error small">No se pudo abrir el PDF.</p>}
+      <p className="muted sub">El PDF se lee en tu dispositivo: no se sube a ningún sitio.</p>
       <div className="grid2">
         <label>
           Fecha del análisis
