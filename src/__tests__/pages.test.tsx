@@ -1,246 +1,102 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import App from "../App";
-import { login, logout } from "../api/auth";
-import { MEAL_NAMES } from "../api/nutrition";
-import { dayString } from "../lib/date";
-import { fakeFetch, page } from "./fakeWger";
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import App from '../App';
+import { login, logout } from '../api/auth';
+import { MEAL_NAMES } from '../api/nutrition';
+import { dayString } from '../lib/date';
+import { fakeFetch, page } from './fakeWger';
 
-const PLAN = "7c1d6a3e-0000-4000-8000-000000000007";
+const PLAN = '7c1d6a3e-0000-4000-8000-000000000007';
 const mealId = (i: number) => `00000000-0000-4000-8000-00000000000${i + 1}`;
-const meals = MEAL_NAMES.map((name, i) => ({
-  id: mealId(i),
-  plan: PLAN,
-  name,
-  time: null,
-}));
+const meals = MEAL_NAMES.map((name, i) => ({ id: mealId(i), plan: PLAN, name, time: null }));
 const tortilla = {
   id: 50,
-  name: "Tortilla de patatas",
-  brand: "Mercadona",
-  code: "8480000107206",
+  name: 'Tortilla de patatas',
+  brand: 'Mercadona',
+  code: '8480000107206',
   energy: 200,
-  protein: "6",
-  carbohydrates: "15",
-  fat: "12",
+  protein: '6',
+  carbohydrates: '15',
+  fat: '12',
   weight_units: [],
 };
 
-const SAVED = "saved-plan";
-const avena = { id: "sm1", plan: SAVED, name: "Avena con leche", time: null };
+const SAVED = 'saved-plan';
+const avena = { id: 'sm1', plan: SAVED, name: 'Avena con leche', time: null };
 
 /** Status the fake wger answers to POST /api/v2/ingredient/ (405 = feature off). */
 let ingredientPostStatus = 201;
 
 /** The user's own food list on the fake server. */
-type Food = {
-  id: number;
-  ingredient: number;
-  origin: string;
-  added: string;
-  ingredient_info: Record<string, unknown>;
-};
+type Food = { id: number; ingredient: number; origin: string; added: string; added_by_name?: string; ingredient_info: Record<string, unknown> };
 let myFoods: Food[] = [];
-const food = (
-  id: number,
-  origin: string,
-  info: Record<string, unknown>,
-): Food => ({
+const food = (id: number, origin: string, info: Record<string, unknown>): Food => ({
   id,
   ingredient: id + 100,
   origin,
-  added: "2026-12-01T10:00:00Z",
-  ingredient_info: {
-    id: id + 100,
-    brand: null,
-    code: null,
-    energy: 100,
-    protein: "1",
-    carbohydrates: "1",
-    fat: "1",
-    weight_units: [],
-    ...info,
-  },
+  added: '2026-12-01T10:00:00Z',
+  ingredient_info: { id: id + 100, brand: null, code: null, energy: 100, protein: '1', carbohydrates: '1', fat: '1', weight_units: [], ...info },
 });
 
 function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
   return fakeFetch((url, init) => {
-    if (url.pathname === "/api/v2/language/")
-      return { body: page([{ id: 4, short_name: "es" }]) };
-    if (url.pathname === "/api/v2/my-food/" && init.method === "POST")
-      return {
-        status: 201,
-        body: { id: 900, ...JSON.parse(String(init.body)) },
-      };
-    if (url.pathname === "/api/v2/my-food/") {
-      const term = (url.searchParams.get("search") ?? "").toLowerCase();
-      const origin = url.searchParams.get("origin");
+    if (url.pathname === '/api/v2/language/') return { body: page([{ id: 4, short_name: 'es' }]) };
+    if (url.pathname === '/api/v2/my-food/' && init.method === 'POST') return { status: 201, body: { id: 900, ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/my-food/') {
+      const term = (url.searchParams.get('search') ?? '').toLowerCase();
+      const origin = url.searchParams.get('origin');
+      const shared = url.searchParams.get('shared');
       const rows = myFoods.filter(
         (f) =>
           (!origin || f.origin === origin) &&
+          (shared === null || (shared === 'true') === Boolean(f.added_by_name)) &&
           String(f.ingredient_info.name).toLowerCase().includes(term),
       );
-      const offset = Number(url.searchParams.get("offset") ?? 0);
-      const limit = Number(url.searchParams.get("limit") ?? 20);
-      return {
-        body: {
-          count: rows.length,
-          next: null,
-          results: rows.slice(offset, offset + limit),
-        },
-      };
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 20);
+      return { body: { count: rows.length, next: null, results: rows.slice(offset, offset + limit) } };
     }
-    if (url.pathname === "/api/v2/ingredient/" && init.method === "POST")
+    if (url.pathname === '/api/v2/ingredient/' && init.method === 'POST')
       return ingredientPostStatus === 201
-        ? {
-            status: 201,
-            body: {
-              id: 77,
-              weight_units: [],
-              ...JSON.parse(String(init.body)),
-            },
-          }
-        : {
-            status: ingredientPostStatus,
-            body: { detail: 'Method "POST" not allowed.' },
-          };
-    if (url.pathname === "/allauth/app/v1/auth/login")
-      return { body: { meta: { access_token: "A", refresh_token: "R" } } };
-    if (url.pathname === "/api/v2/nutritionplan/")
+        ? { status: 201, body: { id: 77, weight_units: [], ...JSON.parse(String(init.body)) } }
+        : { status: ingredientPostStatus, body: { detail: 'Method "POST" not allowed.' } };
+    if (url.pathname === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
+    if (url.pathname === '/api/v2/nutritionplan/')
       return {
         body: page([
-          { id: PLAN, description: "Diario GT", only_logging: true, ...goals },
-          {
-            id: SAVED,
-            description: "Comidas guardadas GT",
-            only_logging: false,
-          },
+          { id: PLAN, description: 'Diario GT', only_logging: true, ...goals },
+          { id: SAVED, description: 'Comidas guardadas GT', only_logging: false },
         ]),
       };
-    if (url.pathname === "/api/v2/meal/" && init.method === "POST")
-      return {
-        status: 201,
-        body: { id: "sm-new", ...JSON.parse(String(init.body)) },
-      };
-    if (
-      url.pathname === "/api/v2/meal/" &&
-      url.searchParams.get("plan") === SAVED
-    )
-      return { body: page([avena]) };
-    if (url.pathname === "/api/v2/meal/") return { body: page(meals) };
-    if (url.pathname === "/api/v2/mealitem/" && init.method === "POST")
-      return {
-        status: 201,
-        body: { id: 99, ...JSON.parse(String(init.body)) },
-      };
-    if (url.pathname === "/api/v2/mealitem/")
+    if (url.pathname === '/api/v2/meal/' && init.method === 'POST') return { status: 201, body: { id: 'sm-new', ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/meal/' && url.searchParams.get('plan') === SAVED) return { body: page([avena]) };
+    if (url.pathname === '/api/v2/meal/') return { body: page(meals) };
+    if (url.pathname === '/api/v2/mealitem/' && init.method === 'POST') return { status: 201, body: { id: 99, ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/mealitem/')
+      return { body: page([{ id: 1, meal: 'sm1', ingredient: 50, weight_unit: null, amount: '120' }, { id: 2, meal: 'sm1', ingredient: 50, weight_unit: null, amount: '30' }]) };
+    if (url.pathname === '/api/v2/nutritiondiary/' && init.method === 'POST') return { status: 201, body: { id: 'new', ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/nutritiondiary/') return { body: page(log) };
+    if (init.method === 'DELETE') return { status: 204 };
+    if (url.pathname === '/api/v2/ingredientinfo/50/') return { body: tortilla };
+    if (url.pathname === '/api/v2/weightentry/' && init.method === 'POST') return { status: 201, body: { id: 'w2', ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/weightentry/') return { body: page([{ id: 'w1', date: '2026-11-28T08:00:00+01:00', weight: '72.40' }]) };
+    if (url.pathname === '/api/v2/measurement-category/' && init.method === 'POST') return { status: 201, body: { id: 'c-new', parent: null, ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/measurement-category/')
       return {
         body: page([
-          {
-            id: 1,
-            meal: "sm1",
-            ingredient: 50,
-            weight_unit: null,
-            amount: "120",
-          },
-          {
-            id: 2,
-            meal: "sm1",
-            ingredient: 50,
-            weight_unit: null,
-            amount: "30",
-          },
+          { id: 'c-w', name: 'Peso', unit: 'kg', metric_type: 'body_weight', parent: null },
+          { id: 'c-waist', name: 'Cintura', unit: 'cm', metric_type: 'custom', parent: null },
+          { id: 'c-steps', name: 'Pasos', unit: '', metric_type: 'steps', parent: null },
         ]),
       };
-    if (url.pathname === "/api/v2/nutritiondiary/" && init.method === "POST")
-      return {
-        status: 201,
-        body: { id: "new", ...JSON.parse(String(init.body)) },
-      };
-    if (url.pathname === "/api/v2/nutritiondiary/") return { body: page(log) };
-    if (init.method === "DELETE") return { status: 204 };
-    if (url.pathname === "/api/v2/ingredientinfo/50/")
-      return { body: tortilla };
-    if (url.pathname === "/api/v2/weightentry/" && init.method === "POST")
-      return {
-        status: 201,
-        body: { id: "w2", ...JSON.parse(String(init.body)) },
-      };
-    if (url.pathname === "/api/v2/weightentry/")
-      return {
-        body: page([
-          { id: "w1", date: "2026-11-28T08:00:00+01:00", weight: "72.40" },
-        ]),
-      };
-    if (
-      url.pathname === "/api/v2/measurement-category/" &&
-      init.method === "POST"
-    )
-      return {
-        status: 201,
-        body: { id: "c-new", parent: null, ...JSON.parse(String(init.body)) },
-      };
-    if (url.pathname === "/api/v2/measurement-category/")
-      return {
-        body: page([
-          {
-            id: "c-w",
-            name: "Peso",
-            unit: "kg",
-            metric_type: "body_weight",
-            parent: null,
-          },
-          {
-            id: "c-waist",
-            name: "Cintura",
-            unit: "cm",
-            metric_type: "custom",
-            parent: null,
-          },
-          {
-            id: "c-steps",
-            name: "Pasos",
-            unit: "",
-            metric_type: "steps",
-            parent: null,
-          },
-        ]),
-      };
-    if (url.pathname === "/api/v2/measurement/" && init.method === "POST")
-      return {
-        status: 201,
-        body: { id: "m2", ...JSON.parse(String(init.body)) },
-      };
-    if (url.pathname === "/api/v2/measurement/")
-      return {
-        body: page([
-          {
-            id: "m1",
-            category: "c-waist",
-            date: "2026-11-20T08:00:00+01:00",
-            value: "84.0",
-          },
-        ]),
-      };
-    if (
-      url.pathname === "/api/v2/ingredientinfo/" &&
-      url.searchParams.get("code") === "8480000107206"
-    )
-      return { body: page([tortilla]) };
-    if (
-      url.pathname === "/api/v2/ingredientinfo/" &&
-      url.searchParams.get("code") === "5555555555555"
-    )
-      return { status: 503 };
-    if (
-      url.pathname === "/api/v2/ingredientinfo/" &&
-      url.searchParams.get("code")
-    )
-      return { body: page([]) };
-    if (url.pathname === "/api/v2/ingredientinfo/")
-      return { body: page([tortilla]) };
+    if (url.pathname === '/api/v2/measurement/' && init.method === 'POST') return { status: 201, body: { id: 'm2', ...JSON.parse(String(init.body)) } };
+    if (url.pathname === '/api/v2/measurement/') return { body: page([{ id: 'm1', category: 'c-waist', date: '2026-11-20T08:00:00+01:00', value: '84.0' }]) };
+    if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code') === '8480000107206') return { body: page([tortilla]) };
+    if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code') === '5555555555555') return { status: 503 };
+    if (url.pathname === '/api/v2/ingredientinfo/' && url.searchParams.get('code')) return { body: page([]) };
+    if (url.pathname === '/api/v2/ingredientinfo/') return { body: page([tortilla]) };
   });
 }
 
@@ -263,251 +119,137 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it("sends signed-out visitors to the login page, with the source link", () => {
+it('sends signed-out visitors to the login page, with the source link', () => {
   wger();
-  renderAt("/");
-  expect(screen.getByRole("button", { name: "Entrar" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Código fuente" })).toHaveAttribute(
-    "href",
-    "https://github.com/SleepyCat93/gt-web",
-  );
+  renderAt('/');
+  expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Código fuente' })).toHaveAttribute('href', 'https://github.com/SleepyCat93/gt-web');
 });
 
-it("shows today with the four meals and sums what was logged", async () => {
-  wger([
-    {
-      id: "a",
-      plan: PLAN,
-      meal: mealId(0),
-      ingredient: 50,
-      weight_unit: null,
-      datetime: "",
-      amount: "150",
-    },
-  ]);
-  await login("cliente1", "123456");
-  renderAt("/");
-  for (const name of MEAL_NAMES)
-    expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
-  await waitFor(() =>
-    expect(screen.getByTestId("day-kcal")).toHaveTextContent("300"),
-  );
+it('shows today with the four meals and sums what was logged', async () => {
+  wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '', amount: '150' }]);
+  await login('cliente1', '123456');
+  renderAt('/');
+  for (const name of MEAL_NAMES) expect(await screen.findByRole('heading', { name })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByTestId('day-kcal')).toHaveTextContent('300'));
   // The food shows under its meal, not just in the day total.
-  const breakfast = screen.getByRole("region", { name: "Desayuno" });
-  expect(
-    within(breakfast).getByText("Tortilla de patatas"),
-  ).toBeInTheDocument();
-  expect(within(breakfast).getByText("300 kcal")).toBeInTheDocument();
+  const breakfast = screen.getByRole('region', { name: 'Desayuno' });
+  expect(within(breakfast).getByText('Tortilla de patatas')).toBeInTheDocument();
+  expect(within(breakfast).getByText('300 kcal')).toBeInTheDocument();
 });
 
-it("removes a food and can undo it", async () => {
-  const calls = wger([
-    {
-      id: "a",
-      plan: PLAN,
-      meal: mealId(0),
-      ingredient: 50,
-      weight_unit: null,
-      datetime: "2026-11-29T08:10:00+01:00",
-      amount: "150",
-    },
-  ]);
-  await login("cliente1", "123456");
+it('removes a food and can undo it', async () => {
+  const calls = wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '2026-11-29T08:10:00+01:00', amount: '150' }]);
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/");
-  await user.click(
-    await screen.findByRole("button", { name: "Quitar Tortilla de patatas" }),
-  );
-  await user.click(await screen.findByRole("button", { name: "Deshacer" }));
-  await waitFor(() =>
-    expect(
-      calls.some(
-        (c) => c.method === "POST" && c.url === "/api/v2/nutritiondiary/",
-      ),
-    ).toBe(true),
-  );
-  expect(
-    calls.some(
-      (c) => c.method === "DELETE" && c.url === "/api/v2/nutritiondiary/a/",
-    ),
-  ).toBe(true);
-  expect(
-    calls.find(
-      (c) => c.method === "POST" && c.url === "/api/v2/nutritiondiary/",
-    )!.body,
-  ).toMatchObject({
+  renderAt('/');
+  await user.click(await screen.findByRole('button', { name: 'Quitar Tortilla de patatas' }));
+  await user.click(await screen.findByRole('button', { name: 'Deshacer' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')).toBe(true));
+  expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/nutritiondiary/a/')).toBe(true);
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')!.body).toMatchObject({
     meal: mealId(0),
     ingredient: 50,
     amount: 150,
-    datetime: "2026-11-29T08:10:00+01:00",
+    datetime: '2026-11-29T08:10:00+01:00',
   });
 });
 
-it("tells the user when the browser cannot scan with the camera", async () => {
+it('tells the user when the browser cannot scan with the camera', async () => {
   wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   renderAt(`/add/${dayString()}/${mealId(0)}`);
-  expect(
-    await screen.findByText(/no puede escanear con la cámara/),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(/no puede escanear con la cámara/)).toBeInTheDocument();
 });
 
-it("finds a food by barcode and logs it in the chosen meal", async () => {
+it('finds a food by barcode and logs it in the chosen meal', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
   const today = dayString();
   renderAt(`/add/${today}/${mealId(0)}`);
-  await screen.findByRole("heading", { name: "Añadir a Desayuno" });
-  await user.type(screen.getByLabelText("Código de barras"), "8480000107206");
-  await user.click(screen.getByRole("button", { name: "Buscar" }));
-  expect(
-    await screen.findByRole("heading", { name: "Tortilla de patatas" }),
-  ).toBeInTheDocument();
-  expect(screen.getByTestId("preview-kcal")).toHaveTextContent("200 kcal");
-  await user.click(screen.getByRole("button", { name: "Añadir a Desayuno" }));
-  await waitFor(() =>
-    expect(
-      calls.some(
-        (c) => c.method === "POST" && c.url === "/api/v2/nutritiondiary/",
-      ),
-    ).toBe(true),
-  );
-  const post = calls.find(
-    (c) => c.method === "POST" && c.url === "/api/v2/nutritiondiary/",
-  )!;
-  expect(post.body).toMatchObject({
-    plan: PLAN,
-    meal: mealId(0),
-    ingredient: 50,
-    amount: 100,
-    weight_unit: null,
-  });
+  await screen.findByRole('heading', { name: 'Añadir a Desayuno' });
+  await user.type(screen.getByLabelText('Código de barras'), '8480000107206');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  expect(await screen.findByRole('heading', { name: 'Tortilla de patatas' })).toBeInTheDocument();
+  expect(screen.getByTestId('preview-kcal')).toHaveTextContent('200 kcal');
+  await user.click(screen.getByRole('button', { name: 'Añadir a Desayuno' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')).toBe(true));
+  const post = calls.find((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')!;
+  expect(post.body).toMatchObject({ plan: PLAN, meal: mealId(0), ingredient: 50, amount: 100, weight_unit: null });
   // What you eat goes to your own food list too.
-  await waitFor(() =>
-    expect(
-      calls.find((c) => c.method === "POST" && c.url === "/api/v2/my-food/")
-        ?.body,
-    ).toEqual({ ingredient: 50, origin: "logged" }),
-  );
+  await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/my-food/')?.body).toEqual({ ingredient: 50, origin: 'logged' }));
 });
 
-it("says so when a barcode is unknown", async () => {
+it('says so when a barcode is unknown', async () => {
   wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt(`/add/${dayString()}/${mealId(1)}`);
-  await screen.findByRole("heading", { name: "Añadir a Comida" });
-  await user.type(screen.getByLabelText("Código de barras"), "0000");
-  await user.click(screen.getByRole("button", { name: "Buscar" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "No encontramos el código 0000 en nuestros alimentos ni en las bases de datos públicas",
-  );
+  await screen.findByRole('heading', { name: 'Añadir a Comida' });
+  await user.type(screen.getByLabelText('Código de barras'), '0000');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos el código 0000 en nuestros alimentos ni en las bases de datos públicas');
 });
 
-it("offers to retry when the barcode lookup fails", async () => {
+it('offers to retry when the barcode lookup fails', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt(`/add/${dayString()}/${mealId(1)}`);
-  await screen.findByRole("heading", { name: "Añadir a Comida" });
-  await user.type(screen.getByLabelText("Código de barras"), " 5555555555555 ");
-  await user.click(screen.getByRole("button", { name: "Buscar" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "No se pudo buscar el código 5555555555555",
-  );
-  const lookups = () =>
-    calls.filter((c) => c.url.includes("code=5555555555555")).length;
+  await screen.findByRole('heading', { name: 'Añadir a Comida' });
+  await user.type(screen.getByLabelText('Código de barras'), ' 5555555555555 ');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo buscar el código 5555555555555');
+  const lookups = () => calls.filter((c) => c.url.includes('code=5555555555555')).length;
   const before = lookups();
-  await user.click(screen.getByRole("button", { name: "Reintentar" }));
+  await user.click(screen.getByRole('button', { name: 'Reintentar' }));
   await waitFor(() => expect(lookups()).toBeGreaterThan(before));
 });
 
-it("shows brand and kcal in search results", async () => {
+it('shows brand and kcal in search results', async () => {
   wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt(`/add/${dayString()}/${mealId(0)}`);
-  await user.type(await screen.findByLabelText("Buscar alimento"), "tortilla");
-  expect(
-    await screen.findByText("Mercadona · 200 kcal/100 g"),
-  ).toBeInTheDocument();
+  await user.type(await screen.findByLabelText('Buscar alimento'), 'tortilla');
+  expect(await screen.findByText('Mercadona · 200 kcal/100 g')).toBeInTheDocument();
 });
 
-it("shows the kcal left against the goal and marks logged days in the calendar", async () => {
+it('shows the kcal left against the goal and marks logged days in the calendar', async () => {
   const today = dayString();
-  wger(
-    [
-      {
-        id: "a",
-        plan: PLAN,
-        meal: mealId(0),
-        ingredient: 50,
-        weight_unit: null,
-        datetime: new Date().toISOString(),
-        amount: "150",
-      },
-    ],
-    {
-      goal_energy: 2000,
-      goal_protein: 120,
-    },
-  );
-  await login("cliente1", "123456");
-  renderAt("/");
-  await waitFor(() =>
-    expect(screen.getByTestId("kcal-left")).toHaveTextContent(
-      "Quedan 1700 kcal",
-    ),
-  );
-  expect(screen.getByText("9 / 120 g")).toBeInTheDocument();
+  wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: new Date().toISOString(), amount: '150' }], {
+    goal_energy: 2000,
+    goal_protein: 120,
+  });
+  await login('cliente1', '123456');
+  renderAt('/');
+  await waitFor(() => expect(screen.getByTestId('kcal-left')).toHaveTextContent('Quedan 1700 kcal'));
+  expect(screen.getByText('9 / 120 g')).toBeInTheDocument();
   // Without a goal, the bar shows the share of kcal instead.
   expect(screen.getByText(/^18 g · \d+ %$/)).toBeInTheDocument();
   expect(await screen.findByTestId(`logged-${today}`)).toBeInTheDocument();
   // The calendar comes after the meals.
-  const calendar = screen.getByRole("region", { name: "Calendario" });
-  const dinner = screen.getByRole("region", { name: "Cena" });
-  expect(
-    dinner.compareDocumentPosition(calendar) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+  const calendar = screen.getByRole('region', { name: 'Calendario' });
+  const dinner = screen.getByRole('region', { name: 'Cena' });
+  expect(dinner.compareDocumentPosition(calendar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it("saves a diary meal as a saved meal with its foods", async () => {
-  const calls = wger([
-    {
-      id: "a",
-      plan: PLAN,
-      meal: mealId(0),
-      ingredient: 50,
-      weight_unit: null,
-      datetime: "",
-      amount: "150",
-    },
-  ]);
-  await login("cliente1", "123456");
+  const calls = wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '', amount: '150' }]);
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/");
-  const breakfast = await screen.findByRole("region", { name: "Desayuno" });
-  await user.click(
-    await within(breakfast).findByRole("button", {
-      name: "Guardar como comida",
-    }),
-  );
-  const nameBox = within(breakfast).getByLabelText("Nombre de la comida");
+  renderAt('/');
+  const breakfast = await screen.findByRole('region', { name: 'Desayuno' });
+  await user.click(await within(breakfast).findByRole('button', { name: 'Guardar como comida' }));
+  const nameBox = within(breakfast).getByLabelText('Nombre de la comida');
   await user.clear(nameBox);
-  await user.type(nameBox, "Mi tortilla");
-  await user.click(within(breakfast).getByRole("button", { name: "Guardar" }));
-  expect(await within(breakfast).findByRole("status")).toHaveTextContent(
-    "Guardada como «Mi tortilla»",
-  );
-  expect(
-    calls.find((c) => c.method === "POST" && c.url === "/api/v2/meal/")!.body,
-  ).toEqual({ plan: SAVED, name: "Mi tortilla" });
-  expect(
-    calls.find((c) => c.method === "POST" && c.url === "/api/v2/mealitem/")!
-      .body,
-  ).toEqual({
-    meal: "sm-new",
+  await user.type(nameBox, 'Mi tortilla');
+  await user.click(within(breakfast).getByRole('button', { name: 'Guardar' }));
+  expect(await within(breakfast).findByRole('status')).toHaveTextContent('Guardada como «Mi tortilla»');
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/meal/')!.body).toEqual({ plan: SAVED, name: 'Mi tortilla' });
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/mealitem/')!.body).toEqual({
+    meal: 'sm-new',
     ingredient: 50,
     amount: 150,
     weight_unit: null,
@@ -515,506 +257,311 @@ it("saves a diary meal as a saved meal with its foods", async () => {
   });
 });
 
-it("adds a saved meal to the diary in one tap", async () => {
+it('adds a saved meal to the diary in one tap', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt(`/add/${dayString()}/${mealId(2)}`);
-  await user.click(
-    await screen.findByRole("tab", { name: "Comidas guardadas" }),
-  );
-  await user.click(
-    await screen.findByRole("button", { name: "Añadir Avena con leche" }),
-  );
-  await waitFor(() =>
-    expect(
-      calls.filter(
-        (c) => c.method === "POST" && c.url === "/api/v2/nutritiondiary/",
-      ),
-    ).toHaveLength(2),
-  );
-  const posts = calls
-    .filter((c) => c.method === "POST" && c.url === "/api/v2/nutritiondiary/")
-    .map((c) => c.body);
+  await user.click(await screen.findByRole('tab', { name: 'Comidas guardadas' }));
+  await user.click(await screen.findByRole('button', { name: 'Añadir Avena con leche' }));
+  await waitFor(() => expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')).toHaveLength(2));
+  const posts = calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/').map((c) => c.body);
   expect(posts).toMatchObject([
     { meal: mealId(2), ingredient: 50, amount: 120 },
     { meal: mealId(2), ingredient: 50, amount: 30 },
   ]);
 });
 
-it("builds a new saved meal from scratch", async () => {
+it('builds a new saved meal from scratch', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/comidas");
-  await user.click(
-    await screen.findByRole("button", { name: "+ Nueva comida" }),
-  );
-  await user.type(screen.getByLabelText("Nombre"), "Cena ligera");
-  await user.click(screen.getByRole("button", { name: "+ Añadir alimento" }));
-  await user.type(await screen.findByLabelText("Buscar alimento"), "tortilla");
-  await user.click(
-    await screen.findByRole("button", { name: /Tortilla de patatas/ }),
-  );
-  await user.clear(screen.getByLabelText("Cantidad"));
-  await user.type(screen.getByLabelText("Cantidad"), "80");
-  await user.click(screen.getByRole("button", { name: "Añadir a la comida" }));
-  expect(await screen.findByText("Total: 160 kcal")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Guardar comida" }));
-  await waitFor(() =>
-    expect(
-      calls.some((c) => c.method === "POST" && c.url === "/api/v2/mealitem/"),
-    ).toBe(true),
-  );
-  expect(
-    calls.find((c) => c.method === "POST" && c.url === "/api/v2/meal/")!.body,
-  ).toEqual({ plan: SAVED, name: "Cena ligera" });
-  expect(
-    calls.find((c) => c.method === "POST" && c.url === "/api/v2/mealitem/")!
-      .body,
-  ).toMatchObject({ ingredient: 50, amount: 80 });
+  renderAt('/comidas');
+  await user.click(await screen.findByRole('button', { name: '+ Nueva comida' }));
+  await user.type(screen.getByLabelText('Nombre'), 'Cena ligera');
+  await user.click(screen.getByRole('button', { name: '+ Añadir alimento' }));
+  await user.type(await screen.findByLabelText('Buscar alimento'), 'tortilla');
+  await user.click(await screen.findByRole('button', { name: /Tortilla de patatas/ }));
+  await user.clear(screen.getByLabelText('Cantidad'));
+  await user.type(screen.getByLabelText('Cantidad'), '80');
+  await user.click(screen.getByRole('button', { name: 'Añadir a la comida' }));
+  expect(await screen.findByText('Total: 160 kcal')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Guardar comida' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/mealitem/')).toBe(true));
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/meal/')!.body).toEqual({ plan: SAVED, name: 'Cena ligera' });
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/mealitem/')!.body).toMatchObject({ ingredient: 50, amount: 80 });
 });
 
-it("deletes a saved meal only after a second tap", async () => {
+it('deletes a saved meal only after a second tap', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/comidas");
-  await user.click(
-    await screen.findByRole("button", { name: "Borrar Avena con leche" }),
-  );
-  expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-  await user.click(screen.getByRole("button", { name: "Borrar" }));
-  await waitFor(() =>
-    expect(
-      calls.some((c) => c.method === "DELETE" && c.url === "/api/v2/meal/sm1/"),
-    ).toBe(true),
-  );
+  renderAt('/comidas');
+  await user.click(await screen.findByRole('button', { name: 'Borrar Avena con leche' }));
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  await user.click(screen.getByRole('button', { name: 'Borrar' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/meal/sm1/')).toBe(true));
 });
 
-it("shows every section in the navigation", async () => {
+it('shows every section in the navigation', async () => {
   wger();
-  await login("cliente1", "123456");
-  renderAt("/");
-  const nav = await screen.findByRole("navigation", { name: "Secciones" });
-  for (const name of [
-    "Diario",
-    "Check-In",
-    "Alimentos",
-    "Ejercicios",
-    "Informes",
-    "Medicación",
-    "Analíticas",
-    "Ajustes",
-  ])
-    expect(within(nav).getByRole("link", { name })).toBeInTheDocument();
+  await login('cliente1', '123456');
+  renderAt('/');
+  const nav = await screen.findByRole('navigation', { name: 'Secciones' });
+  for (const name of ['Diario', 'Check-In', 'Alimentos', 'Ejercicios', 'Informes', 'Medicación', 'Analíticas', 'Ajustes'])
+    expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
 });
 
-it("opens the remaining sections from «Más» on the phone bar", async () => {
+it('opens the remaining sections from «Más» on the phone bar', async () => {
   wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/");
-  const phone = await screen.findByRole("navigation", {
-    name: "Secciones (móvil)",
-  });
-  expect(within(phone).getAllByRole("link")).toHaveLength(4);
-  await user.click(
-    within(phone).getByRole("button", { name: "Más secciones" }),
-  );
-  const sheet = screen.getByRole("menu", { name: "Más secciones" });
-  await user.click(within(sheet).getByRole("link", { name: "Ajustes" }));
-  expect(
-    await screen.findByRole("button", { name: "Cerrar sesión" }),
-  ).toBeInTheDocument();
-  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  renderAt('/');
+  const phone = await screen.findByRole('navigation', { name: 'Secciones (móvil)' });
+  expect(within(phone).getAllByRole('link')).toHaveLength(4);
+  await user.click(within(phone).getByRole('button', { name: 'Más secciones' }));
+  const sheet = screen.getByRole('menu', { name: 'Más secciones' });
+  await user.click(within(sheet).getByRole('link', { name: 'Ajustes' }));
+  expect(await screen.findByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
 });
 
-it("deletes a weight after a second tap", async () => {
+it('deletes a weight after a second tap', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/checkin");
-  await user.click(
-    await screen.findByRole("button", { name: /Borrar el peso del 28 nov/ }),
-  );
-  await user.click(screen.getByRole("button", { name: "Borrar" }));
-  await waitFor(() =>
-    expect(
-      calls.some(
-        (c) => c.method === "DELETE" && c.url === "/api/v2/weightentry/w1/",
-      ),
-    ).toBe(true),
-  );
+  renderAt('/checkin');
+  await user.click(await screen.findByRole('button', { name: /Borrar el peso del 28 nov/ }));
+  await user.click(screen.getByRole('button', { name: 'Borrar' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/weightentry/w1/')).toBe(true));
 });
 
-it("saves the weight and a measurement in one check-in", async () => {
+it('saves the weight and a measurement in one check-in', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/checkin");
-  expect(
-    await screen.findByPlaceholderText(/^Último: 72,4 · 28 nov/),
-  ).toBeInTheDocument();
+  renderAt('/checkin');
+  expect(await screen.findByPlaceholderText(/^Último: 72,4 · 28 nov/)).toBeInTheDocument();
   // Weight has its own field; device metrics (steps) are not in the form.
   expect(screen.queryByLabelText(/Pasos \(/)).not.toBeInTheDocument();
-  const waist = await screen.findByLabelText("Cintura (cm)");
-  expect(waist).toHaveAttribute(
-    "placeholder",
-    expect.stringContaining("Último: 84"),
-  );
-  await user.type(screen.getByLabelText("Peso (kg)"), "72,1");
-  await user.type(waist, "83");
-  await user.click(screen.getByRole("button", { name: "Guardar check-in" }));
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "Guardado el check-in",
-  );
-  expect(
-    calls.find((c) => c.method === "POST" && c.url === "/api/v2/weightentry/")!
-      .body,
-  ).toMatchObject({ weight: 72.1 });
-  expect(
-    calls.find((c) => c.method === "POST" && c.url === "/api/v2/measurement/")!
-      .body,
-  ).toMatchObject({ category: "c-waist", value: 83 });
+  const waist = await screen.findByLabelText('Cintura (cm)');
+  expect(waist).toHaveAttribute('placeholder', expect.stringContaining('Último: 84'));
+  await user.type(screen.getByLabelText('Peso (kg)'), '72,1');
+  await user.type(waist, '83');
+  await user.click(screen.getByRole('button', { name: 'Guardar check-in' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Guardado el check-in');
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/weightentry/')!.body).toMatchObject({ weight: 72.1 });
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/measurement/')!.body).toMatchObject({ category: 'c-waist', value: 83 });
 });
 
-it("adds a new kind of measurement", async () => {
+it('adds a new kind of measurement', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/checkin");
-  await user.click(
-    await screen.findByRole("button", { name: /Añadir una medida/ }),
-  );
-  await user.type(screen.getByLabelText("Nueva medida"), "Cadera");
-  await user.click(screen.getByRole("button", { name: "Añadir" }));
+  renderAt('/checkin');
+  await user.click(await screen.findByRole('button', { name: /Añadir una medida/ }));
+  await user.type(screen.getByLabelText('Nueva medida'), 'Cadera');
+  await user.click(screen.getByRole('button', { name: 'Añadir' }));
   await waitFor(() =>
-    expect(
-      calls.find(
-        (c) => c.method === "POST" && c.url === "/api/v2/measurement-category/",
-      )?.body,
-    ).toEqual({
-      name: "Cadera",
-      unit: "cm",
-      metric_type: "custom",
+    expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/measurement-category/')?.body).toEqual({
+      name: 'Cadera',
+      unit: 'cm',
+      metric_type: 'custom',
     }),
   );
 });
 
-it("creates an unknown barcode as a new food and logs it", async () => {
+it('creates an unknown barcode as a new food and logs it', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt(`/add/${dayString()}/${mealId(0)}`);
-  await screen.findByRole("heading", { name: "Añadir a Desayuno" });
-  await user.type(screen.getByLabelText("Código de barras"), "8400000000017");
-  await user.click(screen.getByRole("button", { name: "Buscar" }));
-  await user.click(
-    await screen.findByRole("button", {
-      name: "+ Crear alimento con este código",
-    }),
-  );
-  const form = screen.getByRole("form", { name: "Nuevo alimento" });
-  expect(within(form).getByLabelText("Código de barras")).toHaveValue(
-    "8400000000017",
-  );
-  await user.type(within(form).getByLabelText("Nombre"), "Pan integral");
-  await user.type(within(form).getByLabelText("Calorías (kcal)"), "250");
-  await user.type(within(form).getByLabelText("Proteínas (g)"), "9,5");
-  await user.type(within(form).getByLabelText("Hidratos (g)"), "41");
-  await user.type(within(form).getByLabelText("Grasas (g)"), "3");
-  await user.click(
-    within(form).getByRole("button", { name: "Guardar alimento" }),
-  );
+  await screen.findByRole('heading', { name: 'Añadir a Desayuno' });
+  await user.type(screen.getByLabelText('Código de barras'), '8400000000017');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  await user.click(await screen.findByRole('button', { name: '+ Crear alimento con este código' }));
+  const form = screen.getByRole('form', { name: 'Nuevo alimento' });
+  expect(within(form).getByLabelText('Código de barras')).toHaveValue('8400000000017');
+  await user.type(within(form).getByLabelText('Nombre'), 'Pan integral');
+  await user.type(within(form).getByLabelText('Calorías (kcal)'), '250');
+  await user.type(within(form).getByLabelText('Proteínas (g)'), '9,5');
+  await user.type(within(form).getByLabelText('Hidratos (g)'), '41');
+  await user.type(within(form).getByLabelText('Grasas (g)'), '3');
+  await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
   // Straight to the amount, then into the meal.
-  await user.click(
-    await screen.findByRole("button", { name: "Añadir a Desayuno" }),
-  );
-  await waitFor(() =>
-    expect(
-      calls.some(
-        (c) => c.method === "POST" && c.url === "/api/v2/nutritiondiary/",
-      ),
-    ).toBe(true),
-  );
-  expect(
-    calls.find((c) => c.method === "POST" && c.url === "/api/v2/ingredient/")!
-      .body,
-  ).toEqual({
-    name: "Pan integral",
-    code: "8400000000017",
+  await user.click(await screen.findByRole('button', { name: 'Añadir a Desayuno' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')).toBe(true));
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/ingredient/')!.body).toEqual({
+    name: 'Pan integral',
+    code: '8400000000017',
     language: 4,
     energy: 250,
     protein: 9.5,
     carbohydrates: 41,
     fat: 3,
   });
-  expect(
-    calls.find(
-      (c) => c.method === "POST" && c.url === "/api/v2/nutritiondiary/",
-    )!.body,
-  ).toMatchObject({ ingredient: 77, amount: 100 });
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')!.body).toMatchObject({ ingredient: 77, amount: 100 });
 });
 
-it("checks a new food before sending it", async () => {
+it('checks a new food before sending it', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/alimentos");
-  await user.click(
-    await screen.findByRole("button", { name: "+ Nuevo alimento" }),
-  );
-  const form = screen.getByRole("form", { name: "Nuevo alimento" });
-  await user.type(within(form).getByLabelText("Nombre"), "Aceite");
-  await user.type(within(form).getByLabelText("Calorías (kcal)"), "900");
-  await user.type(within(form).getByLabelText("Proteínas (g)"), "0");
-  await user.type(within(form).getByLabelText("Hidratos (g)"), "0");
-  await user.type(within(form).getByLabelText("Grasas (g)"), "100");
-  await user.type(within(form).getByLabelText("de ellas saturadas (g)"), "120");
-  await user.click(
-    within(form).getByRole("button", { name: "Guardar alimento" }),
-  );
-  expect(within(form).getByRole("alert")).toHaveTextContent(
-    "de ellas saturadas (g): no puede pasar de 100 g.",
-  );
-  expect(calls.some((c) => c.url === "/api/v2/ingredient/")).toBe(false);
-  await user.clear(within(form).getByLabelText("de ellas saturadas (g)"));
-  await user.type(within(form).getByLabelText("de ellas saturadas (g)"), "14");
-  await user.click(
-    within(form).getByRole("button", { name: "Guardar alimento" }),
-  );
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "Guardado «Aceite»",
-  );
+  renderAt('/alimentos');
+  await user.click(await screen.findByRole('button', { name: '+ Nuevo alimento' }));
+  const form = screen.getByRole('form', { name: 'Nuevo alimento' });
+  await user.type(within(form).getByLabelText('Nombre'), 'Aceite');
+  await user.type(within(form).getByLabelText('Calorías (kcal)'), '900');
+  await user.type(within(form).getByLabelText('Proteínas (g)'), '0');
+  await user.type(within(form).getByLabelText('Hidratos (g)'), '0');
+  await user.type(within(form).getByLabelText('Grasas (g)'), '100');
+  await user.type(within(form).getByLabelText('de ellas saturadas (g)'), '120');
+  await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
+  expect(within(form).getByRole('alert')).toHaveTextContent('de ellas saturadas (g): no puede pasar de 100 g.');
+  expect(calls.some((c) => c.url === '/api/v2/ingredient/')).toBe(false);
+  await user.clear(within(form).getByLabelText('de ellas saturadas (g)'));
+  await user.type(within(form).getByLabelText('de ellas saturadas (g)'), '14');
+  await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Guardado «Aceite»');
 });
 
-it("scans a food into the library from Alimentos, without logging it", async () => {
+it('scans a food into the library from Alimentos, without logging it', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/alimentos");
-  await user.type(
-    await screen.findByLabelText("Código de barras"),
-    "8480000107206",
-  );
-  await user.click(screen.getByRole("button", { name: "Buscar" }));
-  expect(await screen.findByRole("status")).toHaveTextContent(
-    "«Tortilla de patatas» (Mercadona) ya está en la biblioteca: 200 kcal/100 g",
-  );
+  renderAt('/alimentos');
+  await user.type(await screen.findByLabelText('Código de barras'), '8480000107206');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('«Tortilla de patatas» (Mercadona) ya está en la biblioteca: 200 kcal/100 g');
   // Nothing is logged: the food only goes to the user's own list.
   await waitFor(() =>
-    expect(
-      calls
-        .filter((c) => c.method === "POST" && !c.url.startsWith("/allauth/"))
-        .map((c) => [c.url, c.body]),
-    ).toEqual([["/api/v2/my-food/", { ingredient: 50, origin: "scanned" }]]),
+    expect(calls.filter((c) => c.method === 'POST' && !c.url.startsWith('/allauth/')).map((c) => [c.url, c.body])).toEqual([
+      ['/api/v2/my-food/', { ingredient: 50, origin: 'scanned' }],
+    ]),
   );
 
   // Unknown: create it with the code already in place.
-  await user.clear(screen.getByLabelText("Código de barras"));
-  await user.type(screen.getByLabelText("Código de barras"), "8400000000017");
-  await user.click(screen.getByRole("button", { name: "Buscar" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "No encontramos el código 8400000000017",
-  );
+  await user.clear(screen.getByLabelText('Código de barras'));
+  await user.type(screen.getByLabelText('Código de barras'), '8400000000017');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos el código 8400000000017');
   // The note of the previous product goes away with a new lookup.
-  expect(
-    screen.queryByText(/ya está en la biblioteca/),
-  ).not.toBeInTheDocument();
-  await user.click(
-    screen.getByRole("button", { name: "+ Crear alimento con este código" }),
-  );
-  const form = screen.getByRole("form", { name: "Nuevo alimento" });
-  expect(within(form).getByLabelText("Código de barras")).toHaveValue(
-    "8400000000017",
-  );
+  expect(screen.queryByText(/ya está en la biblioteca/)).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '+ Crear alimento con este código' }));
+  const form = screen.getByRole('form', { name: 'Nuevo alimento' });
+  expect(within(form).getByLabelText('Código de barras')).toHaveValue('8400000000017');
 });
 
-it("says so when the server does not allow new foods", async () => {
+it('says so when the server does not allow new foods', async () => {
   wger();
   ingredientPostStatus = 405;
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/alimentos");
-  await user.click(
-    await screen.findByRole("button", { name: "+ Nuevo alimento" }),
-  );
-  const form = screen.getByRole("form", { name: "Nuevo alimento" });
-  await user.type(within(form).getByLabelText("Nombre"), "Queso fresco");
-  for (const [label, v] of [
-    ["Calorías (kcal)", "98"],
-    ["Proteínas (g)", "11"],
-    ["Hidratos (g)", "3"],
-    ["Grasas (g)", "4"],
-  ])
+  renderAt('/alimentos');
+  await user.click(await screen.findByRole('button', { name: '+ Nuevo alimento' }));
+  const form = screen.getByRole('form', { name: 'Nuevo alimento' });
+  await user.type(within(form).getByLabelText('Nombre'), 'Queso fresco');
+  for (const [label, v] of [['Calorías (kcal)', '98'], ['Proteínas (g)', '11'], ['Hidratos (g)', '3'], ['Grasas (g)', '4']])
     await user.type(within(form).getByLabelText(label), v);
-  await user.click(
-    within(form).getByRole("button", { name: "Guardar alimento" }),
-  );
-  expect(await within(form).findByRole("alert")).toHaveTextContent(
-    "no tiene activado crear alimentos",
-  );
+  await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
+  expect(await within(form).findByRole('alert')).toHaveTextContent('no tiene activado crear alimentos');
 });
 
-it("says so when the food search fails and can retry", async () => {
+it('says so when the food search fails and can retry', async () => {
   let fail = true;
   wger();
-  const base = (
-    fetch as unknown as {
-      getMockImplementation: () => (
-        i: string,
-        init?: RequestInit,
-      ) => Promise<Response>;
-    }
-  ).getMockImplementation();
+  const base = (fetch as unknown as { getMockImplementation: () => (i: string, init?: RequestInit) => Promise<Response> }).getMockImplementation();
   vi.stubGlobal(
-    "fetch",
+    'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
-      if (fail && input.includes("name__search"))
-        return new Response("{}", { status: 504 });
+      if (fail && input.includes('name__search')) return new Response('{}', { status: 504 });
       return base(input, init);
     }),
   );
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt(`/add/${dayString()}/${mealId(0)}`);
-  await user.type(await screen.findByLabelText("Buscar alimento"), "clara");
-  expect(
-    await screen.findByRole("alert", {}, { timeout: 3000 }),
-  ).toHaveTextContent("La búsqueda falló");
+  await user.type(await screen.findByLabelText('Buscar alimento'), 'clara');
+  expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent('La búsqueda falló');
   fail = false;
-  await user.click(screen.getByRole("button", { name: "Reintentar" }));
-  expect(
-    await screen.findByText("Mercadona · 200 kcal/100 g"),
-  ).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('Mercadona · 200 kcal/100 g')).toBeInTheDocument();
 });
 
-it("lists my own foods with their values per 100 g, filters them and pages through them", async () => {
+it('lists my own foods with their values per 100 g, filters them and pages through them', async () => {
   myFoods = [
-    food(1, "created", {
-      name: "Queso fresco",
-      brand: "Burgos",
-      energy: 98,
-      protein: "11",
-      carbohydrates: "3",
-      carbohydrates_sugar: "3",
-      fat: "4",
-      fat_saturated: "2.5",
-      fiber: null,
-      sodium: "0.4",
-    }),
-    food(2, "scanned", {
-      name: "Tortilla de patatas",
-      brand: "Mercadona",
-      thumbnails: { small: "http://img/s.jpg", medium: "http://img/m.jpg" },
-    }),
-    ...Array.from({ length: 10 }, (_, i) =>
-      food(10 + i, "logged", { name: `Fruta ${i + 1}` }),
-    ),
+    food(1, 'created', { name: 'Queso fresco', brand: 'Burgos', energy: 98, protein: '11', carbohydrates: '3', carbohydrates_sugar: '3', fat: '4', fat_saturated: '2.5', fiber: null, sodium: '0.4' }),
+    food(2, 'scanned', { name: 'Tortilla de patatas', brand: 'Mercadona', thumbnails: { small: 'http://img/s.jpg', medium: 'http://img/m.jpg' } }),
+    ...Array.from({ length: 10 }, (_, i) => food(10 + i, 'logged', { name: `Fruta ${i + 1}` })),
   ];
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/alimentos");
-  const list = await screen.findByRole("region", { name: "Mis alimentos" });
-  const queso = await within(list).findByRole("row", { name: /Queso fresco/ });
-  expect(within(queso).getByText("Burgos")).toBeInTheDocument();
-  expect(within(queso).getByText("Creado")).toBeInTheDocument();
+  renderAt('/alimentos');
+  const list = await screen.findByRole('region', { name: 'Mis alimentos' });
+  const queso = await within(list).findByRole('row', { name: /Queso fresco/ });
+  expect(within(queso).getByText('Burgos')).toBeInTheDocument();
+  expect(within(queso).getByText('Creado')).toBeInTheDocument();
   // kcal, proteínas, hidratos, azúcares, grasas, saturadas, fibra, sal (sodio × 2,5)
-  expect(
-    within(queso)
-      .getAllByRole("cell")
-      .slice(1, 9)
-      .map((c) => c.textContent?.replace(/^\D+(?=\d|—)/, "")),
-  ).toEqual(["98", "11", "3", "3", "4", "2,5", "—", "1"]);
-  expect(within(list).getByText("1–10 de 12")).toBeInTheDocument();
+  expect(within(queso).getAllByRole('cell').slice(1, 9).map((c) => c.textContent)).toEqual(['98', '11', '3', '3', '4', '2,5', '—', '1']);
+  expect(within(list).getByText('1–10 de 12')).toBeInTheDocument();
 
-  await user.click(
-    within(list).getByRole("button", { name: "Página siguiente" }),
-  );
-  expect(await within(list).findByText("11–12 de 12")).toBeInTheDocument();
-  expect(
-    calls.some(
-      (c) =>
-        c.url.startsWith("/api/v2/my-food/") && c.url.includes("offset=10"),
-    ),
-  ).toBe(true);
+  await user.click(within(list).getByRole('button', { name: 'Página siguiente' }));
+  expect(await within(list).findByText('11–12 de 12')).toBeInTheDocument();
+  expect(calls.some((c) => c.url.startsWith('/api/v2/my-food/') && c.url.includes('offset=10'))).toBe(true);
 
-  await user.selectOptions(within(list).getByLabelText("Mostrar"), "scanned");
-  expect(await within(list).findByText("1–1 de 1")).toBeInTheDocument();
-  expect(
-    within(list)
-      .getByRole("row", { name: /Tortilla de patatas/ })
-      .querySelector("img"),
-  ).toHaveAttribute("src", "http://img/s.jpg");
+  await user.selectOptions(within(list).getByLabelText('Mostrar'), 'scanned');
+  expect(await within(list).findByText('1–1 de 1')).toBeInTheDocument();
+  expect(within(list).getByRole('row', { name: /Tortilla de patatas/ }).querySelector('img')).toHaveAttribute('src', 'http://img/s.jpg');
 
-  await user.selectOptions(within(list).getByLabelText("Mostrar"), "");
-  await user.type(
-    within(list).getByLabelText("Buscar en mis alimentos"),
-    "zzz",
-  );
-  expect(
-    await within(list).findByText("Ningún alimento coincide con la búsqueda."),
-  ).toBeInTheDocument();
+  await user.selectOptions(within(list).getByLabelText('Mostrar'), '');
+  await user.type(within(list).getByLabelText('Buscar en mis alimentos'), 'zzz');
+  expect(await within(list).findByText('Ningún alimento coincide con la búsqueda.')).toBeInTheDocument();
 });
 
-it("takes a food off my list from its menu", async () => {
-  myFoods = [food(1, "logged", { name: "Plátano" })];
+it('takes a food off my list from its menu', async () => {
+  myFoods = [food(1, 'logged', { name: 'Plátano' })];
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/alimentos");
-  await user.click(
-    await screen.findByRole("button", { name: "Opciones de Plátano" }),
-  );
-  await user.click(
-    screen.getByRole("menuitem", { name: "Quitar de mis alimentos" }),
-  );
-  await waitFor(() =>
-    expect(
-      calls.some(
-        (c) => c.method === "DELETE" && c.url === "/api/v2/my-food/1/",
-      ),
-    ).toBe(true),
-  );
+  renderAt('/alimentos');
+  await user.click(await screen.findByRole('button', { name: 'Opciones de Plátano' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Quitar de mis alimentos' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/my-food/1/')).toBe(true));
 });
 
-it("says how my list fills up while it is empty", async () => {
+it('says how my list fills up while it is empty', async () => {
   wger();
-  await login("cliente1", "123456");
-  renderAt("/alimentos");
-  expect(
-    await screen.findByText(
-      /Los que crees, escanees o apuntes en el Diario aparecerán en esta lista/,
-    ),
-  ).toBeInTheDocument();
+  await login('cliente1', '123456');
+  renderAt('/alimentos');
+  expect(await screen.findByText(/Los que crees, escanees o apuntes en el Diario aparecerán en esta lista/)).toBeInTheDocument();
 });
 
-it("adds the foods I create and the ones I log to my list", async () => {
+it('adds the foods I create and the ones I log to my list', async () => {
   const calls = wger();
-  await login("cliente1", "123456");
+  await login('cliente1', '123456');
   const user = userEvent.setup();
-  renderAt("/alimentos");
-  await user.click(
-    await screen.findByRole("button", { name: "+ Nuevo alimento" }),
-  );
-  const form = screen.getByRole("form", { name: "Nuevo alimento" });
-  await user.type(within(form).getByLabelText("Nombre"), "Queso fresco");
-  for (const [label, v] of [
-    ["Calorías (kcal)", "98"],
-    ["Proteínas (g)", "11"],
-    ["Hidratos (g)", "3"],
-    ["Grasas (g)", "4"],
-  ])
+  renderAt('/alimentos');
+  await user.click(await screen.findByRole('button', { name: '+ Nuevo alimento' }));
+  const form = screen.getByRole('form', { name: 'Nuevo alimento' });
+  await user.type(within(form).getByLabelText('Nombre'), 'Queso fresco');
+  for (const [label, v] of [['Calorías (kcal)', '98'], ['Proteínas (g)', '11'], ['Hidratos (g)', '3'], ['Grasas (g)', '4']])
     await user.type(within(form).getByLabelText(label), v);
-  await user.click(
-    within(form).getByRole("button", { name: "Guardar alimento" }),
-  );
-  await waitFor(() =>
-    expect(
-      calls.find((c) => c.method === "POST" && c.url === "/api/v2/my-food/")
-        ?.body,
-    ).toEqual({ ingredient: 77, origin: "created" }),
-  );
+  await user.click(within(form).getByRole('button', { name: 'Guardar alimento' }));
+  await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/my-food/')?.body).toEqual({ ingredient: 77, origin: 'created' }));
+});
+
+it('labels the foods that came from a client and filters them', async () => {
+  myFoods = [food(1, 'logged', { name: 'Plátano' }), { ...food(2, 'scanned', { name: 'Kéfir' }), added_by_name: 'Ana López' }];
+  const calls = wger();
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/alimentos');
+  const list = await screen.findByRole('region', { name: 'Mis alimentos' });
+  const kefir = await within(list).findByRole('row', { name: /Kéfir/ });
+  expect(within(kefir).getByText('Añadido por Ana López')).toBeInTheDocument();
+  await user.selectOptions(within(list).getByLabelText('Mostrar'), 'shared');
+  expect(await within(list).findByText('1–1 de 1')).toBeInTheDocument();
+  expect(within(list).queryByText('Plátano')).not.toBeInTheDocument();
+  expect(calls.some((c) => c.url.startsWith('/api/v2/my-food/') && c.url.includes('shared=true'))).toBe(true);
 });

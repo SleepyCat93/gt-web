@@ -9,12 +9,17 @@ export interface MyFood {
   ingredient: number;
   origin: FoodOrigin;
   added: string;
+  /** The client or trainer this food came from; null for the user's own. */
+  added_by?: number | null;
+  added_by_name?: string | null;
   ingredient_info: Ingredient;
 }
 
 export interface MyFoodQuery {
   search?: string;
   origin?: FoodOrigin | '';
+  /** true: only foods from a trainer or client; false: only the user's own. */
+  shared?: boolean;
   limit: number;
   offset: number;
 }
@@ -24,9 +29,13 @@ export interface MyFoodQuery {
  * without this list (it answers 404).
  */
 export async function listMyFoods(q: MyFoodQuery): Promise<Page<MyFood> | null> {
-  const params = new URLSearchParams({ limit: String(q.limit), offset: String(q.offset) });
+  const params = new URLSearchParams({
+    limit: String(q.limit),
+    offset: String(q.offset),
+  });
   if (q.search?.trim()) params.set('search', q.search.trim());
   if (q.origin) params.set('origin', q.origin);
+  if (q.shared !== undefined) params.set('shared', String(q.shared));
   try {
     return await api<Page<MyFood>>(`/api/v2/my-food/?${params}`);
   } catch (e) {
@@ -37,7 +46,10 @@ export async function listMyFoods(q: MyFoodQuery): Promise<Page<MyFood> | null> 
 
 /** Add a food to the user's list; adding it again is harmless. */
 export function addToMyFoods(ingredient: number, origin: FoodOrigin): Promise<MyFood> {
-  return api<MyFood>('/api/v2/my-food/', { method: 'POST', body: JSON.stringify({ ingredient, origin }) });
+  return api<MyFood>('/api/v2/my-food/', {
+    method: 'POST',
+    body: JSON.stringify({ ingredient, origin }),
+  });
 }
 
 /**

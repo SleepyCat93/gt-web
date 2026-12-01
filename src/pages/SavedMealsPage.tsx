@@ -1,72 +1,59 @@
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  createSavedMeal,
-  deleteSavedMeal,
-  type FoodPortion,
-  type Ingredient,
-  type SavedMeal,
-} from "../api/nutrition";
-import { deleteDiet, listAssigned, weekdaysText } from "../api/diets";
-import { rememberFood } from "../api/library";
-import { dayRange, dayString } from "../lib/date";
-import { useQuery } from "@tanstack/react-query";
-import { keys, useIngredients, useSavedMeals } from "../hooks";
-import FoodPicker from "../components/FoodPicker";
-import AmountForm from "../components/AmountForm";
-import IngredientForm from "../components/IngredientForm";
-import BarcodeLookup from "../components/BarcodeLookup";
-import MyFoods, { g100 } from "../components/MyFoods";
-import { grams, itemTotals, sum } from "../lib/nutrients";
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { createSavedMeal, deleteSavedMeal, type FoodPortion, type Ingredient, type SavedMeal } from '../api/nutrition';
+import { deleteDiet, listAssigned, weekdaysText } from '../api/diets';
+import { rememberFood } from '../api/library';
+import { dayRange, dayString } from '../lib/date';
+import { useQuery } from '@tanstack/react-query';
+import { keys, useIngredients, useSavedMeals } from '../hooks';
+import FoodPicker from '../components/FoodPicker';
+import AmountForm from '../components/AmountForm';
+import IngredientForm from '../components/IngredientForm';
+import BarcodeLookup from '../components/BarcodeLookup';
+import MyFoods, { g100 } from '../components/MyFoods';
+import { grams, itemTotals, sum } from '../lib/nutrients';
 
 interface Draft extends FoodPortion {
   ingredient: Ingredient;
 }
 
 /** «3 alimentos: avena, leche, plátano». */
-function savedMealFoods(
-  meal: SavedMeal,
-  ingredients: Map<number, Ingredient>,
-): string {
-  const names = meal.items.map(
-    (i) => ingredients.get(i.ingredient)?.name ?? "…",
-  );
-  return `${meal.items.length} alimento${meal.items.length === 1 ? "" : "s"}: ${names.join(", ")}`;
+function savedMealFoods(meal: SavedMeal, ingredients: Map<number, Ingredient>): string {
+  const names = meal.items.map((i) => ingredients.get(i.ingredient)?.name ?? '…');
+  return `${meal.items.length} alimento${meal.items.length === 1 ? '' : 's'}: ${names.join(', ')}`;
 }
 
-type DietStatus = "next" | "now" | "past";
+type DietStatus = 'next' | 'now' | 'past';
 const STATUS: Record<DietStatus, string> = {
-  next: "Próxima",
-  now: "En curso",
-  past: "Terminada",
+  next: 'Próxima',
+  now: 'En curso',
+  past: 'Terminada',
 };
 
 function dietStatus(start: string | null, end: string | null): DietStatus {
   const today = dayString();
-  if (start && today < start) return "next";
-  if (end && today > end) return "past";
-  return "now";
+  if (start && today < start) return 'next';
+  if (end && today > end) return 'past';
+  return 'now';
 }
 
 /** List saved meals and build a new one: name, then add foods one by one. */
 export default function SavedMealsPage() {
   const qc = useQueryClient();
   const saved = useSavedMeals();
-  const ingredients = useIngredients(
-    (saved.data ?? []).flatMap((m) => m.items.map((i) => i.ingredient)),
-  );
+  const ingredients = useIngredients((saved.data ?? []).flatMap((m) => m.items.map((i) => i.ingredient)));
   const assigned = useQuery({
-    queryKey: ["assigned-diets"],
+    queryKey: ['assigned-diets'],
     queryFn: () => listAssigned(),
   });
   const removeDiet = useMutation({
     mutationFn: deleteDiet,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["assigned-diets"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['assigned-diets'] }),
   });
   const [confirmingDiet, setConfirmingDiet] = useState<string | null>(null);
 
   const [building, setBuilding] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState('');
   const [foods, setFoods] = useState<Draft[]>([]);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<Ingredient | null>(null);
@@ -78,7 +65,7 @@ export default function SavedMealsPage() {
 
   const reset = () => {
     setBuilding(false);
-    setName("");
+    setName('');
     setFoods([]);
   };
   const create = useMutation({
@@ -111,11 +98,7 @@ export default function SavedMealsPage() {
     return (
       <>
         <header className="topbar">
-          <button
-            className="ghost"
-            onClick={() => setPicking(false)}
-            aria-label="Volver"
-          >
+          <button className="ghost" onClick={() => setPicking(false)} aria-label="Volver">
             ‹
           </button>
           <h1 className="day">Añadir alimento</h1>
@@ -125,14 +108,7 @@ export default function SavedMealsPage() {
     );
   }
 
-  const draftKcal = sum(
-    foods.map((f) =>
-      itemTotals(
-        { amount: f.amount, weight_unit: f.weightUnitId },
-        f.ingredient,
-      ),
-    ),
-  ).energy;
+  const draftKcal = sum(foods.map((f) => itemTotals({ amount: f.amount, weight_unit: f.weightUnitId }, f.ingredient))).energy;
 
   return (
     <div className="wide">
@@ -146,9 +122,7 @@ export default function SavedMealsPage() {
             code={newFood}
             onCreated={(ing) => {
               setNewFood(null);
-              setFoodNote(
-                `Guardado «${ing.name}». Ya lo puedes buscar al añadir comida.`,
-              );
+              setFoodNote(`Guardado «${ing.name}». Ya lo puedes buscar al añadir comida.`);
             }}
             onCancel={() => setNewFood(null)}
           />
@@ -158,12 +132,10 @@ export default function SavedMealsPage() {
               hint="Escanea un producto para guardarlo en la biblioteca sin apuntarlo en el diario."
               onFound={(ing) => {
                 setFoodNote(null);
-                void rememberFood(ing.id, "scanned").then(() =>
-                  qc.invalidateQueries({ queryKey: keys.myFoods }),
-                );
+                void rememberFood(ing.id, 'scanned').then(() => qc.invalidateQueries({ queryKey: keys.myFoods }));
               }}
               foundNote={(ing) =>
-                `«${ing.name}»${ing.brand ? ` (${ing.brand})` : ""} ya está en la biblioteca: ${Math.round(Number(ing.energy))} kcal/100 g. Ya lo puedes buscar al añadir comida.`
+                `«${ing.name}»${ing.brand ? ` (${ing.brand})` : ''} ya está en la biblioteca: ${Math.round(Number(ing.energy))} kcal/100 g. Ya lo puedes buscar al añadir comida.`
               }
               onCreate={(code) => {
                 setFoodNote(null);
@@ -175,7 +147,7 @@ export default function SavedMealsPage() {
                 className="add"
                 onClick={() => {
                   setFoodNote(null);
-                  setNewFood("");
+                  setNewFood('');
                 }}
               >
                 + Nuevo alimento
@@ -198,11 +170,7 @@ export default function SavedMealsPage() {
         <section className="card" aria-label="Nueva comida">
           <label>
             Nombre
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="p. ej. Desayuno de avena"
-            />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="p. ej. Desayuno de avena" />
           </label>
           <ul className="results">
             {foods.map((f, i) => (
@@ -210,22 +178,9 @@ export default function SavedMealsPage() {
                 <span>
                   {f.ingredient.name}
                   <span className="muted small">
-                    {" "}
-                    ·{" "}
-                    {Math.round(
-                      grams(
-                        { amount: f.amount, weight_unit: f.weightUnitId },
-                        f.ingredient,
-                      ),
-                    )}{" "}
-                    g ·{" "}
-                    {Math.round(
-                      itemTotals(
-                        { amount: f.amount, weight_unit: f.weightUnitId },
-                        f.ingredient,
-                      ).energy,
-                    )}{" "}
-                    kcal
+                    {' '}
+                    · {Math.round(grams({ amount: f.amount, weight_unit: f.weightUnitId }, f.ingredient))} g ·{' '}
+                    {Math.round(itemTotals({ amount: f.amount, weight_unit: f.weightUnitId }, f.ingredient).energy)} kcal
                   </span>
                 </span>
                 <button
@@ -243,10 +198,7 @@ export default function SavedMealsPage() {
           </button>
           <p className="muted">Total: {Math.round(draftKcal)} kcal</p>
           <div className="row">
-            <button
-              onClick={() => create.mutate()}
-              disabled={!name.trim() || foods.length === 0 || create.isPending}
-            >
+            <button onClick={() => create.mutate()} disabled={!name.trim() || foods.length === 0 || create.isPending}>
               Guardar comida
             </button>
             <button className="ghost" onClick={reset}>
@@ -262,9 +214,7 @@ export default function SavedMealsPage() {
       )}
 
       <section className="card datacard" aria-label="Comidas guardadas">
-        {saved.data?.length === 0 && (
-          <p className="muted">Aún no hay comidas guardadas.</p>
-        )}
+        {saved.data?.length === 0 && <p className="muted">Aún no hay comidas guardadas.</p>}
         {(saved.data?.length ?? 0) > 0 && (
           <table className="datatable meals">
             <thead>
@@ -289,19 +239,13 @@ export default function SavedMealsPage() {
             </thead>
             <tbody>
               {saved.data!.map((s) => {
-                const t = sum(
-                  s.items.map((i) =>
-                    itemTotals(i, ingredients.get(i.ingredient)),
-                  ),
-                );
+                const t = sum(s.items.map((i) => itemTotals(i, ingredients.get(i.ingredient))));
                 return (
                   <tr key={s.id}>
                     <td className="food">
                       <span>
                         <strong>{s.name}</strong>
-                        <span className="muted sub">
-                          {savedMealFoods(s, ingredients)}
-                        </span>
+                        <span className="muted sub">{savedMealFoods(s, ingredients)}</span>
                       </span>
                     </td>
                     <td className="num" data-label="kcal">
@@ -319,26 +263,15 @@ export default function SavedMealsPage() {
                     <td className="actions">
                       {confirming === s.id ? (
                         <span className="row">
-                          <button
-                            className="small danger"
-                            onClick={() => remove.mutate(s.id)}
-                            disabled={remove.isPending}
-                          >
+                          <button className="small danger" onClick={() => remove.mutate(s.id)} disabled={remove.isPending}>
                             Borrar
                           </button>
-                          <button
-                            className="ghost small"
-                            onClick={() => setConfirming(null)}
-                          >
+                          <button className="ghost small" onClick={() => setConfirming(null)}>
                             No
                           </button>
                         </span>
                       ) : (
-                        <button
-                          className="ghost small"
-                          aria-label={`Borrar ${s.name}`}
-                          onClick={() => setConfirming(s.id)}
-                        >
+                        <button className="ghost small" aria-label={`Borrar ${s.name}`} onClick={() => setConfirming(s.id)}>
                           ✕
                         </button>
                       )}
@@ -375,46 +308,27 @@ export default function SavedMealsPage() {
                       <span>
                         <strong>{d.name}</strong>
                         <span className="tags">
-                          <span
-                            className={`pill status-${dietStatus(d.start, d.end)}`}
-                          >
-                            {STATUS[dietStatus(d.start, d.end)]}
-                          </span>
+                          <span className={`pill status-${dietStatus(d.start, d.end)}`}>{STATUS[dietStatus(d.start, d.end)]}</span>
                         </span>
                       </span>
                     </td>
-                    <td data-label="Fechas">
-                      {dayRange(d.start ?? "", d.end ?? "")}
-                    </td>
-                    <td data-label="Días">
-                      {d.weekdays ? weekdaysText(d.weekdays) : "Todos"}
-                    </td>
+                    <td data-label="Fechas">{dayRange(d.start ?? '', d.end ?? '')}</td>
+                    <td data-label="Días">{d.weekdays ? weekdaysText(d.weekdays) : 'Todos'}</td>
                     <td className="num" data-label="Comidas">
                       {d.meals.length}
                     </td>
                     <td className="actions">
                       {confirmingDiet === d.id ? (
                         <span className="row">
-                          <button
-                            className="small danger"
-                            onClick={() => removeDiet.mutate(d.id)}
-                            disabled={removeDiet.isPending}
-                          >
+                          <button className="small danger" onClick={() => removeDiet.mutate(d.id)} disabled={removeDiet.isPending}>
                             Quitar
                           </button>
-                          <button
-                            className="ghost small"
-                            onClick={() => setConfirmingDiet(null)}
-                          >
+                          <button className="ghost small" onClick={() => setConfirmingDiet(null)}>
                             No
                           </button>
                         </span>
                       ) : (
-                        <button
-                          className="ghost small"
-                          aria-label={`Quitar la dieta ${d.name}`}
-                          onClick={() => setConfirmingDiet(d.id)}
-                        >
+                        <button className="ghost small" aria-label={`Quitar la dieta ${d.name}`} onClick={() => setConfirmingDiet(d.id)}>
                           ✕
                         </button>
                       )}
@@ -423,10 +337,7 @@ export default function SavedMealsPage() {
                 ))}
               </tbody>
             </table>
-            <p className="muted small">
-              Cada día de la dieta la verás en el Diario para marcar lo que
-              comes.
-            </p>
+            <p className="muted small">Cada día de la dieta la verás en el Diario para marcar lo que comes.</p>
           </section>
         </>
       )}
