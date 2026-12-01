@@ -15,7 +15,10 @@ export default function DietOfDay({
   logs,
   ingredients,
   onChanged,
+  goal = null,
 }: {
+  /** The day's kcal goal, to warn when the diet is far from it. */
+  goal?: number | null;
   diet: Diet;
   day: string;
   logs: LogItem[];
@@ -37,6 +40,12 @@ export default function DietOfDay({
           {done}/{diet.meals.length} · {Math.round(planned)} kcal
         </span>
       </div>
+      {goal && planned && Math.abs(planned - goal) / goal > 0.1 && (
+        <p className="notice small" role="note">
+          Esta dieta suma {Math.round(planned)} kcal y tu objetivo del día es {Math.round(goal)} kcal. Coméntalo con tu entrenador si no
+          cuadra.
+        </p>
+      )}
       <ul className="results">
         {diet.meals.map((m) => {
           const mine = logs.filter((l) => l.meal === m.id);
@@ -45,6 +54,7 @@ export default function DietOfDay({
             <li key={m.id} className={`draft${eaten ? ' eaten' : ''}`}>
               <span>
                 <strong>{m.name}</strong> <span className="muted small">{m.time?.slice(0, 5)}</span>
+                {eaten && <span className="pill status-now gap">✓ Hecha</span>}
                 <br />
                 <span className="muted small">{savedMealSummary(m, ingredients)}</span>
               </span>

@@ -141,6 +141,7 @@ export default function DiaryPage() {
           logs={dietItems.filter((l) => l.plan === d.id)}
           ingredients={ingredients}
           onChanged={() => qc.invalidateQueries({ queryKey: ['diet-logs', day] })}
+          goal={goals?.energy ?? null}
         />
       ))}
 

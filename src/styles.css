@@ -113,7 +113,7 @@ button.danger { background: var(--error); color: #fff; }
 .plan .error { grid-column: 1 / -1; }
 .picker { border-top: 1px solid var(--border); padding-top: 8px; }
 .diet { border-color: var(--accent); }
-.draft.eaten strong { text-decoration: line-through; color: var(--muted); }
+.draft.eaten { background: color-mix(in srgb, var(--ok) 8%, transparent); }
 button.check { min-width: 40px; font-size: 1rem; }
 button.check.on { background: var(--ok); color: #fff; }
 .assign { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
@@ -304,3 +304,10 @@ li.dose select { width: auto; }
 .grid2 > * { min-width: 0; }
 .grid2 input, .grid2 select { width: 100%; box-sizing: border-box; min-width: 0; }
 li.dose .row { flex-wrap: wrap; }
+@media (max-width: 700px) {
+  /* Foods: all eight values on one line under the name */
+  .datatable.foods tr { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px 4px; padding: 8px 0; }
+  .datatable.foods td.num { font-size: 0.8rem; }
+  .datatable.foods td[data-label]::before { font-size: 0.6rem; }
+  .datatable.foods .thumb { width: 32px; height: 32px; }
+}
