@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logout } from '../api/auth';
 import CycleSettingsCard from '../components/CycleSettingsCard';
+import HealthConnectCard from '../components/HealthConnect';
 import { deleteAccount, WrongPassword } from '../api/consent';
 import { collectMyData, downloadJson } from '../api/export';
 import { ApiError } from '../api/client';
@@ -497,6 +498,7 @@ export default function SettingsPage() {
           editable={canSetGoals}
         />
       )}
+      {!acting && <HealthConnectCard />}
       <CycleSettingsCard key={`c${key}`} readOnly={!!acting} owner={acting?.id ?? 'me'} />
       {!acting && profile.data && <PasswordCard username={profile.data.username} />}
       {!acting && profile.data && <MyDataCard username={profile.data.username} />}
