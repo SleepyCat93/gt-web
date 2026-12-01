@@ -328,3 +328,5 @@ fieldset.scale .row button { min-width: 2.5rem; }
 .photos figure button { position: absolute; top: 4px; right: 4px; }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .compare figure { margin: 0; }
+.group-volume li { margin-bottom: 6px; }
+.group-volume .meter { margin: 2px 0 0; height: 6px; }

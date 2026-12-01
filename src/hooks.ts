@@ -5,6 +5,7 @@ import { listGymMembers, listMyClients } from './api/coach';
 import { getClientGoal } from './api/profile';
 import { ensureDiary, getDayLog, getIngredient, getRangeLog, listSavedMeals, type Goals, type Ingredient } from './api/nutrition';
 import { listSharedMeals } from './api/sharedMeals';
+import { getExercise, type Exercise } from './api/training';
 import { dayString } from './lib/date';
 
 export const keys = {
@@ -101,4 +102,15 @@ export function useGoals(): Goals | undefined {
 /** The gym's users; null for users who are not gym managers. */
 export function useGymMembers() {
   return useQuery({ queryKey: ['gym-members'], queryFn: listGymMembers, staleTime: 60_000 });
+}
+
+/** Names and groups of some exercises, as they load (cached for the session). */
+export function useExercises(ids: number[]): Map<number, Exercise> {
+  const unique = [...new Set(ids)];
+  const results = useQueries({
+    queries: unique.map((id) => ({ queryKey: ['exercise', id], queryFn: () => getExercise(id), staleTime: Infinity })),
+  });
+  const map = new Map<number, Exercise>();
+  results.forEach((r) => r.data && map.set(r.data.id, r.data));
+  return map;
 }

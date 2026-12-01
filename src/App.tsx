@@ -22,6 +22,7 @@ import ConsentGate from './components/ConsentGate';
 import LegalPage from './pages/LegalPage';
 import MedicationPage from './pages/MedicationPage';
 import LabsPage from './pages/LabsPage';
+import ProgressPage from './pages/ProgressPage';
 
 function RequireSession({ children }: { children: JSX.Element }) {
   const location = useLocation();
@@ -57,6 +58,7 @@ export default function App() {
             <Route path="/ejercicios" element={<ExercisesPage />} />
             <Route path="/ejercicios/entreno" element={<WorkoutPage />} />
             <Route path="/ejercicios/biblioteca" element={<ExerciseLibraryPage />} />
+            <Route path="/ejercicios/progreso" element={<ProgressPage />} />
             <Route path="/ejercicios/rutina/nueva" element={<RoutineEditorPage />} />
             <Route path="/ejercicios/rutina/:id" element={<RoutineEditorPage />} />
             <Route path="/clientes" element={<ClientsPage />} />

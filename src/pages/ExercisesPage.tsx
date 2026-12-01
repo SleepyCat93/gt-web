@@ -1,19 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import ExercisePicker from '../components/ExercisePicker';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   currentRoutine,
   pickRoutine,
   pickedRoutine,
   deleteWorkoutLog,
   getDayWorkoutLogs,
-  getExercise,
   getRoutineDays,
   listRoutines,
   logSet,
   recentSessions,
-  type Exercise,
   type PlannedSet,
   type RoutineDay,
   type WorkoutLog,
@@ -22,6 +20,7 @@ import { addDays, dayString, formatDay } from '../lib/date';
 import { WARM_UP, entryFor, planText, fmt, loadWorkout, trainingDays, workoutLink, logWeight, num, plannedSeconds, plannedWeight, setText, timedSet } from '../lib/workout';
 import { isTimed, toSeconds, usuallyTimed, useWeightUnit, type WeightUnit } from '../lib/units';
 import { getActingAs } from '../api/acting';
+import { useExercises } from '../hooks';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -30,16 +29,6 @@ function mondayOf(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
   const dow = (new Date(y, m - 1, d).getDay() + 6) % 7;
   return addDays(day, -dow);
-}
-
-function useExercises(ids: number[]): Map<number, Exercise> {
-  const unique = [...new Set(ids)];
-  const results = useQueries({
-    queries: unique.map((id) => ({ queryKey: ['exercise', id], queryFn: () => getExercise(id), staleTime: Infinity })),
-  });
-  const map = new Map<number, Exercise>();
-  results.forEach((r) => r.data && map.set(r.data.id, r.data));
-  return map;
 }
 
 /** Group the planned sets of a day by exercise, keeping the routine's order. */
@@ -274,6 +263,9 @@ export default function ExercisesPage() {
           </Link>{' '}
           <Link className="button-link" to="/ejercicios/biblioteca">
             Biblioteca
+          </Link>{' '}
+          <Link className="button-link" to="/ejercicios/progreso">
+            Progreso
           </Link>
         </section>
       </>
@@ -316,6 +308,7 @@ export default function ExercisesPage() {
       <div className="links">
         <Link to={`/ejercicios/rutina/${routine.id}`}>Editar rutina</Link>
         <Link to="/ejercicios/biblioteca">Biblioteca</Link>
+        <Link to="/ejercicios/progreso">Progreso</Link>
         <Link to="/ejercicios/rutina/nueva">+ Nueva rutina</Link>
       </div>
 

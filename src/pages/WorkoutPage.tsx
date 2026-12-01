@@ -1,23 +1,22 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   currentRoutine,
   pickedRoutine,
   deleteWorkoutLog,
   finishSession,
   getDayWorkoutLogs,
-  getExercise,
   getRoutineDays,
   listRoutines,
   logSet,
   recentSessions,
   startSession,
-  type Exercise,
   type Impression,
   type WorkoutLog,
 } from '../api/training';
 import { getActingAs } from '../api/acting';
+import { useExercises } from '../hooks';
 import { convertWeight, isTimed, setWeightUnit, toSeconds, useWeightUnit, type WeightUnit } from '../lib/units';
 import { dayString, dayToInstant } from '../lib/date';
 import {
@@ -108,16 +107,6 @@ function signalRestOver() {
   } catch {
     // Sound is a bonus.
   }
-}
-
-function useExercises(ids: number[]): Map<number, Exercise> {
-  const unique = [...new Set(ids)];
-  const results = useQueries({
-    queries: unique.map((id) => ({ queryKey: ['exercise', id], queryFn: () => getExercise(id), staleTime: Infinity })),
-  });
-  const map = new Map<number, Exercise>();
-  results.forEach((r) => r.data && map.set(r.data.id, r.data));
-  return map;
 }
 
 function Stepper({
