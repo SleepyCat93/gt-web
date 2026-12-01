@@ -497,7 +497,7 @@ export default function SettingsPage() {
           editable={canSetGoals}
         />
       )}
-      {!acting && <CycleSettingsCard />}
+      <CycleSettingsCard key={`c${key}`} readOnly={!!acting} owner={acting?.id ?? 'me'} />
       {!acting && profile.data && <PasswordCard username={profile.data.username} />}
       {!acting && profile.data && <MyDataCard username={profile.data.username} />}
       {!acting && (

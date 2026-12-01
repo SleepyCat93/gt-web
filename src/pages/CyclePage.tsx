@@ -5,8 +5,9 @@ import { deleteCycleDay, getCycleSettings, listCycleDays, saveCycleDay } from '.
 import { FLOWS, SYMPTOMS, expected, forecast, type CycleDay } from '../lib/cycle';
 import { addDays, dayString, formatDay, shortDay } from '../lib/date';
 import MonthCalendar from '../components/MonthCalendar';
+import { useActingAs } from '../hooks';
 
-function DayForm({ day, row }: { day: string; row: CycleDay | undefined }) {
+function DayForm({ day, row, readOnly }: { day: string; row: CycleDay | undefined; readOnly: boolean }) {
   const qc = useQueryClient();
   const save = useMutation({
     mutationFn: (changes: Partial<CycleDay>) => saveCycleDay(day, row, changes),
@@ -18,7 +19,7 @@ function DayForm({ day, row }: { day: string; row: CycleDay | undefined }) {
   });
   const flow = row?.flow ?? 0;
   const symptoms = row?.symptoms ?? [];
-  const busy = save.isPending || clear.isPending;
+  const busy = readOnly || save.isPending || clear.isPending;
   return (
     <section className="card" aria-label="Día del ciclo">
       <h2>{day === dayString() ? 'Hoy' : formatDay(day)}</h2>
@@ -51,7 +52,7 @@ function DayForm({ day, row }: { day: string; row: CycleDay | undefined }) {
           })}
         </span>
       </fieldset>
-      {row && (
+      {row && !readOnly && (
         <button className="ghost small" disabled={busy} onClick={() => clear.mutate()}>
           Borrar este día
         </button>
@@ -61,18 +62,19 @@ function DayForm({ day, row }: { day: string; row: CycleDay | undefined }) {
   );
 }
 
-/** Menstrual cycle: log bleeding and symptoms, see the cycle day and the next expected periods. Only for the user. */
+/** Menstrual cycle: log bleeding and symptoms, see the cycle day and the next expected periods. A trainer working as the user only reads it. */
 export default function CyclePage() {
   const today = dayString();
-  const settings = useQuery({ queryKey: ['cycle-settings'], queryFn: getCycleSettings });
+  const acting = useActingAs();
+  const settings = useQuery({ queryKey: ['cycle-settings', acting?.id ?? 'me'], queryFn: getCycleSettings });
   const since = addDays(today, -400);
-  const days = useQuery({ queryKey: ['cycle-days', since], queryFn: () => listCycleDays(since), enabled: !!settings.data?.enabled });
+  const days = useQuery({ queryKey: ['cycle-days', acting?.id ?? 'me', since], queryFn: () => listCycleDays(since), enabled: !!settings.data?.enabled });
   const [selected, setSelected] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
 
   const header = (
     <header className="topbar">
-      <h1 className="day">Ciclo</h1>
+      <h1 className="day">Ciclo{acting ? ` de ${acting.name}` : ''}</h1>
     </header>
   );
   if (settings.isLoading) return <p className="muted">Cargando…</p>;
@@ -81,7 +83,13 @@ export default function CyclePage() {
       <>
         {header}
         <p className="muted">
-          El seguimiento del ciclo está apagado. Puedes activarlo en <Link to="/ajustes">Ajustes</Link>.
+          {acting ? (
+            `${acting.name} no lleva el seguimiento del ciclo.`
+          ) : (
+            <>
+              El seguimiento del ciclo está apagado. Puedes activarlo en <Link to="/ajustes">Ajustes</Link>.
+            </>
+          )}
         </p>
       </>
     );
@@ -116,7 +124,10 @@ export default function CyclePage() {
             )}
           </>
         )}
-        <p className="muted sub">Solo lo ves tú: tu entrenador no tiene acceso. Es una estimación, no un método anticonceptivo.</p>
+        <p className="muted sub">
+          {acting ? 'Solo lectura: lo apunta tu cliente.' : 'Lo ves tú y tu entrenador, que no puede cambiarlo.'} Es una estimación, no un método
+          anticonceptivo.
+        </p>
       </section>
       <MonthCalendar
         month={month}
@@ -131,7 +142,7 @@ export default function CyclePage() {
           return null;
         }}
       />
-      <DayForm key={selected} day={selected} row={byDay.get(selected)} />
+      <DayForm key={selected} day={selected} row={byDay.get(selected)} readOnly={!!acting} />
     </>
   );
 }

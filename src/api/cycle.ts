@@ -2,8 +2,8 @@ import { api, ApiError, type Page } from './client';
 import type { CycleDay, CycleSettings } from '../lib/cycle';
 
 /**
- * Menstrual cycle: private to the user. The server refuses it while a trainer
- * works as the client, and plain wger has none (404): both read as null.
+ * Menstrual cycle: only the user changes it; a trainer working as them reads
+ * it. Plain wger has none (404): that reads as null.
  */
 export async function getCycleSettings(): Promise<CycleSettings | null> {
   try {

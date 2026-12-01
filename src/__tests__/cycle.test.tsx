@@ -37,7 +37,7 @@ function wger() {
     if (p === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
     if (p === '/api/v2/cycle-settings/') {
       const acting = (init.headers as Record<string, string>)['X-Act-As-User'];
-      if (acting) return { status: 403 };
+      if (acting && init.method === 'PATCH') return { status: 403 };
       if (init.method === 'PATCH') enabled = JSON.parse(String(init.body)).enabled ?? enabled;
       return { body: { ...settings, enabled } };
     }
@@ -75,7 +75,7 @@ it('logs the first day of a period from the Ciclo page', async () => {
   expect(screen.getAllByRole('link', { name: 'Ciclo' }).length).toBeGreaterThan(0);
 });
 
-it('is hidden while off and from a trainer working as the client', async () => {
+it('is hidden while off, and read-only for a trainer working as the client', async () => {
   enabled = false;
   wger();
   await login('cliente1', 'x');
@@ -87,9 +87,14 @@ it('is hidden while off and from a trainer working as the client', async () => {
 
   enabled = true;
   setActingAs({ id: 7, name: 'Ana' });
-  renderAt('/ajustes');
-  await screen.findByRole('heading', { name: 'Ajustes de Ana' });
-  expect(screen.queryByRole('region', { name: 'Ciclo menstrual' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Ciclo' })).not.toBeInTheDocument();
+  const second = renderAt('/ajustes');
+  const readOnly = await screen.findByRole('region', { name: 'Ciclo menstrual' });
+  expect(within(readOnly).getByRole('checkbox')).toBeDisabled();
+  expect((await screen.findAllByRole('link', { name: 'Ciclo' })).length).toBeGreaterThan(0);
+  second.unmount();
+
+  renderAt('/ciclo');
+  expect(await screen.findByRole('heading', { name: 'Ciclo de Ana' })).toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: 'Día del ciclo' })).getByRole('button', { name: 'Medio' })).toBeDisabled();
   setActingAs(null);
 });

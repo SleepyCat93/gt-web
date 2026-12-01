@@ -61,11 +61,11 @@ export default function Layout() {
   // Trainers get «Clientes»; the server says who is one.
   // While working as a client the trainer's own library would only confuse.
   // Gym managers get «Equipo» to assign clients to trainers.
-  // Only the user who turned it on sees it; never a trainer working as them.
-  const cycle = useQuery({ queryKey: ['cycle-settings'], queryFn: getCycleSettings, enabled: !acting, staleTime: 60_000 });
+  // Only when the user turned it on; a trainer working as them sees it read-only.
+  const cycle = useQuery({ queryKey: ['cycle-settings', acting?.id ?? 'me'], queryFn: getCycleSettings, staleTime: 60_000 });
   const sections = [
     ...SECTIONS,
-    ...(cycle.data?.enabled && !acting ? [CYCLE] : []),
+    ...(cycle.data?.enabled ? [CYCLE] : []),
     ...(clients.data ? (acting ? COACH.slice(0, 1) : COACH) : []),
     ...(members.data && !acting ? [MANAGER] : []),
   ];
