@@ -201,7 +201,7 @@ label.inline select { width: auto; }
   .datatable td[data-label]::before { content: attr(data-label); display: block; font-size: 0.7rem; color: var(--muted); }
   .datatable.diets tr { grid-template-columns: 2fr 1.4fr 1fr; }
   .datatable td.actions { position: absolute; top: 8px; right: 0; width: auto; }
-  .menu { top: 0; right: 40px; }
+  .menu { top: 36px; right: 0; }
   .pager { justify-content: space-between; }
 }
 .pill.shared { border-color: var(--f); color: var(--f); }
