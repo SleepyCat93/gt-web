@@ -276,6 +276,9 @@ export default function ExercisesPage() {
           <p className="muted small">Crea la tuya o espera a que tu entrenador te prepare una.</p>
           <Link className="add" to="/ejercicios/rutina/nueva">
             + Nueva rutina
+          </Link>{' '}
+          <Link className="button-link" to="/ejercicios/biblioteca">
+            Biblioteca
           </Link>
         </section>
       </>
@@ -313,6 +316,7 @@ export default function ExercisesPage() {
       )}
       <div className="links">
         <Link to={`/ejercicios/rutina/${routine.id}`}>Editar rutina</Link>
+        <Link to="/ejercicios/biblioteca">Biblioteca</Link>
         <Link to="/ejercicios/rutina/nueva">+ Nueva rutina</Link>
       </div>
 

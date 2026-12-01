@@ -14,6 +14,7 @@ export const keys = {
   month: (planId: string, month: string) => ['month', planId, month] as const,
   saved: ['saved-meals'] as const,
   myFoods: ['my-foods'] as const,
+  myExercises: ['my-exercises'] as const,
   sharedMeals: ['shared-meals'] as const,
 };
 

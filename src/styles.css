@@ -265,3 +265,22 @@ label.inline-check { flex: 0 0 100%; min-width: 0; flex-direction: row; align-it
 .other-day-pick .row { align-items: center; }
 .other-day-pick select { flex: 1; min-width: 140px; }
 .other-day-pick a.start { margin: 0; }
+
+/* Exercise and routine library */
+button.linklike { background: none; border: 0; padding: 0; color: var(--text); text-align: left; cursor: pointer; }
+button.linklike:hover strong { text-decoration: underline; }
+.datatable td.wrap { white-space: normal; color: var(--muted); font-size: 0.85rem; }
+.datatable tr.detail td { background: var(--bg); padding: 8px 12px; }
+.datatable tr.detail p { margin: 4px 0; }
+.pre { white-space: pre-line; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row.spread { justify-content: space-between; align-items: center; flex-wrap: nowrap; }
+.picklist { list-style: none; padding: 0; margin: 8px 0; max-height: 280px; overflow-y: auto; }
+.picklist li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+@media (max-width: 700px) {
+  .datatable.exercises tr { grid-template-columns: 1fr 2fr; }
+  .datatable.exercises tr.detail { display: block; }
+  .datatable.exercises td[data-label="Material"] { grid-column: 1 / -1; }
+  .datatable.routines tr { grid-template-columns: 1fr; }
+  .datatable.routines td.actions { position: static; text-align: left; }
+}

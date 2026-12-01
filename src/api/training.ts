@@ -106,7 +106,7 @@ export function getRoutineDays(routineId: number): Promise<RoutineDay[]> {
 }
 
 /** wger's exercise categories come only in English. */
-const CATEGORY_ES: Record<string, string> = {
+export const CATEGORY_ES: Record<string, string> = {
   Abs: 'Abdominales',
   Arms: 'Brazos',
   Back: 'Espalda',
