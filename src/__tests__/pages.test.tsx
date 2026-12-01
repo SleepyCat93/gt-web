@@ -32,6 +32,10 @@ let ingredientPostStatus = 201;
 /** The user's own food list on the fake server. */
 type Food = { id: number; ingredient: number; origin: string; added: string; added_by_name?: string; ingredient_info: Record<string, unknown> };
 let myFoods: Food[] = [];
+/** Clients assigned to the signed-in trainer on the fake server; empty for non-trainers. */
+let myClientRows: Record<string, unknown>[] = [];
+/** Who has each food from the trainer (food id → user ids). */
+let shares: Record<number, number[]> = {};
 const food = (id: number, origin: string, info: Record<string, unknown>): Food => ({
   id,
   ingredient: id + 100,
@@ -43,6 +47,13 @@ const food = (id: number, origin: string, info: Record<string, unknown>): Food =
 function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
   return fakeFetch((url, init) => {
     if (url.pathname === '/api/v2/language/') return { body: page([{ id: 4, short_name: 'es' }]) };
+    if (url.pathname === '/api/v2/trainer-client/') return myClientRows.length ? { body: page(myClientRows) } : { status: 403 };
+    const share = url.pathname.match(/^\/api\/v2\/my-food\/(\d+)\/share\/$/);
+    if (share && init.method === 'POST') {
+      shares[Number(share[1])] = JSON.parse(String(init.body)).clients;
+      return { body: { clients: shares[Number(share[1])] } };
+    }
+    if (share) return { body: { clients: shares[Number(share[1])] ?? [] } };
     if (url.pathname === '/api/v2/my-food/' && init.method === 'POST') return { status: 201, body: { id: 900, ...JSON.parse(String(init.body)) } };
     if (url.pathname === '/api/v2/my-food/') {
       const term = (url.searchParams.get('search') ?? '').toLowerCase();
@@ -114,6 +125,8 @@ function renderAt(path: string) {
 beforeEach(() => {
   ingredientPostStatus = 201;
   myFoods = [];
+  myClientRows = [];
+  shares = {};
   logout();
   localStorage.clear();
 });
@@ -564,4 +577,39 @@ it('labels the foods that came from a client and filters them', async () => {
   expect(await within(list).findByText('1–1 de 1')).toBeInTheDocument();
   expect(within(list).queryByText('Plátano')).not.toBeInTheDocument();
   expect(calls.some((c) => c.url.startsWith('/api/v2/my-food/') && c.url.includes('shared=true'))).toBe(true);
+});
+
+it('lets a trainer choose which clients get a food', async () => {
+  myFoods = [food(1, 'created', { name: 'Tortitas de avena' })];
+  myClientRows = [
+    { id: 1, trainer: 9, client: 21, client_username: 'ana', client_first_name: 'Ana', client_last_name: 'López' },
+    { id: 2, trainer: 9, client: 22, client_username: 'luis2', client_first_name: '', client_last_name: '' },
+  ];
+  shares = { 1: [22] };
+  const calls = wger();
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/alimentos');
+  await user.click(await screen.findByRole('button', { name: 'Opciones de Tortitas de avena' }));
+  await user.click(screen.getByRole('menuitem', { name: 'Compartir con clientes…' }));
+  const form = screen.getByRole('form', { name: 'Compartir Tortitas de avena' });
+  // Starts with who already has it
+  expect(await within(form).findByLabelText('luis2')).toBeChecked();
+  expect(within(form).getByLabelText('Ana López')).not.toBeChecked();
+  await user.click(within(form).getByLabelText('Todos mis clientes'));
+  expect(within(form).getByLabelText('Ana López')).toBeChecked();
+  await user.click(within(form).getByLabelText('luis2'));
+  await user.click(within(form).getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/my-food/1/share/')?.body).toEqual({ clients: [21] }));
+  await waitFor(() => expect(screen.queryByRole('form', { name: 'Compartir Tortitas de avena' })).not.toBeInTheDocument());
+});
+
+it('does not offer sharing to someone without clients', async () => {
+  myFoods = [food(1, 'created', { name: 'Tortitas de avena' })];
+  wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/alimentos');
+  await user.click(await screen.findByRole('button', { name: 'Opciones de Tortitas de avena' }));
+  expect(screen.queryByRole('menuitem', { name: 'Compartir con clientes…' })).not.toBeInTheDocument();
 });

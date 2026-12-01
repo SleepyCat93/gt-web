@@ -67,3 +67,14 @@ export function rememberFood(ingredient: number, origin: FoodOrigin): Promise<vo
 export function removeFromMyFoods(id: number): Promise<void> {
   return api<void>(`/api/v2/my-food/${id}/`, { method: 'DELETE' });
 }
+
+/** The trainer's clients that have this food from them (user ids). */
+export async function getFoodShares(id: number): Promise<number[]> {
+  return (await api<{ clients: number[] }>(`/api/v2/my-food/${id}/share/`)).clients;
+}
+
+/** Give the food to exactly these clients; the others lose the copy. */
+export async function setFoodShares(id: number, clients: number[]): Promise<number[]> {
+  const res = await api<{ clients: number[] }>(`/api/v2/my-food/${id}/share/`, { method: 'POST', body: JSON.stringify({ clients }) });
+  return res.clients;
+}

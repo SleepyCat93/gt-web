@@ -205,3 +205,4 @@ label.inline select { width: auto; }
   .pager { justify-content: space-between; }
 }
 .pill.shared { border-color: var(--f); color: var(--f); }
+.share { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: var(--bg); }

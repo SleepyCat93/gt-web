@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { listMyFoods, removeFromMyFoods, type FoodOrigin, type MyFood } from '../api/library';
+import { getFoodShares, listMyFoods, removeFromMyFoods, setFoodShares, type FoodOrigin, type MyFood } from '../api/library';
+import type { Client } from '../api/coach';
 import type { Ingredient } from '../api/nutrition';
-import { keys } from '../hooks';
+import { keys, useActingAs, useMyClients } from '../hooks';
 
 type Show = FoodOrigin | '' | 'shared';
 
@@ -87,7 +88,76 @@ export function FoodThumb({ ingredient }: { ingredient: Ingredient }) {
   );
 }
 
-function Row({ food, onRemove, busy }: { food: MyFood; onRemove: () => void; busy: boolean }) {
+function clientName(c: Client): string {
+  return `${c.client_first_name} ${c.client_last_name}`.trim() || c.client_username;
+}
+
+/** A trainer picks which of their clients get a food from them. */
+function ShareFood({ food, clients, onClose }: { food: MyFood; clients: Client[]; onClose: () => void }) {
+  const qc = useQueryClient();
+  const name = food.ingredient_info.name;
+  const current = useQuery({ queryKey: [...keys.myFoods, 'share', food.id], queryFn: () => getFoodShares(food.id) });
+  const [chosen, setChosen] = useState<Set<number> | null>(null);
+  const picked = chosen ?? new Set(current.data ?? []);
+  const save = useMutation({
+    mutationFn: () => setFoodShares(food.id, [...picked]),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.myFoods });
+      onClose();
+    },
+  });
+  const all = clients.length > 0 && clients.every((c) => picked.has(c.client));
+  const toggle = (id: number) => {
+    const next = new Set(picked);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setChosen(next);
+  };
+
+  return (
+    <form
+      className="share"
+      aria-label={`Compartir ${name}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <p>
+        <strong>Compartir «{name}»</strong>
+        <br />
+        <span className="muted sub">Solo lo verán los clientes que marques, en su lista de alimentos.</span>
+      </p>
+      {current.isLoading ? (
+        <p className="muted">Cargando…</p>
+      ) : (
+        <fieldset className="plain">
+          <label className="check">
+            <input type="checkbox" checked={all} onChange={() => setChosen(all ? new Set() : new Set(clients.map((c) => c.client)))} />
+            Todos mis clientes
+          </label>
+          {clients.map((c) => (
+            <label key={c.client} className="check">
+              <input type="checkbox" checked={picked.has(c.client)} onChange={() => toggle(c.client)} />
+              {clientName(c)}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {(current.isError || save.isError) && <p className="error">No se pudo {save.isError ? 'guardar' : 'cargar'}.</p>}
+      <div className="row">
+        <button type="submit" disabled={save.isPending || current.isLoading}>
+          Guardar
+        </button>
+        <button type="button" className="ghost" onClick={onClose}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Row({ food, onRemove, onShare, busy }: { food: MyFood; onRemove: () => void; onShare?: () => void; busy: boolean }) {
   const ing = food.ingredient_info;
   const [open, setOpen] = useState(false);
   return (
@@ -117,6 +187,18 @@ function Row({ food, onRemove, busy }: { food: MyFood; onRemove: () => void; bus
         </button>
         {open && (
           <div className="menu" role="menu">
+            {onShare && (
+              <button
+                role="menuitem"
+                className="ghost small"
+                onClick={() => {
+                  setOpen(false);
+                  onShare();
+                }}
+              >
+                Compartir con clientes…
+              </button>
+            )}
             <button
               role="menuitem"
               className="ghost small"
@@ -146,6 +228,11 @@ export default function MyFoods() {
   const [size, setSize] = useState(PAGE_SIZES[0]);
   const [pageNo, setPageNo] = useState(0);
   const term = useDebounced(search);
+  const [sharing, setSharing] = useState<MyFood | null>(null);
+  // Trainers share their foods; never while working as one of their clients.
+  const myClients = useMyClients();
+  const acting = useActingAs();
+  const clients = !acting && myClients.data?.length ? myClients.data : null;
 
   // A new search or filter starts again from the first page.
   useEffect(() => setPageNo(0), [term, origin, size]);
@@ -195,6 +282,8 @@ export default function MyFoods() {
           </select>
         </div>
 
+        {sharing && clients && <ShareFood key={sharing.id} food={sharing} clients={clients} onClose={() => setSharing(null)} />}
+
         {foods.isError && <p className="error">No se pudo cargar la lista.</p>}
         {foods.isSuccess && count === 0 && (
           <p className="muted">
@@ -223,7 +312,13 @@ export default function MyFoods() {
               </thead>
               <tbody>
                 {rows.map((f) => (
-                  <Row key={f.id} food={f} busy={remove.isPending} onRemove={() => remove.mutate(f.id)} />
+                  <Row
+                    key={f.id}
+                    food={f}
+                    busy={remove.isPending}
+                    onRemove={() => remove.mutate(f.id)}
+                    onShare={clients ? () => setSharing(f) : undefined}
+                  />
                 ))}
               </tbody>
             </table>
