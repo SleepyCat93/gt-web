@@ -42,6 +42,35 @@ export function targetText(set: PlannedSet | undefined, unit: WeightUnit = 'kg')
   return [parts || null, rir !== null ? `RIR ${fmt(rir)}` : null].filter(Boolean).join(' · ') || null;
 }
 
+export const WARM_UP = /calentamiento|warm.?up/i;
+export const isWarmUp = (set: PlannedSet | undefined) => !!set && WARM_UP.test(set.comment ?? '');
+
+/**
+ * "3 series · 10 rep × 40 kg · descanso 90 s", with warm-up sets apart
+ * ("+ 1 de calentamiento: 8 rep × 20 kg") so they never read as the work sets.
+ */
+export function planText(sets: PlannedSet[], unit: WeightUnit = 'kg'): string {
+  const warm = sets.filter(isWarmUp);
+  const work = sets.filter((x) => !isWarmUp(x));
+  const main = work.length ? work : sets;
+  const groups: { text: string | null; n: number }[] = [];
+  for (const x of main) {
+    const text = targetText(x, unit);
+    const g = groups.find((y) => y.text === text);
+    if (g) g.n++;
+    else groups.push({ text, n: 1 });
+  }
+  const series = (n: number) => `${n} ${n === 1 ? 'serie' : 'series'}`;
+  const parts = groups.map((g) => [series(g.n), g.text].filter(Boolean).join(' · '));
+  const rest = num(main[0]?.rest);
+  if (rest) parts[parts.length - 1] += ` · descanso ${fmt(rest)} s`;
+  if (work.length && warm.length) {
+    const t = targetText(warm[0], unit);
+    parts.push(`+ ${warm.length} de calentamiento${t ? `: ${t}` : ''}`);
+  }
+  return parts.join(' / ');
+}
+
 /** Whether a planned set is measured in time. */
 export const timedSet = (set: PlannedSet | undefined) => isTimed(set?.repetitions_unit);
 

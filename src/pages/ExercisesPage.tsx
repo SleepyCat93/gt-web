@@ -19,7 +19,7 @@ import {
   type WorkoutLog,
 } from '../api/training';
 import { addDays, dayString, formatDay } from '../lib/date';
-import { entryFor, fmt, loadWorkout, trainingDays, workoutLink, logWeight, num, plannedSeconds, plannedWeight, setText, targetText, timedSet } from '../lib/workout';
+import { WARM_UP, entryFor, planText, fmt, loadWorkout, trainingDays, workoutLink, logWeight, num, plannedSeconds, plannedWeight, setText, timedSet } from '../lib/workout';
 import { isTimed, toSeconds, usuallyTimed, useWeightUnit, type WeightUnit } from '../lib/units';
 import { getActingAs } from '../api/acting';
 
@@ -52,16 +52,6 @@ function exercisesOf(day: RoutineDay): { exercise: number; sets: PlannedSet[] }[
       group.sets.push(set);
     }
   return out;
-}
-
-function planText(sets: PlannedSet[], unit: WeightUnit): string {
-  const first = sets[0];
-  const parts = [`${sets.length} ${sets.length === 1 ? 'serie' : 'series'}`];
-  const target = targetText(first, unit);
-  if (target) parts.push(target);
-  const rest = num(first?.rest);
-  if (rest) parts.push(`descanso ${fmt(rest)} s`);
-  return parts.join(' · ');
 }
 
 function ExerciseCard({
@@ -116,7 +106,11 @@ function ExerciseCard({
         </span>
       </div>
       <p className="muted small">{planned ? planText(sets, unit) : 'Fuera de la rutina'}</p>
-      {sets[0]?.comment && <p className="small">{sets[0].comment}</p>}
+      {[...new Set(sets.map((x) => x.comment).filter((c) => c && !WARM_UP.test(c)))].map((c) => (
+        <p key={c} className="small">
+          {c}
+        </p>
+      ))}
       <ul className="results">
         {logs.map((l, i) => (
           <li key={l.id} className="draft">

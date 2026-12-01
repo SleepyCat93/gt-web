@@ -6,7 +6,7 @@ import App from '../App';
 import { login, logout } from '../api/auth';
 import type { PlannedSet, RoutineDay, WorkoutLog } from '../api/training';
 import { addDays, dayString } from '../lib/date';
-import { bump, clock, matchLogs, nextPending, restAfter, setText, stepsOf, targetText, totals } from '../lib/workout';
+import { bump, clock, matchLogs, nextPending, planText, restAfter, setText, stepsOf, targetText, totals } from '../lib/workout';
 import { convertWeight, setWeightUnit, usuallyTimed } from '../lib/units';
 import { savePlan, type EntryStructure } from '../api/training';
 import { fakeFetch, page } from './fakeWger';
@@ -346,4 +346,17 @@ it('does another routine day on a rest day', async () => {
   } finally {
     sequence = saved;
   }
+});
+
+describe('planText', () => {
+  const set = (reps: number, weight: number, comment = '') =>
+    ({ slot_entry_id: 1, exercise: 1, weight, max_weight: null, weight_unit: 1, repetitions: reps, max_repetitions: null, repetitions_unit: 1, rir: null, rest: 90, text_repr_short: '', comment }) as PlannedSet;
+  it('keeps warm-up sets apart from the work sets', () => {
+    expect(planText([set(8, 20, 'Calentamiento'), set(10, 40), set(10, 40), set(10, 40)])).toBe(
+      '3 series · 10 rep × 40 kg · descanso 90 s / + 1 de calentamiento: 8 rep × 20 kg',
+    );
+  });
+  it('lists different work sets one after another', () => {
+    expect(planText([set(12, 30), set(10, 35)])).toBe('1 serie · 12 rep × 30 kg / 1 serie · 10 rep × 35 kg · descanso 90 s');
+  });
 });
