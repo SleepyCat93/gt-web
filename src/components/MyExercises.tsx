@@ -90,6 +90,7 @@ function Row({
             <button className="linklike" aria-expanded={details} onClick={() => setDetails(!details)}>
               <strong>{name}</strong>
             </button>
+            <span className="meta muted sub">{[categoryName(ex.category), ...muscles, ...equipment].filter(Boolean).join(' · ')}</span>
             <span className="tags">
               {item.added_by_name ? (
                 <span className="pill shared">Añadido por {item.added_by_name}</span>
@@ -99,11 +100,11 @@ function Row({
             </span>
           </span>
         </td>
-        <td data-label="Grupo">{categoryName(ex.category) ?? '—'}</td>
-        <td data-label="Músculos" className="wrap">
+        <td data-label="Grupo" className="wide">{categoryName(ex.category) ?? '—'}</td>
+        <td data-label="Músculos" className="wrap wide">
           {muscles.join(', ') || '—'}
         </td>
-        <td data-label="Material" className="wrap">
+        <td data-label="Material" className="wrap wide">
           {equipment.join(', ') || '—'}
         </td>
         <td className="actions">

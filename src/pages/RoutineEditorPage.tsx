@@ -295,6 +295,7 @@ export default function RoutineEditorPage() {
       qc.invalidateQueries({ queryKey: ['routine-structure', Number(id)] }),
       qc.invalidateQueries({ queryKey: ['routine-days'] }),
       qc.invalidateQueries({ queryKey: ['routines'] }),
+      qc.invalidateQueries({ queryKey: ['routine-library'] }),
     ]);
 
   const saveRoutine = useMutation({

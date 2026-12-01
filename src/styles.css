@@ -184,6 +184,7 @@ a.button-link { font-size: 0.8rem; padding: 4px 8px; border: 1px solid var(--bor
 .pill.origin-created { border-color: var(--p); color: var(--p); }
 .pill.origin-scanned { border-color: var(--c); color: var(--c); }
 .pill.status-now { border-color: var(--ok); color: var(--ok); }
+.pill.status-template { border-color: var(--p); color: var(--p); }
 .menu { position: absolute; right: 8px; top: calc(100% - 6px); z-index: 5; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
 .menu button { white-space: nowrap; }
 .pager { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
@@ -267,6 +268,8 @@ label.inline-check { flex: 0 0 100%; min-width: 0; flex-direction: row; align-it
 .other-day-pick a.start { margin: 0; }
 
 /* Exercise and routine library */
+.datatable .meta { display: none; }
+@media (max-width: 700px) { .datatable.exercises .meta { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 button.linklike { background: none; border: 0; padding: 0; color: var(--text); text-align: left; cursor: pointer; }
 button.linklike:hover strong { text-decoration: underline; }
 .datatable td.wrap { white-space: normal; color: var(--muted); font-size: 0.85rem; }
@@ -278,9 +281,11 @@ button.linklike:hover strong { text-decoration: underline; }
 .picklist { list-style: none; padding: 0; margin: 8px 0; max-height: 280px; overflow-y: auto; }
 .picklist li { padding: 6px 0; border-bottom: 1px solid var(--border); }
 @media (max-width: 700px) {
-  .datatable.exercises tr { grid-template-columns: 1fr 2fr; }
+  /* One line per exercise on a phone: group · muscles · equipment under the name */
+  .datatable.exercises tr { grid-template-columns: 1fr; padding: 6px 0; }
+  .datatable.exercises td.wide { display: none; }
   .datatable.exercises tr.detail { display: block; }
-  .datatable.exercises td[data-label="Material"] { grid-column: 1 / -1; }
+  .datatable.exercises .thumb { width: 32px; height: 32px; }
   .datatable.routines tr { grid-template-columns: 1fr; }
   .datatable.routines td.actions { position: static; text-align: left; }
 }

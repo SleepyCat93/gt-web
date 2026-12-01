@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { listRoutines, type Routine } from '../api/training';
+import { listRoutineLibrary, type Routine } from '../api/training';
 import { assignRoutine, type AssignResult } from '../api/exerciseLibrary';
 import type { Client } from '../api/coach';
 import { clientName } from './ShareWithClients';
 import { addDays, dayRange, dayString, shortDay } from '../lib/date';
 import { useActingAs, useMyClients } from '../hooks';
 
-type Status = 'next' | 'now' | 'past';
-const STATUS: Record<Status, string> = { next: 'Próxima', now: 'En curso', past: 'Terminada' };
+type Status = 'template' | 'next' | 'now' | 'past';
+const STATUS: Record<Status, string> = { template: 'Plantilla', next: 'Próxima', now: 'En curso', past: 'Terminada' };
 
 function statusOf(r: Routine, today: string): Status {
+  if (r.is_template) return 'template';
   if (today < r.start) return 'next';
   if (today > r.end) return 'past';
   return 'now';
@@ -137,7 +138,7 @@ function AssignForm({ routine, clients, onClose }: { routine: Routine; clients: 
 /** The user's routines as a library: edit them, train them, or give a copy to clients. */
 export default function RoutineLibrary() {
   const today = dayString();
-  const routines = useQuery({ queryKey: ['routines'], queryFn: listRoutines });
+  const routines = useQuery({ queryKey: ['routine-library'], queryFn: listRoutineLibrary });
   const myClients = useMyClients();
   const acting = useActingAs();
   const clients = !acting && myClients.data?.length ? myClients.data : null;
@@ -146,7 +147,7 @@ export default function RoutineLibrary() {
 
   const rows = (routines.data ?? [])
     .filter((r) => r.name.toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    .sort((a, b) => Number(!a.is_template) - Number(!b.is_template) || a.name.localeCompare(b.name, 'es'));
 
   return (
     <section className="card datacard" aria-label="Mis rutinas">
@@ -186,9 +187,7 @@ export default function RoutineLibrary() {
                       </span>
                     </span>
                   </td>
-                  <td data-label="Fechas">
-                    {dayRange(r.start, r.end)}
-                  </td>
+                  <td data-label="Fechas">{r.is_template ? '—' : dayRange(r.start, r.end)}</td>
                   <td className="actions">
                     <span className="row">
                       <Link className="button-link" to={`/ejercicios/rutina/${r.id}`} aria-label={`Editar ${r.name}`}>

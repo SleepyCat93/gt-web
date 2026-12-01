@@ -40,7 +40,12 @@ function wger(assignStatus = 201) {
     if (share) return { body: { clients: [], already: [] } };
     if (url.pathname === '/api/v2/exerciseinfo/') return { body: page([info(7, 'Remo con barra', { category: { id: 12, name: 'Back' } })]) };
     if (url.pathname === '/api/v2/routine/')
-      return { body: page([{ id: 5, name: 'TIRON', description: '', created: '', start: '2026-11-30', end: '2027-01-24', fit_in_week: true }]) };
+      return {
+        body: page([
+          { id: 5, name: 'TIRON', description: '', created: '', start: '2026-11-30', end: '2027-01-24', fit_in_week: true },
+          { id: 6, name: 'PIERNA', description: '', created: '', start: '2026-11-30', end: '2027-01-24', fit_in_week: true, is_template: true },
+        ]),
+      };
     if (url.pathname === '/api/v2/routine/5/assign/')
       return assignStatus === 201
         ? { status: 201, body: { created: [{ client: 21, routine: 50 }], refused: [] } }
@@ -161,4 +166,8 @@ it('hides assigning from someone without clients', async () => {
   expect(await screen.findByText('TIRON')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Asignar TIRON' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Editar TIRON' })).toHaveAttribute('href', '/ejercicios/rutina/5');
+  // Templates come first and are marked as such
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(within(rows[0]).getByText('PIERNA')).toBeInTheDocument();
+  expect(within(rows[0]).getByText('Plantilla')).toBeInTheDocument();
 });

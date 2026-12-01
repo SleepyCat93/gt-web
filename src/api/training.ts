@@ -12,6 +12,8 @@ export interface Routine {
   start: string;
   end: string;
   fit_in_week: boolean;
+  /** A model to copy from: never the routine in progress. */
+  is_template?: boolean;
 }
 
 export interface Day {
@@ -87,6 +89,12 @@ interface ExerciseInfo {
   id: number;
   category: { name: string } | null;
   translations: { language: number; name: string }[];
+}
+
+/** All the user's routines, templates included (the library). */
+export async function listRoutineLibrary(): Promise<Routine[]> {
+  const page = await api<Page<Routine>>('/api/v2/routine/?limit=200');
+  return page.results;
 }
 
 export async function listRoutines(): Promise<Routine[]> {
