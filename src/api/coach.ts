@@ -84,3 +84,31 @@ export function assignClient(trainer: number, client: number): Promise<Client> {
 export function unassignClient(id: number): Promise<void> {
   return api<void>(`/api/v2/trainer-client/${id}/`, { method: 'DELETE' });
 }
+
+// ---- Accounts (gym managers) ---------------------------------------------------
+
+export interface NewMember {
+  username: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  role: 'member' | 'trainer';
+  /** Assign the new client to this trainer at once. */
+  trainer: number | null;
+}
+
+/** A gym member as created, with its first password (shown only once). */
+export type CreatedMember = GymMember & { password: string };
+
+export function createMember(input: NewMember): Promise<CreatedMember> {
+  return api<CreatedMember>('/api/v2/gym-member/', { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** A new random password for the account, returned once. */
+export function resetMemberPassword(id: number): Promise<{ id: number; password: string }> {
+  return api<{ id: number; password: string }>(`/api/v2/gym-member/${id}/reset-password/`, { method: 'POST' });
+}
+
+export function setMemberActive(id: number, isActive: boolean): Promise<GymMember> {
+  return api<GymMember>(`/api/v2/gym-member/${id}/active/`, { method: 'POST', body: JSON.stringify({ is_active: isActive }) });
+}

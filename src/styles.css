@@ -289,3 +289,5 @@ button.linklike:hover strong { text-decoration: underline; }
   .datatable.routines tr { grid-template-columns: 1fr; }
   .datatable.routines td.actions { position: static; text-align: left; }
 }
+code.password { font-size: 1.1rem; padding: 4px 8px; border-radius: 6px; background: var(--card); border: 1px solid var(--border); user-select: all; }
+.tags.inline { display: inline-flex; }

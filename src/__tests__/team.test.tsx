@@ -26,6 +26,14 @@ function wger({ me = 'admin', manager = true, rows = [row(10, 2, 3)] } = {}) {
     const body = init.body ? JSON.parse(String(init.body)) : {};
     if (p === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
     if (p === '/api/v2/userprofile/') return { body: { username: me } };
+    if (p === '/api/v2/gym-member/' && init.method === 'POST')
+      return body.username === 'cliente1'
+        ? { status: 400, body: { username: ['This username is already taken.'] } }
+        : { status: 201, body: { id: 50, first_name: '', last_name: '', is_active: true, is_trainer: body.role === 'trainer', can_be_client: true, ...body, password: 'Xk3-secret-9' } };
+    const reset = p.match(/^\/api\/v2\/gym-member\/(\d+)\/reset-password\/$/);
+    if (reset) return { body: { id: Number(reset[1]), password: 'New-pass-77' } };
+    const active = p.match(/^\/api\/v2\/gym-member\/(\d+)\/active\/$/);
+    if (active) return { body: { ...members.find((m) => m.id === Number(active[1])), is_active: body.is_active } };
     if (p === '/api/v2/gym-member/') return manager ? { body: page(members) } : { status: 403 };
     if (p === '/api/v2/trainer-client/' && init.method === 'POST') return { status: 201, body: row(next++, body.trainer, body.client) };
     if (p === '/api/v2/trainer-client/') return { body: page(rows) };
@@ -94,4 +102,51 @@ it('tells a non-manager the page is not for them', async () => {
   await login('cliente1', 'x');
   renderAt('/equipo');
   expect(await screen.findByText(/Solo los gestores del gimnasio/)).toBeInTheDocument();
+});
+
+it('creates a client account with a trainer and shows the password once', async () => {
+  const calls = wger();
+  await login('admin', 'x');
+  const user = userEvent.setup();
+  renderAt('/equipo');
+  await user.click(await screen.findByRole('button', { name: '+ Nueva cuenta' }));
+  const form = screen.getByRole('form', { name: 'Nueva cuenta' });
+  await user.type(within(form).getByLabelText('Usuario'), 'cliente1');
+  await user.click(within(form).getByRole('button', { name: 'Crear cuenta' }));
+  expect(await within(form).findByText('Ese usuario ya existe.')).toBeInTheDocument();
+  await user.clear(within(form).getByLabelText('Usuario'));
+  await user.type(within(form).getByLabelText('Usuario'), 'nueva');
+  await user.type(within(form).getByLabelText('Nombre'), 'Eva');
+  await user.selectOptions(within(form).getByLabelText('Entrenador'), 'Carla Coach');
+  await user.click(within(form).getByRole('button', { name: 'Crear cuenta' }));
+  await waitFor(() =>
+    expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/gym-member/').at(-1)?.body).toEqual({
+      username: 'nueva',
+      first_name: 'Eva',
+      last_name: '',
+      email: '',
+      role: 'member',
+      trainer: 2,
+    }),
+  );
+  expect(await screen.findByText('Xk3-secret-9')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Hecho' }));
+  expect(screen.queryByText('Xk3-secret-9')).not.toBeInTheDocument();
+});
+
+it('gives a new password and switches an account off, never one\'s own', async () => {
+  const calls = wger();
+  await login('admin', 'x');
+  const user = userEvent.setup();
+  renderAt('/equipo');
+  const accounts = await screen.findByRole('region', { name: 'Cuentas' });
+  expect(within(accounts).getByText('Tú')).toBeInTheDocument();
+  await user.click(await within(accounts).findByRole('button', { name: 'Nueva contraseña para Ana López' }));
+  await user.click(within(accounts).getByRole('button', { name: 'Generar' }));
+  expect(await within(accounts).findByText('New-pass-77')).toBeInTheDocument();
+  await user.click(within(accounts).getByRole('button', { name: 'Desactivar Ana López' }));
+  await user.click(within(accounts).getByRole('button', { name: 'Desactivar' }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/gym-member/3/active/')?.body).toEqual({ is_active: false }),
+  );
 });

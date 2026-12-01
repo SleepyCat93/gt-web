@@ -12,6 +12,8 @@ import {
   type GymMember,
 } from '../api/coach';
 import { useActingAs } from '../hooks';
+import { getProfile } from '../api/profile';
+import { Accounts, NewAccount } from '../components/TeamAccounts';
 
 function serverMessage(err: unknown): string {
   if (err instanceof ApiError && err.status === 400 && err.body && typeof err.body === 'object') {
@@ -113,13 +115,19 @@ function TrainerCard({
   );
 }
 
-/** For gym managers: which clients each trainer looks after. */
+/** For gym managers: new accounts, which clients each trainer looks after, and the accounts themselves. */
 export default function TeamPage() {
   const acting = useActingAs();
   const qc = useQueryClient();
   const members = useQuery({ queryKey: ['gym-members'], queryFn: listGymMembers, enabled: !acting });
   const assignments = useQuery({ queryKey: ['assignments'], queryFn: listAssignments, enabled: !acting && !!members.data });
-  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ['assignments'] }), qc.invalidateQueries({ queryKey: ['my-clients'] })]);
+  const profile = useQuery({ queryKey: ['profile'], queryFn: getProfile, enabled: !acting });
+  const refresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['assignments'] }),
+      qc.invalidateQueries({ queryKey: ['my-clients'] }),
+      qc.invalidateQueries({ queryKey: ['gym-members'] }),
+    ]);
 
   if (acting)
     return (
@@ -153,6 +161,7 @@ export default function TeamPage() {
         Cada entrenador solo ve y puede «Trabajar como» los clientes que tiene aquí. Un cliente puede tener más de un
         entrenador.
       </p>
+      <NewAccount trainers={trainers} onCreated={refresh} />
       {trainers.length === 0 && <p className="muted">No hay entrenadores en el gimnasio.</p>}
       {trainers.map((t) => (
         <TrainerCard key={t.id} trainer={t} clients={rows.filter((c) => c.trainer === t.id)} candidates={candidates} onChanged={refresh} />
@@ -167,6 +176,7 @@ export default function TeamPage() {
           )}
         </section>
       )}
+      <Accounts members={all} me={profile.data?.username ?? null} onChanged={refresh} />
     </>
   );
 }
