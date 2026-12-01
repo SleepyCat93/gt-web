@@ -260,3 +260,8 @@ label.inline-check { flex: 0 0 100%; min-width: 0; flex-direction: row; align-it
 @media (max-width: 640px) {
   body:has(input:focus, textarea:focus, select:focus) .mainnav.phone { display: none; }
 }
+.other-day { display: block; margin: -4px auto 12px; }
+.other-day-pick { margin-top: 10px; }
+.other-day-pick .row { align-items: center; }
+.other-day-pick select { flex: 1; min-width: 140px; }
+.other-day-pick a.start { margin: 0; }

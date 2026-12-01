@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { setActingAs } from '../api/acting';
 import { useActingAs, useGymMembers, useMyClients } from '../hooks';
-import { workoutInProgress } from '../lib/workout';
+import { workoutInProgress, workoutLink } from '../lib/workout';
 import { dayString } from '../lib/date';
 import { Link } from 'react-router-dom';
 
@@ -124,7 +124,7 @@ function WorkoutBanner({ owner }: { owner: number | null }) {
   return (
     <p className="notice" role="status">
       <span>Tienes un entreno a medias.</span>
-      <Link to={`/ejercicios/entreno?rutina=${w.routineId}`}>▶ Seguir entrenando</Link>
+      <Link to={workoutLink(w.routineId, w.dayId)}>▶ Seguir entrenando</Link>
     </p>
   );
 }

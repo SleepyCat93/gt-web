@@ -25,6 +25,7 @@ import {
   fmt,
   lastTime,
   loadWorkout,
+  entryFor,
   matchLogs,
   nextPending,
   num,
@@ -420,7 +421,11 @@ export default function WorkoutPage() {
     enabled: !!routine,
   });
 
-  const entry = days.data?.find((d) => d.date === today);
+  // Today's planned day, or the one chosen to do instead (?dia=, or the one left half done).
+  const askedDay = Number(params.get('dia')) || null;
+  const chosenDay = askedDay ?? (routine ? loadWorkout(owner, routine.id, today)?.dayId ?? null : null);
+  const planned = days.data?.find((d) => d.date === today);
+  const entry = days.data && chosenDay ? entryFor(days.data, chosenDay, today) : planned;
   const steps = entry?.day && !entry.day.is_rest ? stepsOf(entry) : [];
   const logs = dayLogs.data ?? [];
   const done = matchLogs(steps, logs);
@@ -429,14 +434,17 @@ export default function WorkoutPage() {
   // The workout in progress survives a reload or the app going to the background.
   const [state, setState] = useState<ActiveWorkout | null>(null);
   useEffect(() => {
-    if (!routine || !dayLogs.data || state) return;
-    const saved = loadWorkout(owner, routine.id, today);
+    if (!routine || !dayLogs.data || !days.data || state) return;
+    const kept = loadWorkout(owner, routine.id, today);
+    // Opening another routine day starts that one instead of the one left open.
+    const saved = kept && askedDay && kept.dayId !== askedDay && !dayLogs.data.length ? null : kept;
     const first = dayLogs.data[0];
     setState(
       saved ?? {
         owner,
         routineId: routine.id,
         day: today,
+        dayId: chosenDay && chosenDay !== planned?.day?.id ? chosenDay : null,
         // Sets already saved today count as the start.
         sessionId: first?.session ?? null,
         startedAt: first ? new Date(first.date).getTime() : Date.now(),
@@ -445,7 +453,7 @@ export default function WorkoutPage() {
         skipped: [],
       },
     );
-  }, [routine, dayLogs.data, state, owner, today]);
+  }, [routine, dayLogs.data, days.data, state, owner, today, askedDay, chosenDay, planned]);
   useEffect(() => {
     if (state) saveWorkout(state);
   }, [state]);
@@ -537,7 +545,7 @@ export default function WorkoutPage() {
     return (
       <section className="card">
         <h2>Hoy no toca entrenar</h2>
-        <p className="muted small">El entreno guiado sigue la rutina del día. Puedes apuntar series sueltas en Ejercicios.</p>
+        <p className="muted small">En Ejercicios puedes elegir otro día de la rutina para hacerlo hoy, o apuntar series sueltas.</p>
         <Link to="/ejercicios">Volver a Ejercicios</Link>
       </section>
     );

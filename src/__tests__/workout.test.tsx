@@ -302,3 +302,37 @@ it('offers to go back to a workout left half done from any section', async () =>
   const back = await screen.findByRole('link', { name: '▶ Seguir entrenando' });
   expect(back).toHaveAttribute('href', '/ejercicios/entreno?rutina=86');
 });
+
+it('does another routine day on a rest day', async () => {
+  const saved = sequence;
+  const rest = { iteration: 1, date: today, label: null, day: { id: 2, name: 'Descanso', description: '', is_rest: true }, slots: [] };
+  const legs = { iteration: 2, date: addDays(today, 2), label: null, day: { id: 3, name: 'Pierna', description: '', is_rest: false }, slots: [{ comment: '', is_superset: false, exercises: [90], sets: [plank] }] };
+  const torsoBefore = { ...day([{ comment: '', is_superset: false, exercises: [73], sets: [set(73, 543)] }]), date: addDays(today, -1) };
+  const torsoLater = { ...torsoBefore, iteration: 2, date: addDays(today, 6) };
+  sequence = [torsoBefore, rest, legs, torsoLater];
+  try {
+    const calls = wger();
+    await login('cliente1', '123456');
+    const user = userEvent.setup();
+    renderAt('/ejercicios');
+    expect(await screen.findByRole('heading', { name: 'Descanso' })).toBeInTheDocument();
+    const pick = screen.getByRole('group', { name: 'Entrenar otro día' });
+    await user.selectOptions(within(pick).getByLabelText('Día de la rutina'), 'Torso');
+    await user.click(within(pick).getByRole('link', { name: '▶ Empezar entreno guiado' }));
+    const panel = await screen.findByRole('region', { name: 'Serie actual' });
+    expect(await within(panel).findByRole('heading', { name: 'Press de Banca' })).toBeInTheDocument();
+    expect(screen.getByText('Torso')).toBeInTheDocument();
+    await user.click(within(panel).getByRole('button', { name: '✓ Serie hecha' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')).toBe(true));
+    // The day done, with the targets of the closest week.
+    expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/workoutsession/')!.body).toMatchObject({ day: 1 });
+    expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')!.body).toMatchObject({ iteration: 1, slot_entry: 543 });
+    expect(JSON.parse(localStorage.getItem('gt.workout')!)).toMatchObject({ dayId: 1 });
+    // Leaving and coming back opens the same day.
+    await user.click(screen.getByRole('link', { name: 'Salir del entreno guiado' }));
+    await user.click(await screen.findByRole('link', { name: '▶ Seguir con el entreno guiado' }));
+    expect(await screen.findByText('1 de 1 series')).toBeInTheDocument();
+  } finally {
+    sequence = saved;
+  }
+});

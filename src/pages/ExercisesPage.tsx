@@ -17,7 +17,7 @@ import {
   type WorkoutLog,
 } from '../api/training';
 import { addDays, dayString, formatDay } from '../lib/date';
-import { fmt, loadWorkout, logWeight, num, plannedSeconds, plannedWeight, setText, targetText, timedSet } from '../lib/workout';
+import { fmt, loadWorkout, trainingDays, workoutLink, logWeight, num, plannedSeconds, plannedWeight, setText, targetText, timedSet } from '../lib/workout';
 import { isTimed, toSeconds, usuallyTimed, useWeightUnit, type WeightUnit } from '../lib/units';
 import { getActingAs } from '../api/acting';
 
@@ -164,6 +164,39 @@ function ExerciseCard({
   );
 }
 
+/**
+ * Do another day of the routine today (plans change: a meeting on leg day…).
+ * On a rest day it shows open; on a training day it is a small link.
+ */
+function OtherDay({ days, routineId, open = false }: { days: { id: number; name: string }[]; routineId: number; open?: boolean }) {
+  const [shown, setShown] = useState(open);
+  const [pick, setPick] = useState(days[0]?.id ?? 0);
+  if (!days.length) return null;
+  if (!shown)
+    return (
+      <button className="ghost small other-day" onClick={() => setShown(true)}>
+        Hoy prefiero hacer otro día de la rutina
+      </button>
+    );
+  return (
+    <div className="other-day-pick" role="group" aria-label="Entrenar otro día">
+      <p className="small">{open ? '¿Entrenas hoy igualmente? Elige qué día de la rutina hacer:' : 'Elige qué día de la rutina hacer hoy:'}</p>
+      <div className="row">
+        <select aria-label="Día de la rutina" value={pick} onChange={(e) => setPick(Number(e.target.value))}>
+          {days.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+        <Link className="start grow" to={workoutLink(routineId, pick)}>
+          ▶ Empezar entreno guiado
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 /** Training: the routine's week, the selected day's exercises to log, and recent sessions. */
 export default function ExercisesPage() {
   const qc = useQueryClient();
@@ -214,6 +247,7 @@ export default function ExercisesPage() {
     ...(history.data ?? []).flatMap((s) => s.logs.map((l) => l.exercise)),
   ]);
 
+  const inProgress = routine ? loadWorkout(getActingAs()?.id ?? null, routine.id, today) : null;
   const refresh = () =>
     Promise.all([
       qc.invalidateQueries({ queryKey: ['workout-logs', routine?.id] }),
@@ -323,6 +357,15 @@ export default function ExercisesPage() {
           <p className="muted small">
             {entry.day ? 'Este día no toca entrenar.' : 'Sin entreno: la rutina vuelve a empezar el lunes.'}
           </p>
+          {selected === today &&
+            days.data &&
+            (inProgress ? (
+              <Link className="start" to={workoutLink(routine.id, inProgress.dayId)}>
+                ▶ Seguir con el entreno guiado
+              </Link>
+            ) : (
+              <OtherDay days={trainingDays(days.data)} routineId={routine.id} open />
+            ))}
         </section>
       )}
       {entry?.day && !entry.day.is_rest && (
@@ -331,13 +374,18 @@ export default function ExercisesPage() {
           {entry.day.description && <p className="muted small">{entry.day.description}</p>}
           {selected > today && <p className="muted small">Podrás registrar las series ese día.</p>}
           {selected === today && groups.length > 0 && (
-            <Link className="start" to={`/ejercicios/entreno?rutina=${routine.id}`}>
-              {loadWorkout(getActingAs()?.id ?? null, routine.id, today)
-                ? '▶ Seguir con el entreno guiado'
-                : (dayLogs.data ?? []).length > 0
-                  ? '▶ Abrir el entreno guiado'
-                  : '▶ Empezar entreno guiado'}
-            </Link>
+            <>
+              <Link className="start" to={workoutLink(routine.id, inProgress?.dayId)}>
+                {inProgress
+                  ? '▶ Seguir con el entreno guiado'
+                  : (dayLogs.data ?? []).length > 0
+                    ? '▶ Abrir el entreno guiado'
+                    : '▶ Empezar entreno guiado'}
+              </Link>
+              {!inProgress && days.data && (
+                <OtherDay days={trainingDays(days.data).filter((d) => d.id !== entry.day!.id)} routineId={routine.id} />
+              )}
+            </>
           )}
           {groups.map((g) => (
             <ExerciseCard

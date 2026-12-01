@@ -183,6 +183,32 @@ export function clock(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
+/** The routine's training days, once each, in order: what can be done on any day. */
+export function trainingDays(days: RoutineDay[]): { id: number; name: string }[] {
+  const out: { id: number; name: string }[] = [];
+  for (const d of days)
+    if (d.day && !d.day.is_rest && d.slots.length && !out.some((x) => x.id === d.day!.id))
+      out.push({ id: d.day.id, name: d.day.name });
+  return out;
+}
+
+/**
+ * The calendar entry to use for a routine day done today: the closest one to
+ * today, so the targets are those of the current week (an earlier one wins a tie).
+ */
+export function entryFor(days: RoutineDay[], dayId: number, today: string): RoutineDay | null {
+  const dist = (d: string) => Math.abs(new Date(`${d}T12:00`).getTime() - new Date(`${today}T12:00`).getTime());
+  return (
+    days
+      .filter((d) => d.day?.id === dayId && d.slots.length)
+      .sort((a, b) => dist(a.date) - dist(b.date) || a.date.localeCompare(b.date))[0] ?? null
+  );
+}
+
+/** Where to open the guided workout. */
+export const workoutLink = (routineId: number, dayId?: number | null) =>
+  `/ejercicios/entreno?rutina=${routineId}${dayId ? `&dia=${dayId}` : ''}`;
+
 // ---- The workout in progress, kept on the device -----------------------------
 
 export interface ActiveWorkout {
@@ -190,6 +216,8 @@ export interface ActiveWorkout {
   owner: number | null;
   routineId: number;
   day: string;
+  /** The routine day being done, when it is not the one planned for today. */
+  dayId?: number | null;
   sessionId: string | null;
   /** ms since epoch */
   startedAt: number;
