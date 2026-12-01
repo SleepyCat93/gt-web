@@ -55,7 +55,7 @@ function Thumb({ item, name }: { item: MyExercise; name: string }) {
   if (img) return <img className="thumb" src={img.image} alt="" loading="lazy" />;
   return (
     <span className="thumb" aria-hidden="true">
-      {name.trim().charAt(0).toUpperCase()}
+      {(name.match(/\p{L}/u)?.[0] ?? name.trim().charAt(0)).toUpperCase()}
     </span>
   );
 }
@@ -90,7 +90,7 @@ function Row({
             <button className="linklike" aria-expanded={details} onClick={() => setDetails(!details)}>
               <strong>{name}</strong>
             </button>
-            <span className="meta muted sub">{[categoryName(ex.category), ...muscles, ...equipment].filter(Boolean).join(' · ')}</span>
+            <span className="meta muted sub">{[...new Set([categoryName(ex.category), ...muscles, ...equipment].filter(Boolean))].join(' · ')}</span>
             <span className="tags">
               {item.added_by_name ? (
                 <span className="pill shared">Añadido por {item.added_by_name}</span>

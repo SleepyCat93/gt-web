@@ -102,11 +102,37 @@ export async function listRoutines(): Promise<Routine[]> {
   return page.results;
 }
 
-/** The routine running today, else the one that started most recently. */
-export function currentRoutine(routines: Routine[], today: string): Routine | null {
+/**
+ * The routine to show: the one last picked on this device while it runs, else
+ * the newest one running today, else the one that started most recently.
+ */
+export function currentRoutine(routines: Routine[], today: string, preferred: number | null = null): Routine | null {
   const running = routines.filter((r) => r.start <= today && today <= r.end);
-  const pool = running.length ? running : routines;
-  return [...pool].sort((a, b) => b.start.localeCompare(a.start) || b.id - a.id)[0] ?? null;
+  const picked = running.find((r) => r.id === preferred);
+  if (picked) return picked;
+  if (running.length) return [...running].sort((a, b) => b.id - a.id)[0];
+  return [...routines].sort((a, b) => b.start.localeCompare(a.start) || b.id - a.id)[0] ?? null;
+}
+
+const PICKED = 'gt.routine';
+
+/** The routine last picked on this device for an account (the client's while acting). */
+export function pickedRoutine(owner: number | null): number | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(PICKED) ?? '{}') as Record<string, number>;
+    return v[String(owner)] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function pickRoutine(owner: number | null, id: number): void {
+  try {
+    const v = JSON.parse(localStorage.getItem(PICKED) ?? '{}') as Record<string, number>;
+    localStorage.setItem(PICKED, JSON.stringify({ ...v, [String(owner)]: id }));
+  } catch {
+    // Private mode: forgotten on reload.
+  }
 }
 
 export function getRoutineDays(routineId: number): Promise<RoutineDay[]> {

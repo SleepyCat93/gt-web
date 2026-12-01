@@ -4,6 +4,8 @@ import ExercisePicker from '../components/ExercisePicker';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   currentRoutine,
+  pickRoutine,
+  pickedRoutine,
   deleteWorkoutLog,
   getDayWorkoutLogs,
   getExercise,
@@ -211,7 +213,7 @@ export default function ExercisesPage() {
 
   const routines = useQuery({ queryKey: ['routines'], queryFn: listRoutines });
   const routine =
-    routines.data?.find((r) => r.id === chosen) ?? (routines.data ? currentRoutine(routines.data, startDay) : null);
+    routines.data?.find((r) => r.id === chosen) ?? (routines.data ? currentRoutine(routines.data, startDay, pickedRoutine(getActingAs()?.id ?? null)) : null);
 
   const days = useQuery({
     queryKey: ['routine-days', routine?.id],
@@ -303,7 +305,11 @@ export default function ExercisesPage() {
       {routines.data && routines.data.length > 1 ? (
         <label>
           Rutina
-          <select value={routine.id} onChange={(e) => setChosen(Number(e.target.value))}>
+          <select value={routine.id} onChange={(e) => {
+              const id = Number(e.target.value);
+              setChosen(id);
+              pickRoutine(getActingAs()?.id ?? null, id);
+            }}>
             {routines.data.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}

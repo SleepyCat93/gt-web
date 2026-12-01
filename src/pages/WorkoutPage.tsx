@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   currentRoutine,
+  pickedRoutine,
   deleteWorkoutLog,
   finishSession,
   getDayWorkoutLogs,
@@ -403,7 +404,7 @@ export default function WorkoutPage() {
 
   const routines = useQuery({ queryKey: ['routines'], queryFn: listRoutines });
   const routine =
-    routines.data?.find((r) => r.id === asked) ?? (routines.data ? currentRoutine(routines.data, today) : null);
+    routines.data?.find((r) => r.id === asked) ?? (routines.data ? currentRoutine(routines.data, today, pickedRoutine(owner)) : null);
   const days = useQuery({
     queryKey: ['routine-days', routine?.id],
     queryFn: () => getRoutineDays(routine!.id),

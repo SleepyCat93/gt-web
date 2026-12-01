@@ -76,6 +76,11 @@ it('picks the routine running today', () => {
   expect(currentRoutine([old, now], today)?.id).toBe(86);
   expect(currentRoutine([old], today)?.id).toBe(1);
   expect(currentRoutine([], today)).toBeNull();
+  // Two running: the newest, unless one was picked on this device
+  const other = { ...routine, id: 40, start: addDays(today, -1) } as Routine;
+  expect(currentRoutine([other, now], today)?.id).toBe(86);
+  expect(currentRoutine([other, now], today, 40)?.id).toBe(40);
+  expect(currentRoutine([other, now], today, 1)?.id).toBe(86);
 });
 
 it('says so when there is no routine yet', async () => {
