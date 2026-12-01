@@ -255,3 +255,8 @@ label.inline-check { flex: 0 0 100%; min-width: 0; flex-direction: row; align-it
 .wk-top > :first-child { justify-self: start; }
 .notice { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--ok); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; background: var(--card); }
 .notice a { font-weight: 600; color: var(--ok); }
+.tabs.spaced { margin-top: 10px; }
+/* Phone keyboard open: the bottom bar would ride up over the fields. */
+@media (max-width: 640px) {
+  body:has(input:focus, textarea:focus, select:focus) .mainnav.phone { display: none; }
+}

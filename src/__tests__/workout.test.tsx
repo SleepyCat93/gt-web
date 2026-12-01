@@ -7,7 +7,7 @@ import { login, logout } from '../api/auth';
 import type { PlannedSet, RoutineDay, WorkoutLog } from '../api/training';
 import { addDays, dayString } from '../lib/date';
 import { bump, clock, matchLogs, nextPending, restAfter, setText, stepsOf, targetText, totals } from '../lib/workout';
-import { convertWeight, setWeightUnit } from '../lib/units';
+import { convertWeight, setWeightUnit, usuallyTimed } from '../lib/units';
 import { savePlan, type EntryStructure } from '../api/training';
 import { fakeFetch, page } from './fakeWger';
 
@@ -71,7 +71,10 @@ describe('units', () => {
     const bench = set(73, 1);
     expect(targetText(bench, 'kg')).toBe('8-12 rep × 40 kg');
     expect(targetText(bench, 'lb')).toBe('8-12 rep × 88 lb');
-    expect(convertWeight(100, 'lb', 'kg')).toBe(45.25);
+    expect(convertWeight(100, 'lb', 'kg')).toBe(45.5);
+    expect(convertWeight(93, 'lb', 'kg')).toBe(42);
+    expect(usuallyTimed('Plancha de antebrazo')).toBe(true);
+    expect(usuallyTimed('Press de banca')).toBe(false);
     const plank = { ...set(90, 2), repetitions: '45', max_repetitions: null, repetitions_unit: 3 };
     expect(targetText(plank)).toBe('45 s');
     expect(targetText({ ...plank, repetitions: '1.5', repetitions_unit: 4 })).toBe('1:30 min');
@@ -86,7 +89,7 @@ describe('units', () => {
         ] as WorkoutLog[],
         'kg',
       ),
-    ).toEqual({ sets: 2, reps: 10, volume: 452.5 });
+    ).toEqual({ sets: 2, reps: 10, volume: 455 });
   });
 
   it('stores timed plans in seconds and the weight unit on the slot entry', async () => {

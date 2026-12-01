@@ -18,7 +18,7 @@ import {
 } from '../api/training';
 import { addDays, dayString, formatDay } from '../lib/date';
 import { fmt, loadWorkout, logWeight, num, plannedSeconds, plannedWeight, setText, targetText, timedSet } from '../lib/workout';
-import { isTimed, toSeconds, useWeightUnit, type WeightUnit } from '../lib/units';
+import { isTimed, toSeconds, usuallyTimed, useWeightUnit, type WeightUnit } from '../lib/units';
 import { getActingAs } from '../api/acting';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -85,7 +85,7 @@ function ExerciseCard({
   const unit = useWeightUnit();
   const planned = sets.length > 0;
   // Planned sets say whether they are timed; outside the plan the person chooses.
-  const [timedChoice, setTimedChoice] = useState(isTimed(last?.repetitions_unit));
+  const [timedChoice, setTimedChoice] = useState(last ? isTimed(last.repetitions_unit) : usuallyTimed(name));
   const timed = planned ? timedSet(next) : timedChoice;
   const lastAmount = (() => {
     const v = num(last?.repetitions);
@@ -219,6 +219,8 @@ export default function ExercisesPage() {
       qc.invalidateQueries({ queryKey: ['workout-logs', routine?.id] }),
       qc.invalidateQueries({ queryKey: ['sessions', routine?.id] }),
     ]);
+  // Sets added later that day join the day's session (also one already finished).
+  const daySession = (dayLogs.data ?? []).find((l) => l.session)?.session ?? null;
   const add = useMutation({ mutationFn: logSet, onSuccess: refresh });
   const remove = useMutation({ mutationFn: deleteWorkoutLog, onSuccess: refresh });
 
@@ -355,6 +357,7 @@ export default function ExercisesPage() {
                   weight: kg,
                   weightUnit,
                   timed,
+                  session: daySession,
                   day: selected,
                 })
               }
@@ -381,6 +384,7 @@ export default function ExercisesPage() {
               weight: kg,
               weightUnit,
               timed,
+              session: daySession,
               day: selected,
             })
           }

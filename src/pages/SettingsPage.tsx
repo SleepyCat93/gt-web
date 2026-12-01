@@ -517,7 +517,7 @@ function TrainingUnits() {
   return (
     <section className="card" aria-label="Unidades de entrenamiento">
       <h2>Peso en los entrenos</h2>
-      <div className="tabs">
+      <div className="tabs spaced">
         {(['kg', 'lb'] as const).map((u) => (
           <button key={u} type="button" className={`tab${unit === u ? ' on' : ''}`} aria-pressed={unit === u} onClick={() => setWeightUnit(u)}>
             {u === 'kg' ? 'Kilos (kg)' : 'Libras (lb)'}

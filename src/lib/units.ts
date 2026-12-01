@@ -16,11 +16,15 @@ const LB_PER_KG = 2.20462;
 /** The unit of a wger weight unit id; anything that is not lb counts as kg. */
 export const weightUnitOf = (id: number | null | undefined): WeightUnit => (id === WEIGHT_UNIT_ID.lb ? 'lb' : 'kg');
 
-/** A weight in another unit, rounded to what a gym can load: 0.5 lb or 0.25 kg. */
+/** A weight in another unit, rounded to what a gym can load (0.5 of either). */
 export function convertWeight(value: number, from: WeightUnit, to: WeightUnit): number {
   if (from === to) return value;
-  return to === 'lb' ? Math.round(value * LB_PER_KG * 2) / 2 : Math.round((value / LB_PER_KG) * 4) / 4;
+  return Math.round((to === 'lb' ? value * LB_PER_KG : value / LB_PER_KG) * 2) / 2;
 }
+
+/** Exercises usually held for time; «Por tiempo» starts ticked for them outside a plan. */
+const HELD = /plancha|plank|isom[eé]tric|wall ?sit|sentadilla (en|contra la) pared|hollow|dead ?hang|colgad|superman|puente lateral|side bridge|l-sit/i;
+export const usuallyTimed = (name: string) => HELD.test(name);
 
 /** Sets measured in time (plank, wall sit…) instead of repetitions. */
 export const isTimed = (unit: number | null | undefined) => unit === REP_UNIT.seconds || unit === REP_UNIT.minutes;
