@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from '../App';
 import { login, logout } from '../api/auth';
+import { setActingAs } from '../api/acting';
 import { addDays, dayString } from '../lib/date';
 import { dosesOf, dueOn, flagOf, scheduleText, weekdayOf } from '../lib/clinical';
 import type { Medication } from '../api/clinical';
@@ -165,4 +166,24 @@ it('says so on a server without the module', async () => {
   await login('cliente1', 'x');
   renderAt('/analiticas');
   expect(await screen.findByText('Este servidor aún no tiene el módulo de analíticas.')).toBeInTheDocument();
+});
+
+it('shows a trainer the medication and lab results without changing them', async () => {
+  meds = [med()];
+  wger();
+  await login('coach', 'x');
+  setActingAs({ id: 7, name: 'Ana' });
+  const first = renderAt('/medicacion');
+  const today = await screen.findByRole('region', { name: 'Tomas del día' });
+  expect(await within(today).findByText(/Vitamina D/)).toBeInTheDocument();
+  expect(within(today).queryByRole('button', { name: 'Tomada Vitamina D' })).not.toBeInTheDocument();
+  const mine = screen.getByRole('region', { name: 'Lo que tomo' });
+  expect(within(mine).queryByRole('button', { name: '+ Añadir' })).not.toBeInTheDocument();
+  expect(within(mine).queryByRole('button', { name: 'Borrar Vitamina D' })).not.toBeInTheDocument();
+  first.unmount();
+
+  renderAt('/analiticas');
+  expect(await screen.findByText('Solo las añade tu cliente.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '+ Añadir resultados' })).not.toBeInTheDocument();
+  setActingAs(null);
 });

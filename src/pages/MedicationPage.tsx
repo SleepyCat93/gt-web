@@ -34,7 +34,7 @@ const logDay = (l: MedicationLog) => dayString(new Date(l.datetime));
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const doseText = (dose: string | null, unit: string) => (dose ? `${Number(dose).toLocaleString('es-ES')} ${unit}`.trim() : unit);
 
-function DoseRow({ dose, day, onDone }: { dose: Dose; day: string; onDone: () => Promise<unknown> }) {
+function DoseRow({ dose, day, onDone, readOnly }: { dose: Dose; day: string; onDone: () => Promise<unknown>; readOnly: boolean }) {
   const m = dose.medication;
   const glp1 = m.kind === 'glp1';
   const [site, setSite] = useState('');
@@ -55,7 +55,7 @@ function DoseRow({ dose, day, onDone }: { dose: Dose; day: string; onDone: () =>
           </span>
         )}
       </span>
-      {l ? (
+      {readOnly ? null : l ? (
         <button className="ghost small" aria-label={`Deshacer ${m.name}`} disabled={undo.isPending} onClick={() => undo.mutate(l.id)}>
           Deshacer
         </button>
@@ -296,7 +296,7 @@ export default function MedicationPage() {
         ) : (
           <ul className="results">
             {doses.map((d, i) => (
-              <DoseRow key={`${d.medication.id}-${d.time}-${i}-${day}`} dose={d} day={day} onDone={refresh} />
+              <DoseRow key={`${d.medication.id}-${d.time}-${i}-${day}`} dose={d} day={day} onDone={refresh} readOnly={!!acting} />
             ))}
           </ul>
         )}
@@ -324,7 +324,9 @@ export default function MedicationPage() {
 
       <h2 className="section-title">Lo que tomo</h2>
       <section className="card" aria-label="Lo que tomo">
-        {editing === 'new' ? (
+        {acting ? (
+          <p className="muted sub">Solo lo cambia tu cliente.</p>
+        ) : editing === 'new' ? (
           <MedicationForm initial={null} onClose={() => setEditing(null)} />
         ) : (
           <button className="small" onClick={() => setEditing('new')}>
@@ -350,7 +352,7 @@ export default function MedicationPage() {
                   </span>
                   {m.notes && <span className="muted sub"> · {m.notes}</span>}
                 </span>
-                {confirming === m.id ? (
+                {acting ? null : confirming === m.id ? (
                   <span className="row">
                     <button className="small danger" disabled={remove.isPending} onClick={() => remove.mutate(m.id)}>
                       Borrar

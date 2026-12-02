@@ -5,6 +5,7 @@ import { dayString, shortDay } from '../lib/date';
 import { LAB_TESTS, flagOf, type Flag } from '../lib/clinical';
 import { readLabReport, reportDate } from '../lib/labReport';
 import { pdfLines } from '../lib/pdfText';
+import { useActingAs } from '../hooks';
 
 const FLAG: Record<Exclude<Flag, null>, string> = { low: 'Bajo', high: 'Alto', ok: 'En rango' };
 const n = (v: string | null) => (v === null || v === '' ? null : Number(v));
@@ -186,7 +187,7 @@ function AddResults({ onClose }: { onClose: () => void }) {
   );
 }
 
-function TestRow({ results }: { results: LabResult[] }) {
+function TestRow({ results, readOnly }: { results: LabResult[]; readOnly: boolean }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<number | null>(null);
@@ -234,7 +235,7 @@ function TestRow({ results }: { results: LabResult[] }) {
                     {shortDay(r.date)} · <strong>{show(r.value)}</strong> {r.unit}
                     {r.laboratory && <span className="muted small"> · {r.laboratory}</span>}
                   </span>
-                  {confirming === r.id ? (
+                  {readOnly ? null : confirming === r.id ? (
                     <span className="row">
                       <button className="small danger" onClick={() => remove.mutate(r.id)}>
                         Borrar
@@ -262,6 +263,7 @@ function TestRow({ results }: { results: LabResult[] }) {
 export default function LabsPage() {
   const results = useQuery({ queryKey: ['lab-results'], queryFn: listLabResults });
   const [adding, setAdding] = useState(false);
+  const acting = useActingAs();
   const header = (
     <header className="topbar">
       <h1 className="day">Analíticas</h1>
@@ -293,12 +295,16 @@ export default function LabsPage() {
     <>
       {header}
       <section className="card datacard" aria-label="Resultados">
-        <div className="toolbar">
-          <button className="small" onClick={() => setAdding(!adding)} aria-expanded={adding}>
-            + Añadir resultados
-          </button>
-        </div>
-        {adding && <AddResults onClose={() => setAdding(false)} />}
+        {acting ? (
+          <p className="muted sub">Solo las añade tu cliente.</p>
+        ) : (
+          <div className="toolbar">
+            <button className="small" onClick={() => setAdding(!adding)} aria-expanded={adding}>
+              + Añadir resultados
+            </button>
+          </div>
+        )}
+        {adding && !acting && <AddResults onClose={() => setAdding(false)} />}
         {keys.length === 0 ? (
           <p className="muted">Aún no hay resultados. Añade los de tu última analítica: glucosa, colesterol, vitamina D…</p>
         ) : (
@@ -322,7 +328,7 @@ export default function LabsPage() {
             </thead>
             <tbody>
               {keys.map((k) => (
-                <TestRow key={k} results={groups.get(k)!} />
+                <TestRow key={k} results={groups.get(k)!} readOnly={!!acting} />
               ))}
             </tbody>
           </table>
