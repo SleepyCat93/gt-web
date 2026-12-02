@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCycleSettings } from '../api/cycle';
+import { getProfile } from '../api/profile';
 import { setActingAs } from '../api/acting';
 import { useActingAs, useGymMembers, useMyClients } from '../hooks';
 import { workoutInProgress, workoutLink } from '../lib/workout';
@@ -21,6 +22,9 @@ export const SECTIONS = [
   { to: '/ajustes', label: 'Ajustes', icon: '⚙️' },
 ];
 
+/** Pinned at the bottom of the drawer. */
+const SETTINGS = SECTIONS[SECTIONS.length - 1];
+
 const COACH = [
   { to: '/clientes', label: 'Clientes', icon: '👥' },
   { to: '/dietas', label: 'Dietas', icon: '📋' },
@@ -30,33 +34,57 @@ const CYCLE = { to: '/ciclo', label: 'Ciclo', icon: '🌸' };
 
 const MANAGER = { to: '/equipo', label: 'Equipo', icon: '🗂️' };
 
-/** How many sections fit in the phone's bottom bar before «Más». */
-const PHONE_SLOTS = 4;
-
-function Item({ s }: { s: { to: string; label: string; icon: string } }) {
+function Item({ s }: { s: Section }) {
   return (
     <NavLink to={s.to} end={s.to === '/'} aria-label={s.label} className={({ isActive }) => (isActive ? 'navlink on' : 'navlink')}>
-      <span aria-hidden="true">{s.icon}</span>
+      <span aria-hidden="true" className="navicon">
+        {s.icon}
+      </span>
       <span aria-hidden="true">{s.label}</span>
     </NavLink>
   );
 }
 
+type Section = { to: string; label: string; icon: string };
+
+/** The section a path belongs to: the longest matching prefix, «/» only for itself. */
+export function currentSection(sections: Section[], path: string): Section | undefined {
+  return sections
+    .filter((s) => (s.to === '/' ? path === '/' || path.startsWith('/add/') : path === s.to || path.startsWith(s.to + '/')))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+}
+
 /**
- * Desktop: every section in a wrapping row. Phone: a bottom bar with the
- * first sections and «Más», which opens the rest.
+ * A slim bar with ☰ and the current section; ☰ slides a drawer in from the
+ * left with who is signed in, every section, and «Ajustes» at the bottom.
  */
 export default function Layout() {
-  const [more, setMore] = useState(false);
+  const [open, setOpen] = useState(false);
   const location = useLocation();
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    setMore(false);
+    setOpen(false);
     // A new section opens at the top, not at the scroll of the previous one.
     window.scrollTo(0, 0);
   }, [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    closeButton.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKey);
+    document.body.classList.add('drawer-open');
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.classList.remove('drawer-open');
+    };
+  }, [open]);
   const acting = useActingAs();
   const clients = useMyClients();
   const members = useGymMembers();
+  const profile = useQuery({ queryKey: ['profile'], queryFn: getProfile, staleTime: 300_000 });
   const qc = useQueryClient();
   const navigate = useNavigate();
   // Trainers get «Clientes»; the server says who is one.
@@ -65,13 +93,20 @@ export default function Layout() {
   // Only when the user turned it on; a trainer working as them sees it read-only.
   const cycle = useQuery({ queryKey: ['cycle-settings', acting?.id ?? 'me'], queryFn: getCycleSettings, staleTime: 60_000 });
   const sections = [
-    ...SECTIONS,
+    ...SECTIONS.filter((s) => s !== SETTINGS),
     ...(cycle.data?.enabled ? [CYCLE] : []),
     ...(clients.data ? (acting ? COACH.slice(0, 1) : COACH) : []),
     ...(members.data && !acting ? [MANAGER] : []),
   ];
-  const rest = sections.slice(PHONE_SLOTS);
-  const inRest = rest.some((s) => s.to === location.pathname);
+  const here = currentSection([...sections, SETTINGS], location.pathname);
+  // While acting, the profile query is the client's; the header names who is being worked on.
+  const who = acting ? acting.name : (profile.data?.username ?? '');
+  const email = acting ? 'Trabajando como este cliente' : (profile.data?.email ?? '');
+
+  function close() {
+    setOpen(false);
+    menuButton.current?.focus();
+  }
 
   function backToMe() {
     setActingAs(null);
@@ -91,32 +126,46 @@ export default function Layout() {
           </button>
         </div>
       )}
-      <nav className="mainnav desktop" aria-label="Secciones">
-        {sections.map((s) => (
-          <Item key={s.to} s={s} />
-        ))}
-      </nav>
-      <nav className="mainnav phone" aria-label="Secciones (móvil)">
-        {sections.slice(0, PHONE_SLOTS).map((s) => (
-          <Item key={s.to} s={s} />
-        ))}
+      <header className="appbar">
         <button
-          className={inRest || more ? 'navlink on' : 'navlink'}
-          aria-label="Más secciones"
-          aria-expanded={more}
-          onClick={() => setMore((m) => !m)}
+          ref={menuButton}
+          className="iconbtn"
+          aria-label="Abrir menú"
+          aria-expanded={open}
+          aria-controls="drawer"
+          onClick={() => setOpen(true)}
         >
           <span aria-hidden="true">☰</span>
-          <span aria-hidden="true">Más</span>
         </button>
-      </nav>
-      {more && (
-        <div className="moresheet" role="menu" aria-label="Más secciones">
-          {rest.map((s) => (
+        {here && (
+          <span className="appbar-title">
+            <span aria-hidden="true">{here.icon}</span> {here.label}
+          </span>
+        )}
+      </header>
+      <div className={open ? 'scrim show' : 'scrim'} aria-hidden="true" onClick={close} />
+      <aside id="drawer" className={open ? 'drawer open' : 'drawer'} aria-label="Menú">
+        <div className="drawer-head">
+          <span className="avatar" aria-hidden="true">
+            {(who[0] ?? '·').toUpperCase()}
+          </span>
+          <span className="drawer-who">
+            <strong>{who}</strong>
+            <span className="drawer-email">{email}</span>
+          </span>
+          <button ref={closeButton} className="iconbtn" aria-label="Cerrar menú" onClick={close}>
+            <span aria-hidden="true">✕</span>
+          </button>
+        </div>
+        <nav className="drawer-nav" aria-label="Secciones">
+          {sections.map((s) => (
             <Item key={s.to} s={s} />
           ))}
-        </div>
-      )}
+          <div className="drawer-foot">
+            <Item s={SETTINGS} />
+          </div>
+        </nav>
+      </aside>
       <WorkoutBanner owner={acting?.id ?? null} />
       <Outlet />
       <MedicationReminders />

@@ -50,6 +50,8 @@ const food = (id: number, origin: string, info: Record<string, unknown>): Food =
 function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
   return fakeFetch((url, init) => {
     if (url.pathname === '/api/v2/language/') return { body: page([{ id: 4, short_name: 'es' }]) };
+    if (url.pathname === '/api/v2/userprofile/' && !init.method)
+      return { body: { username: 'cliente1', email: 'cliente1@example.com', birthdate: null, height: null, gender: null, time_zone: '' } };
     if (url.pathname === '/api/v2/shared-meal/') return { body: sharedMealRows };
     const mealShare = url.pathname.match(/^\/api\/v2\/meal-share\/([^/]+)\/$/);
     if (mealShare && init.method === 'POST') {
@@ -337,18 +339,37 @@ it('shows every section in the navigation', async () => {
     expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
 });
 
-it('opens the remaining sections from «Más» on the phone bar', async () => {
+it('slides the menu in from ☰, names who is signed in and closes on navigation', async () => {
   wger();
   await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt('/');
-  const phone = await screen.findByRole('navigation', { name: 'Secciones (móvil)' });
-  expect(within(phone).getAllByRole('link')).toHaveLength(4);
-  await user.click(within(phone).getByRole('button', { name: 'Más secciones' }));
-  const sheet = screen.getByRole('menu', { name: 'Más secciones' });
-  await user.click(within(sheet).getByRole('link', { name: 'Ajustes' }));
+  const open = await screen.findByRole('button', { name: 'Abrir menú' });
+  expect(open).toHaveAttribute('aria-expanded', 'false');
+  await user.click(open);
+  expect(open).toHaveAttribute('aria-expanded', 'true');
+  const drawer = screen.getByRole('complementary', { name: 'Menú' });
+  expect(drawer).toHaveClass('open');
+  expect(await within(drawer).findByText('cliente1')).toBeInTheDocument();
+  await user.click(within(drawer).getByRole('link', { name: 'Ajustes' }));
   expect(await screen.findByRole('button', { name: 'Cerrar sesión' })).toBeInTheDocument();
-  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  expect(drawer).not.toHaveClass('open');
+  expect(screen.getByText('Ajustes', { selector: '.appbar-title' })).toBeInTheDocument();
+});
+
+it('closes the menu with ✕ and with Escape', async () => {
+  wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/');
+  await user.click(await screen.findByRole('button', { name: 'Abrir menú' }));
+  const drawer = screen.getByRole('complementary', { name: 'Menú' });
+  await user.click(within(drawer).getByRole('button', { name: 'Cerrar menú' }));
+  expect(drawer).not.toHaveClass('open');
+  await user.click(screen.getByRole('button', { name: 'Abrir menú' }));
+  await user.keyboard('{Escape}');
+  expect(drawer).not.toHaveClass('open');
+  expect(screen.getByRole('button', { name: 'Abrir menú' })).toHaveFocus();
 });
 
 it('deletes a weight after a second tap', async () => {
