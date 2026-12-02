@@ -10,6 +10,7 @@ import { dayString } from '../lib/date';
 import { Link } from 'react-router-dom';
 import MedicationReminders from './MedicationReminders';
 import { HealthAutoSync } from './HealthConnect';
+import { closeOnBack } from '../lib/backButton';
 
 export const SECTIONS = [
   { to: '/', label: 'Diario', icon: '📓' },
@@ -76,7 +77,10 @@ export default function Layout() {
     };
     document.addEventListener('keydown', onKey);
     document.body.classList.add('drawer-open');
+    // Android's Back closes the menu instead of leaving the app.
+    const stopBack = closeOnBack(close);
     return () => {
+      stopBack();
       document.removeEventListener('keydown', onKey);
       document.body.classList.remove('drawer-open');
     };
