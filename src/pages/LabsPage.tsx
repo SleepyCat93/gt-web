@@ -39,6 +39,7 @@ function AddResults({ onClose }: { onClose: () => void }) {
   const [lab, setLab] = useState('');
   const [rows, setRows] = useState<Row[]>([rowFor('glucose')]);
   const [read, setRead] = useState<'reading' | 'none' | 'error' | number | null>(null);
+  const [why, setWhy] = useState('');
   async function fromPdf(file: File) {
     setRead('reading');
     try {
@@ -49,7 +50,8 @@ function AddResults({ onClose }: { onClose: () => void }) {
       const d = reportDate(lines);
       if (d && d <= dayString()) setDate(d);
       setRead(found.length);
-    } catch {
+    } catch (e) {
+      setWhy(e instanceof Error ? e.message : String(e));
       setRead('error');
     }
   }
@@ -107,7 +109,11 @@ function AddResults({ onClose }: { onClose: () => void }) {
           No he encontrado resultados que reconozca. Si es un informe escaneado (una foto), no tiene texto que leer: escribe los valores.
         </p>
       )}
-      {read === 'error' && <p className="error small">No se pudo abrir el PDF.</p>}
+      {read === 'error' && (
+        <p className="error small">
+          No se pudo abrir el PDF.{why && <span className="muted sub"> ({why})</span>}
+        </p>
+      )}
       <p className="muted sub">El PDF se lee en tu dispositivo: no se sube a ningún sitio.</p>
       <div className="grid2">
         <label>
