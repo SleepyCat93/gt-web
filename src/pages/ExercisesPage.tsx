@@ -94,11 +94,20 @@ function ExerciseCard({
           {planned ? `${logs.length}/${sets.length}` : logs.length}
         </span>
       </div>
-      <p className="muted small">{planned ? planText(sets, unit) : 'Fuera de la rutina'}</p>
-      {/* A note every set shares; per-set labels are already in the plan text */}
-      {sets.length > 0 && sets.every((x) => x.comment && x.comment === sets[0].comment) && !WARM_UP.test(sets[0].comment) && (
-        <p className="small">{sets[0].comment}</p>
-      )}
+      {/* A label every set shares: a short one (Back-off, Top set…) is a tag on the plan, a longer one a note. Per-set labels are already in the plan text. */}
+      {(() => {
+        const shared = sets.length > 0 && sets.every((x) => x.comment && x.comment === sets[0].comment) && !WARM_UP.test(sets[0].comment ?? '') ? sets[0].comment!.trim() : '';
+        const tag = shared.length > 0 && shared.length <= 20;
+        return (
+          <>
+            <p className="muted small">
+              {planned ? planText(sets, unit) : 'Fuera de la rutina'}
+              {tag && <span className="pill gap">{shared}</span>}
+            </p>
+            {shared && !tag && <p className="small note">Nota: {shared}</p>}
+          </>
+        );
+      })()}
       <ul className="results">
         {logs.map((l, i) => (
           <li key={l.id} className="draft">
