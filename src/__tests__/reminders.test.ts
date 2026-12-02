@@ -7,6 +7,7 @@ const plugin = vi.hoisted(() => ({
   pending: [] as { id: number }[],
   scheduled: [] as { id: number; schedule: { at: Date }; extra: unknown; title: string }[][],
   cancelled: [] as number[][],
+  cleared: 0,
 }));
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }));
@@ -18,6 +19,13 @@ vi.mock('@capacitor/local-notifications', () => ({
     getPending: vi.fn(async () => ({ notifications: plugin.pending })),
     cancel: vi.fn(async ({ notifications }: { notifications: { id: number }[] }) => {
       plugin.cancelled.push(notifications.map((n) => n.id));
+    }),
+    // Everything goes: what getPending lists is what the test expects gone.
+    cancelAll: vi.fn(async () => {
+      plugin.cancelled.push(plugin.pending.map((n) => n.id));
+    }),
+    removeAllDeliveredNotifications: vi.fn(async () => {
+      plugin.cleared += 1;
     }),
     schedule: vi.fn(async ({ notifications }: { notifications: (typeof plugin.scheduled)[number] }) => {
       plugin.scheduled.push(notifications);
@@ -88,6 +96,7 @@ describe('phone reminders', () => {
     plugin.pending = [];
     plugin.scheduled = [];
     plugin.cancelled = [];
+    plugin.cleared = 0;
   });
 
   it('do nothing until turned on, then replace the pending ones but keep the snoozed', async () => {
@@ -129,6 +138,8 @@ describe('phone reminders', () => {
     plugin.pending = [{ id: 1 }, { id: 1_000_000_001 }];
     logout();
     await vi.waitFor(() => expect(plugin.cancelled.at(-1)).toEqual([1, 1_000_000_001]));
+    // Those already in the notification shade go too.
+    await vi.waitFor(() => expect(plugin.cleared).toBeGreaterThan(0));
     expect(r.remindersOn()).toBe(false);
   });
 });

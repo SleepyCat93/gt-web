@@ -10,6 +10,7 @@ import {
   latestWeights,
 } from '../api/body';
 import { dayString, formatDay } from '../lib/date';
+import { checkinGroup } from '../lib/checkin';
 import { useActingAs } from '../hooks';
 import { useSearchParams } from 'react-router-dom';
 import ActivityCard from '../components/ActivityCard';
@@ -38,8 +39,13 @@ export default function CheckInPage() {
 
   const weights = useQuery({ queryKey: ['weights'], queryFn: () => latestWeights() });
   const categories = useQuery({ queryKey: ['checkin-categories'], queryFn: checkinCategories });
+  const [showMore, setShowMore] = useState(false);
+  // Weekly tape measures up front; the rest folded; device metrics not at all.
+  const main = (categories.data ?? []).filter((c) => checkinGroup(c) === 'main');
+  const more = (categories.data ?? []).filter((c) => checkinGroup(c) === 'more');
+  const shown = showMore ? [...main, ...more] : main;
   const latest = useQueries({
-    queries: (categories.data ?? []).map((c) => ({
+    queries: shown.map((c) => ({
       queryKey: ['latest-measurement', c.id],
       queryFn: () => latestMeasurement(c.id),
     })),
@@ -112,7 +118,7 @@ export default function CheckInPage() {
           )}
 
           <h2 className="section-title">Medidas</h2>
-          {(categories.data ?? []).map((c, i) => {
+          {shown.map((c, i) => {
             const last = latest[i]?.data;
             return (
               <label key={c.id}>
@@ -126,7 +132,14 @@ export default function CheckInPage() {
               </label>
             );
           })}
-          {categories.data?.length === 0 && <p className="muted small">Aún no hay medidas. Añade la primera (cintura, cadera…).</p>}
+          {more.length > 0 && (
+            <button type="button" className="ghost small" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
+              {showMore ? 'Menos medidas' : `Más medidas (${more.length})`}
+            </button>
+          )}
+          {categories.data && main.length + more.length === 0 && (
+            <p className="muted small">Aún no hay medidas. Añade la primera (cintura, cadera…).</p>
+          )}
 
           {save.isError && <p className="error">No se pudo guardar. Revisa los valores.</p>}
           {saved && (

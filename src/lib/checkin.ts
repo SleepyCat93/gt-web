@@ -1,0 +1,29 @@
+import type { Category } from '../api/body';
+
+/**
+ * Which measurements the Check-In form asks for.
+ *
+ * - main: tape measures in cm (waist, hips, neck…) and body fat, the ones a
+ *   person takes by hand each week. Height is in the profile, not here.
+ * - more: other hand-named ones (body water, lean mass, basal metabolism…),
+ *   folded under «Más medidas».
+ * - hidden: what a watch or an import recorded (heart rate variability,
+ *   oxygen, cadence…). They show in Informes, never as a field to type into.
+ */
+export type CheckinGroup = 'main' | 'more' | 'hidden';
+
+const DEVICE_UNITS = /bpm|ms\b|breaths|steps|per_second|percent|\/min/i;
+/** An import's field name (distance, heart_rate_max), not one a person typed. */
+const RAW_KEY = /^[a-z0-9]+(_[a-z0-9]+)*$/;
+const MAIN_NAMES = /grasa corporal/i;
+const NOT_HERE = /^(altura|estatura)$/i;
+
+export function checkinGroup(c: Category): CheckinGroup {
+  const name = c.name.trim();
+  const unit = c.unit.trim();
+  const rawKey = RAW_KEY.test(name) && (name.includes('_') || unit.toLowerCase() !== 'cm');
+  if (rawKey || DEVICE_UNITS.test(unit) || NOT_HERE.test(name)) return 'hidden';
+  if (/^(fc|frecuencia cardiaca|frecuencia cardíaca)\b/i.test(name)) return 'hidden';
+  if (unit.toLowerCase() === 'cm' || MAIN_NAMES.test(name)) return 'main';
+  return 'more';
+}

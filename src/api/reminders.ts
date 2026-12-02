@@ -110,7 +110,18 @@ export async function askExact(): Promise<boolean> {
   }
 }
 
+/**
+ * Every reminder off the phone: the scheduled ones and those already shown in
+ * the notification shade, which still name the medicine and dose. All of this
+ * app's notifications are reminders.
+ */
+async function cancelEverything() {
+  await LocalNotifications.cancelAll();
+  await LocalNotifications.removeAllDeliveredNotifications();
+}
+
 async function cancel(all: boolean) {
+  if (all) return cancelEverything();
   const { notifications } = await LocalNotifications.getPending();
   const ids = notifications.filter((n) => all || n.id < SNOOZE_BASE).map((n) => ({ id: n.id }));
   if (ids.length) await LocalNotifications.cancel({ notifications: ids });
