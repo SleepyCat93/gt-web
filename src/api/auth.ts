@@ -97,6 +97,10 @@ export function logout() {
     // Private mode: nothing was stored.
   }
   setActingAs(null);
+  // Medication reminders name the account's medicines and doses: none stay
+  // scheduled for whoever picks up the phone next. Loaded lazily, it pulls in
+  // the native plugin.
+  void import('./reminders').then((r) => r.forgetReminders()).catch(() => undefined);
   sessionListeners.forEach((l) => l());
 }
 

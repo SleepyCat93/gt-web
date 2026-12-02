@@ -121,4 +121,14 @@ describe('phone reminders', () => {
     await vi.waitFor(() => expect(plugin.cancelled).toEqual([[1]]));
     expect(r.remindersOn()).toBe(false);
   });
+
+  it('logout itself cancels them, without the reminders component on screen', async () => {
+    const r = await import('../api/reminders');
+    const { logout } = await import('../api/auth');
+    await r.enableReminders();
+    plugin.pending = [{ id: 1 }, { id: 1_000_000_001 }];
+    logout();
+    await vi.waitFor(() => expect(plugin.cancelled.at(-1)).toEqual([1, 1_000_000_001]));
+    expect(r.remindersOn()).toBe(false);
+  });
 });

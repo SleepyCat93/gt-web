@@ -170,7 +170,8 @@ export function onReminderAction(handle: (action: string, extra: ReminderExtra, 
 
 /** Signing out takes them off the phone: they name what someone takes. */
 export function forgetReminders(): void {
-  if (!remindersAvailable() || !remindersOn()) return;
+  // Cancels even when the switch reads off: the pending ones must go.
+  if (!remindersAvailable()) return;
   store(false);
   void cancel(true).catch(() => undefined);
 }
