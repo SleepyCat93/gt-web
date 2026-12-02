@@ -6,13 +6,22 @@
  * worker is bundled by Vite as a plain .js worker: some servers send .mjs files
  * with a type browsers refuse to run as a module worker.
  */
+/** A lab report is a few pages; anything far larger is not one. */
+export const MAX_PDF_BYTES = 20 * 1024 * 1024;
+
 export async function pdfLines(file: Blob): Promise<string[]> {
+  if (file.size > MAX_PDF_BYTES) throw new Error('el PDF pasa de 20 MB');
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const { default: PdfWorker } = await import('pdfjs-dist/legacy/build/pdf.worker.mjs?worker');
   const worker = new PdfWorker();
   pdfjs.GlobalWorkerOptions.workerPort = worker;
   try {
-    const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const doc = await pdfjs.getDocument({
+      data: new Uint8Array(await file.arrayBuffer()),
+      // Only text is read: no generated code, no fonts or scripts from the file.
+      isEvalSupported: false,
+      enableXfa: false,
+    }).promise;
     const lines: string[] = [];
     for (let n = 1; n <= Math.min(doc.numPages, 20); n++) {
       const content = await (await doc.getPage(n)).getTextContent();

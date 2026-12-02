@@ -82,9 +82,20 @@ if (typeof window !== 'undefined')
     if (e.key === REFRESH_KEY && !e.newValue && accessToken !== null) logout();
   });
 
+/**
+ * Phone-wide settings that belong to whoever is signed in: Health Connect sync
+ * would otherwise send this phone's steps and sleep to the next account.
+ */
+const PER_ACCOUNT_KEYS = ['gt.healthConnect'];
+
 export function logout() {
   accessToken = null;
   writeRefresh(null);
+  try {
+    PER_ACCOUNT_KEYS.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    // Private mode: nothing was stored.
+  }
   setActingAs(null);
   sessionListeners.forEach((l) => l());
 }
