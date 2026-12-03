@@ -7,8 +7,9 @@ export const APP_NAME = 'CatTrainer';
  */
 export const HOLDER = {
   name: '[Titular pendiente]',
-  id: '[NIF pendiente]',
-  email: '[correo de privacidad pendiente]',
+  /** Tax id; empty for the free, non-commercial pilot (then it is not shown). */
+  id: '',
+  email: 'cattrainerprivacidad@gmail.com',
   site: typeof window === 'undefined' ? '' : window.location.host,
 };
 

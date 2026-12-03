@@ -16,7 +16,8 @@ function Privacy() {
       <p>
         <strong>Quién trata tus datos.</strong> Tu entrenador o entrenadora es el responsable de tus datos: decide para qué se
         usan dentro del seguimiento que te ofrece. {APP_NAME} es la plataforma que usa para ese seguimiento; la gestiona{' '}
-        {HOLDER.name} ({HOLDER.id}), que actúa como encargado del tratamiento por cuenta de tu entrenador. Contacto de privacidad:{' '}
+        {HOLDER.name}
+        {HOLDER.id ? ` (${HOLDER.id})` : ''}, que actúa como encargado del tratamiento por cuenta de tu entrenador. Contacto de privacidad:{' '}
         {HOLDER.email}.
       </p>
       <p>
@@ -26,10 +27,15 @@ function Privacy() {
         <li>Cuenta: nombre de usuario, correo, contraseña (guardada cifrada) y zona horaria.</li>
         <li>Perfil: fecha de nacimiento, sexo y altura, si los das.</li>
         <li>
-          Datos de salud: peso, medidas corporales, comidas y alimentos, entrenamientos, pasos y minutos de cardio, y los objetivos
-          que te pone tu entrenador.
+          Datos de salud: peso, medidas corporales, comidas y alimentos, entrenamientos, pasos y minutos de cardio, sueño, cómo te
+          encuentras cada día, ciclo menstrual, medicación y sus tomas, analíticas (incluidos los PDF que subas), fotos de
+          progreso y los objetivos que te pone tu entrenador.
         </li>
-        <li>Datos técnicos: registros de acceso del servidor, durante 30 días, por seguridad.</li>
+        <li>
+          Health Connect, solo si lo activas: la app lee (no escribe) tus pasos, peso, sueño y entrenamientos de los últimos 14
+          días y los añade a tu cuenta.
+        </li>
+        <li>Datos técnicos: registros de acceso del servidor (IP, fecha y página pedida), por seguridad, durante 30 días como máximo.</li>
       </ul>
       <p>
         <strong>Para qué.</strong> Solo para que tú y tu entrenador hagáis el seguimiento de tu alimentación y tu entrenamiento. No
@@ -137,7 +143,8 @@ function Notice() {
   return (
     <>
       <p>
-        <strong>Titular:</strong> {HOLDER.name}, {HOLDER.id}. <strong>Contacto:</strong> {HOLDER.email}.{' '}
+        <strong>Titular:</strong> {HOLDER.name}
+        {HOLDER.id ? `, ${HOLDER.id}` : ''}. <strong>Contacto:</strong> {HOLDER.email}.{' '}
         <strong>Sitio:</strong> {HOLDER.site}.
       </p>
       <p>
