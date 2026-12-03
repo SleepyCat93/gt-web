@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { POSES, deletePhoto, listPhotos, photoBlob, uploadPhoto, type Pose, type ProgressPhoto } from '../api/wellbeing';
 import { shortDay } from '../lib/date';
@@ -27,7 +27,7 @@ function Compare({ photos }: { photos: ProgressPhoto[] }) {
   const mine = photos.filter((x) => x.pose === (pose ?? poses[0]?.value)).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
   const [beforeId, setBefore] = useState<number | null>(null);
   const [afterId, setAfter] = useState<number | null>(null);
-  if (!poses.length) return <p className="muted small">Cuando tengas dos fotos de la misma pose podrás compararlas aquí.</p>;
+  if (!poses.length) return <p className="muted small">Para comparar hacen falta dos fotos de la misma pose (por ejemplo, dos de frente).</p>;
   const before = mine.find((x) => x.id === beforeId) ?? mine[0];
   const after = mine.find((x) => x.id === afterId) ?? mine[mine.length - 1];
   const pick = (value: number | undefined, set: (id: number) => void, label: string) => (
@@ -67,11 +67,11 @@ function Compare({ photos }: { photos: ProgressPhoto[] }) {
 }
 
 /** Progress photos: add the day's, see them by date and compare before/after. Private to the user (and their trainer). */
-export default function ProgressPhotos({ day, readOnly }: { day: string; readOnly: boolean }) {
+export default function ProgressPhotos({ day, readOnly, compareFirst = false }: { day: string; readOnly: boolean; compareFirst?: boolean }) {
   const qc = useQueryClient();
   const photos = useQuery({ queryKey: ['photos'], queryFn: listPhotos });
   const [pose, setPose] = useState<Pose>('front');
-  const [comparing, setComparing] = useState(false);
+  const [comparing, setComparing] = useState(compareFirst);
   const [confirming, setConfirming] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
   const upload = useMutation({
@@ -86,10 +86,15 @@ export default function ProgressPhotos({ day, readOnly }: { day: string; readOnl
     },
   });
   const all = photos.data ?? [];
+  // Opened from «Fotos» on a client's card: bring the comparison into view once the photos are in.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (compareFirst && photos.isSuccess) box.current?.scrollIntoView?.({ block: 'start' });
+  }, [compareFirst, photos.isSuccess]);
   const shown = showAll ? all : all.slice(0, 9);
 
   return (
-    <section className="card" aria-label="Fotos de progreso">
+    <section className="card anchor" ref={box} aria-label="Fotos de progreso">
       <h2>Fotos de progreso</h2>
       {!readOnly && (
         <div className="toolbar">
@@ -123,13 +128,21 @@ export default function ProgressPhotos({ day, readOnly }: { day: string; readOnl
         </div>
       )}
       {readOnly && all.length >= 2 && (
-        <button className="ghost small" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>
-          Comparar
-        </button>
+        <div className="toolbar">
+          <button className="ghost small" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>
+            {comparing ? 'Ocultar comparativa' : 'Comparar antes y después'}
+          </button>
+        </div>
+      )}
+      {readOnly && photos.isSuccess && all.length < 2 && (
+        <p className="muted small">
+          {all.length === 0 ? 'Tu cliente aún no ha subido fotos.' : 'Tu cliente solo tiene una foto.'} Cuando suba dos de la misma pose podrás
+          compararlas aquí.
+        </p>
       )}
       {upload.isError && <p className="error small">No se pudo subir la foto (solo JPG o PNG).</p>}
-      {comparing && <Compare photos={all} />}
-      {photos.isSuccess && all.length === 0 && (
+      {comparing && all.length >= 2 && <Compare photos={all} />}
+      {!readOnly && photos.isSuccess && all.length === 0 && (
         <p className="muted small">Hazte fotos con la misma luz y la misma pose cada pocas semanas: así se ve el cambio mejor que en la báscula.</p>
       )}
       {shown.length > 0 && (
