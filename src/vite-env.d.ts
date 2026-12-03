@@ -6,3 +6,6 @@ interface ImportMetaEnv {
   /** App key for the public gateway (X-GT-App); only for the APK build. */
   readonly VITE_APP_KEY?: string;
 }
+
+/** Commit and date of the build (vite.config.ts). */
+declare const __APP_VERSION__: string;
