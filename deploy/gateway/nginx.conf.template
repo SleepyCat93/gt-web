@@ -1,9 +1,10 @@
 # Public gateway of the pilot (Tailscale Funnel). Only the GT app gets through:
-# no web pages, no Django admin or wger web, no API schema, no PowerSync.
+# no web pages but the legal ones, no Django admin or wger web, no API schema, no PowerSync.
 #
 #   Internet -> Funnel (tailscaled, TLS) -> 127.0.0.1:<port> -> this nginx
 #     /api/, /allauth/app/... -> wger's Django (web:8000), with the client's real IP
 #     /media/ (not gallery)   -> wger's nginx (public exercise/ingredient images)
+#     /privacidad, /condiciones, /aviso-legal (+ /assets/) -> gt-web (public legal pages)
 #     anything else           -> 404
 #
 # The app is told apart by the X-GT-App key built into the APK (VITE_APP_KEY)
@@ -53,6 +54,8 @@ map $http_origin $gt_bad_origin {
     default             1;
     ""                  0;
     "https://localhost" 0;
+    # Our own address: the legal pages load their scripts in CORS mode.
+    "https://luigi.tailddf2b1.ts.net:10000" 0;
 }
 # Only our own name (Funnel delivers it, but the Host header is the client's).
 map $http_host $gt_bad_host {
@@ -123,6 +126,22 @@ server {
         limit_req zone=gt_api burst=120 nodelay;
         set $wger_files http://nginx:80;
         proxy_pass $wger_files;
+    }
+
+    # Legal pages (privacy policy for Google Play, terms, legal notice) and the
+    # files they need, from gt-web. The web build has no app key, so the rest of
+    # the web cannot use the API from here. gt-web sends its own security headers.
+    location ~ "^/(privacidad|condiciones|aviso-legal|privacypolicy\.html|favicon\.svg)$" {
+        limit_req zone=gt_api burst=60 nodelay;
+        add_header X-Frame-Options "DENY" always;
+        set $gt_web http://gtweb:80;
+        proxy_pass $gt_web;
+    }
+    location ^~ /assets/ {
+        limit_req zone=gt_api burst=120 nodelay;
+        add_header X-Frame-Options "DENY" always;
+        set $gt_web http://gtweb:80;
+        proxy_pass $gt_web;
     }
 
     location / { return 404; }
