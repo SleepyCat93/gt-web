@@ -1,4 +1,4 @@
-# GT Testing · web del cliente
+# CatTrainer · web del cliente
 
 Web sencilla para que los clientes de un entrenador registren su día: comidas por Desayuno / Comida / Merienda / Cena, búsqueda de alimentos con marca y kcal, y código de barras (con la cámara en Chrome o escrito a mano).
 

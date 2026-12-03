@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom';
 import MedicationReminders from './MedicationReminders';
 import { HealthAutoSync } from './HealthConnect';
 import { closeOnBack } from '../lib/backButton';
+import { Wordmark } from './Logo';
 
 export const SECTIONS = [
   { to: '/', label: 'Diario', icon: '📓' },
@@ -149,6 +150,9 @@ export default function Layout() {
       </header>
       <div className={open ? 'scrim show' : 'scrim'} aria-hidden="true" onClick={close} />
       <aside id="drawer" className={open ? 'drawer open' : 'drawer'} aria-label="Menú">
+        <div className="drawer-brand">
+          <Wordmark size={32} />
+        </div>
         <div className="drawer-head">
           <span className="avatar" aria-hidden="true">
             {(who[0] ?? '·').toUpperCase()}

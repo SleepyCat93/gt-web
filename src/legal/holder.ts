@@ -1,5 +1,5 @@
-/** The app's name, provisional until the final one is chosen: change it here only. */
-export const APP_NAME = 'GT Testing';
+/** The app's name: change it here (and in index.html, capacitor.config.ts and Android's strings.xml). */
+export const APP_NAME = 'CatTrainer';
 
 /**
  * Who runs this server. Fill in before production: the legal pages

@@ -7,7 +7,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  */
 const config: CapacitorConfig = {
   appId: 'io.github.sleepycat93.coach',
-  appName: 'GT Testing',
+  appName: 'CatTrainer',
   webDir: 'dist',
   android: {
     // Only HTTPS servers; no mixed content.
@@ -15,7 +15,7 @@ const config: CapacitorConfig = {
   },
   plugins: {
     // Medication reminders: the status-bar icon (res/drawable/ic_stat_pill.xml).
-    LocalNotifications: { smallIcon: 'ic_stat_pill', iconColor: '#111827' },
+    LocalNotifications: { smallIcon: 'ic_stat_pill', iconColor: '#F5A524' },
   },
 };
 
