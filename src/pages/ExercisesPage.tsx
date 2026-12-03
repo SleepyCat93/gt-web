@@ -172,7 +172,7 @@ function OtherDay({ days, routineId, open = false }: { days: { id: number; name:
   if (!shown)
     return (
       <button className="ghost small other-day" onClick={() => setShown(true)}>
-        Hoy prefiero hacer otro día de la rutina
+        Otro día de la rutina
       </button>
     );
   return (
