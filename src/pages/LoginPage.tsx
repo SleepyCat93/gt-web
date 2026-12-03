@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthError, login } from '../api/auth';
-import { APP_NAME } from '../legal/holder';
+import { Wordmark } from '../components/Logo';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -29,7 +29,10 @@ export default function LoginPage() {
 
   return (
     <section className="card login">
-      <h1>{APP_NAME}</h1>
+      <h1 className="login-brand">
+        <Wordmark size={56} />
+      </h1>
+      <p className="muted login-tagline">Tu seguimiento, con tu entrenador.</p>
       {(location.state as { deleted?: boolean } | null)?.deleted && (
         <p className="muted" role="status">
           Tu cuenta y tus datos se han borrado.

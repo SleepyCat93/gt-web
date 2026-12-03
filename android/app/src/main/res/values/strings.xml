@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">GT Testing</string>
-    <string name="title_activity_main">GT Testing</string>
+    <string name="app_name">CatTrainer</string>
+    <string name="title_activity_main">CatTrainer</string>
     <string name="package_name">io.github.sleepycat93.coach</string>
     <string name="custom_url_scheme">io.github.sleepycat93.coach</string>
 </resources>
