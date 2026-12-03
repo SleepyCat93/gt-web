@@ -45,11 +45,17 @@ function pickTokens(body: unknown): TokenPair {
 
 /** What to tell the user for a failed sign-in, by HTTP status. */
 export function loginErrorMessage(status: number, body: unknown): string {
+  const tooMany = 'Demasiados intentos. Espera unos minutos y vuelve a probar.';
+  // Lockouts come as plain text (django-axes) or HTML (the gateway's rate limit).
+  if (status === 429) return tooMany;
   // A proxy error page (HTML) means wger itself was not reached.
   if (body === null || status === 502 || status === 503 || status === 504)
     return 'No se puede conectar con el servidor. Inténtalo más tarde.';
+  // allauth's own limit per user answers 400 with this code.
+  const errors = (body as { errors?: { code?: string }[] } | null)?.errors;
+  if (errors?.some((e) => e.code === 'too_many_login_attempts')) return tooMany;
   if (status === 400 || status === 401) return 'Usuario o contraseña incorrectos';
-  if (status === 403 || status === 429) return 'Demasiados intentos. Espera unos minutos y vuelve a probar.';
+  if (status === 403) return tooMany;
   return `Error inesperado (código ${status}).`;
 }
 

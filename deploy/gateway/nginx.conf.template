@@ -1,0 +1,129 @@
+# Public gateway of the pilot (Tailscale Funnel). Only the GT app gets through:
+# no web pages, no Django admin or wger web, no API schema, no PowerSync.
+#
+#   Internet -> Funnel (tailscaled, TLS) -> 127.0.0.1:<port> -> this nginx
+#     /api/, /allauth/app/... -> wger's Django (web:8000), with the client's real IP
+#     /media/ (not gallery)   -> wger's nginx (public exercise/ingredient images)
+#     anything else           -> 404
+#
+# The app is told apart by the X-GT-App key built into the APK (VITE_APP_KEY)
+# and by its origin (https://localhost). The key is not a real secret (it is in
+# the APK); it keeps bots and browsers off. Accounts are protected by the login,
+# django-axes (lockout per IP) and the rate limits below.
+#
+# ${GT_APP_KEY} is filled in at start-up from the container environment.
+
+# --- Real client IP ------------------------------------------------------
+# tailscaled connects through Docker's port mapping (172.16.0.0/12) and appends
+# the client's address to X-Forwarded-For. Only that last address is trusted:
+# whatever the client wrote in the header itself comes before it and is ignored.
+set_real_ip_from 172.16.0.0/12;
+set_real_ip_from 127.0.0.1;
+real_ip_header X-Forwarded-For;
+real_ip_recursive off;
+
+server_tokens off;
+
+# --- Rate limits (per real IP) --------------------------------------------
+# The app fires a few dozen requests when a screen opens: generous burst.
+limit_req_zone $binary_remote_addr zone=gt_api:10m rate=20r/s;
+# Login and password change: 6 a minute, 5 at once.
+limit_req_zone $binary_remote_addr zone=gt_login:10m rate=6r/m;
+limit_conn_zone $binary_remote_addr zone=gt_conn:10m;
+limit_req_status 429;
+limit_conn_status 429;
+
+# --- Is it our app? -------------------------------------------------------
+map_hash_bucket_size 128;  # room for the 48-character key
+# An empty key would let everything in: then nginx refuses to start
+# (duplicate "" entry), which is what we want.
+map $http_x_gt_app $gt_key_ok {
+    default 0;
+    ""      0;
+    "${GT_APP_KEY}" 1;
+}
+# CORS preflights (OPTIONS) carry no custom header values.
+map "$request_method:$gt_key_ok" $gt_refuse {
+    default      1;
+    "~^OPTIONS:" 0;
+    "~:1$"       0;
+}
+# Browsers always send Origin on cross-origin calls: only the app's is allowed.
+map $http_origin $gt_bad_origin {
+    default             1;
+    ""                  0;
+    "https://localhost" 0;
+}
+# Only our own name (Funnel delivers it, but the Host header is the client's).
+map $http_host $gt_bad_host {
+    default 1;
+    "~^luigi\.tailddf2b1\.ts\.net(:[0-9]+)?$" 0;
+}
+
+log_format gt_json escape=json
+    '{"ts":"$time_iso8601","client_ip":"$remote_addr","method":"$request_method",'
+    '"uri":"$uri","status":$status,"size":$body_bytes_sent,"duration":$request_time,'
+    '"origin":"$http_origin","app":"$gt_key_ok","ua":"$http_user_agent"}';
+
+server {
+    listen 80 default_server;
+    access_log /dev/stdout gt_json;
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
+    client_max_body_size 25m;
+    limit_conn gt_conn 40;
+
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+    proxy_hide_header X-Frame-Options;
+    add_header X-Frame-Options "DENY" always;
+    proxy_hide_header Set-Cookie;
+
+    if ($gt_bad_host)   { return 404; }
+    if ($gt_bad_origin) { return 403; }
+
+    # Common settings for the Django upstream
+    set $wger_app http://web:8000;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header Cookie "";
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+
+    location = /allauth/app/v1/auth/login {
+        if ($gt_refuse) { return 404; }
+        limit_req zone=gt_login burst=5 nodelay;
+        proxy_pass $wger_app;
+    }
+    location = /allauth/app/v1/account/password/change {
+        if ($gt_refuse) { return 404; }
+        limit_req zone=gt_login burst=5 nodelay;
+        proxy_pass $wger_app;
+    }
+    location = /allauth/app/v1/tokens/refresh {
+        if ($gt_refuse) { return 404; }
+        limit_req zone=gt_api burst=20 nodelay;
+        proxy_pass $wger_app;
+    }
+
+    location ^~ /api/v2/schema { return 404; }
+    location /api/ {
+        if ($gt_refuse) { return 404; }
+        limit_req zone=gt_api burst=120 nodelay;
+        proxy_pass $wger_app;
+    }
+
+    # Progress photos are private: only through /api/v2/gallery/{id}/file/.
+    location ^~ /media/gallery/ { return 404; }
+    location /media/ {
+        limit_req zone=gt_api burst=120 nodelay;
+        set $wger_files http://nginx:80;
+        proxy_pass $wger_files;
+    }
+
+    location / { return 404; }
+}

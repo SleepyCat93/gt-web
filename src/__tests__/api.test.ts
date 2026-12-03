@@ -64,6 +64,15 @@ describe('auth', () => {
     await expect(login('x', 'y')).rejects.toThrow('No se puede conectar con el servidor');
   });
 
+  it('tells the lockouts of django-axes, allauth and the gateway as too many attempts', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('Account locked: too many login attempts.', { status: 429 })));
+    await expect(login('x', 'y')).rejects.toThrow('Demasiados intentos');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>429 Too Many Requests</html>', { status: 429 })));
+    await expect(login('x', 'y')).rejects.toThrow('Demasiados intentos');
+    fakeFetch(() => ({ status: 400, body: { status: 400, errors: [{ code: 'too_many_login_attempts' }] } }));
+    await expect(login('x', 'y')).rejects.toThrow('Demasiados intentos');
+  });
+
   it('treats a non-JSON (proxy) error page as no connection', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>Bad Gateway</html>', { status: 400 })));
     await expect(login('x', 'y')).rejects.toThrow('No se puede conectar con el servidor');
