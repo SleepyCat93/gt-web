@@ -16,6 +16,9 @@ const DEVICE_UNITS = /bpm|ms\b|breaths|steps|per_second|percent|\/min/i;
 /** An import's field name (distance, heart_rate_max), not one a person typed. */
 const RAW_KEY = /^[a-z0-9]+(_[a-z0-9]+)*$/;
 const MAIN_NAMES = /grasa corporal/i;
+/** Spanish names of what a watch measures: never typed in by hand. */
+const DEVICE_NAMES =
+  /^(fc\b|frecuencia (cardiaca|cardíaca|respiratoria)|pulso|ox[ií]geno|saturaci[oó]n|spo2|hrv|vfc|variabilidad|vo2|pasos|distancia|cadencia|desnivel|calor[ií]as activas|respiraci[oó]n)/i;
 const NOT_HERE = /^(altura|estatura)$/i;
 
 export function checkinGroup(c: Category): CheckinGroup {
@@ -23,7 +26,7 @@ export function checkinGroup(c: Category): CheckinGroup {
   const unit = c.unit.trim();
   const rawKey = RAW_KEY.test(name) && (name.includes('_') || unit.toLowerCase() !== 'cm');
   if (rawKey || DEVICE_UNITS.test(unit) || NOT_HERE.test(name)) return 'hidden';
-  if (/^(fc|frecuencia cardiaca|frecuencia cardíaca)\b/i.test(name)) return 'hidden';
+  if (DEVICE_NAMES.test(name)) return 'hidden';
   if (unit.toLowerCase() === 'cm' || MAIN_NAMES.test(name)) return 'main';
   return 'more';
 }
