@@ -22,12 +22,16 @@ const OPTIONAL_LISTS: [string, string][] = [
   ['analiticas', '/api/v2/lab-result/?ordering=date&limit=999'],
   ['ciclo_menstrual', '/api/v2/cycle-day/?ordering=date&limit=999'],
   ['bienestar_y_agua', '/api/v2/daily-check/?ordering=date&limit=999'],
+  ['mis_alimentos', '/api/v2/my-food/?limit=999'],
+  ['mis_ejercicios', '/api/v2/my-exercise/?limit=999'],
+  ['trofeos', '/api/v2/user-trophy/?limit=999'],
 ];
 
 const SINGLE: [string, string][] = [
   ['perfil', '/api/v2/userprofile/'],
   ['objetivos_de_actividad', '/api/v2/client-goal/'],
   ['consentimiento', '/api/v2/consent/'],
+  ['ajustes_del_ciclo', '/api/v2/cycle-settings/'],
 ];
 
 /** All the user's data in one JSON document (right of access and portability). */
@@ -36,6 +40,11 @@ export async function collectMyData(): Promise<Record<string, unknown>> {
   for (const [name, path] of SINGLE) out[name] = await api(path).catch(() => null);
   for (const [name, path] of LISTS) out[name] = await apiAll(path, 100);
   for (const [name, path] of OPTIONAL_LISTS) out[name] = await apiAll(path, 100).catch(() => null);
+  // Days, exercises and targets of each routine: the routine list alone has only names and dates.
+  const routines = (out.rutinas as { id: number }[] | null) ?? [];
+  out.estructura_de_rutinas = await Promise.all(
+    routines.map((r) => api(`/api/v2/routine/${r.id}/structure/`).catch(() => null)),
+  );
   return out;
 }
 
