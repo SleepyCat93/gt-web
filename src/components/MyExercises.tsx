@@ -261,7 +261,7 @@ export default function MyExercises() {
         <input
           type="search"
           aria-label="Buscar en mis ejercicios"
-          placeholder="Buscar en mis ejercicios…"
+          placeholder="Buscar…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />

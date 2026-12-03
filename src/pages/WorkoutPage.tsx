@@ -483,10 +483,12 @@ export default function WorkoutPage() {
     const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
     setChipsMore((m) => (m.left === left && m.right === right ? m : { left, right }));
   };
+  // Only when the set in progress changes: the clock re-renders every second, and scrolling
+  // on every render snapped the strip back while the person was swiping it.
   useEffect(() => {
     chips.current?.querySelector<HTMLElement>('.wk-chip.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
     measureChips();
-  });
+  }, [current, finishing]);
 
   const add = useMutation({
     mutationFn: async (input: { step: Step; index: number; reps: number; kg: number | null; timed: boolean }) => {
