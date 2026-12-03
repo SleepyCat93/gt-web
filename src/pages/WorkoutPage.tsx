@@ -43,6 +43,7 @@ import {
   type Step,
 } from '../lib/workout';
 import Loading from '../components/Loading';
+import { setsLeftText } from '../lib/setsLeft';
 
 /** One tap on − or +: the smallest usual plate pair. */
 const WEIGHT_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 };
@@ -713,7 +714,7 @@ function UpNext({
           <li key={e.id}>
             <strong>{nameOf(e.id)}</strong>
             <span className="muted small">
-              {e.left} de {e.total} series{e.target ? ` · ${e.target}` : ''}
+              {setsLeftText(e.left, e.total)}{e.target ? ` · ${e.target}` : ''}
             </span>
           </li>
         ))}
