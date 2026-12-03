@@ -21,6 +21,7 @@ import { WARM_UP, entryFor, planText, fmt, loadWorkout, trainingDays, workoutLin
 import { isTimed, toSeconds, usuallyTimed, useWeightUnit, type WeightUnit } from '../lib/units';
 import { getActingAs } from '../api/acting';
 import { useExercises } from '../hooks';
+import Loading from '../components/Loading';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -51,7 +52,10 @@ function ExerciseCard({
   onLog,
   onDelete,
   saving,
+  showForm = true,
 }: {
+  /** false while the guided workout is the way to log (the «Apuntar sin guía» switch shows it). */
+  showForm?: boolean;
   name: string;
   sets: PlannedSet[];
   logs: WorkoutLog[];
@@ -132,7 +136,7 @@ function ExerciseCard({
           </li>
         ))}
       </ul>
-      {canLog && (
+      {canLog && showForm && (
         <form className="row" onSubmit={submit}>
           {!planned && (
             <label className="check inline-check">
@@ -252,17 +256,19 @@ export default function ExercisesPage() {
       qc.invalidateQueries({ queryKey: ['sessions', routine?.id] }),
     ]);
   // Sets added later that day join the day's session (also one already finished).
+  // Today the guided workout logs the sets; the quick form is one tap away.
+  const [quick, setQuick] = useState(false);
   const daySession = (dayLogs.data ?? []).find((l) => l.session)?.session ?? null;
   const add = useMutation({ mutationFn: logSet, onSuccess: refresh });
   const remove = useMutation({ mutationFn: deleteWorkoutLog, onSuccess: refresh });
 
-  if (routines.isLoading) return <p className="muted">Cargando…</p>;
+  if (routines.isLoading) return <Loading cards={3} />;
   if (routines.isError) return <p className="error">No se pudieron cargar las rutinas.</p>;
   if (!routine)
     return (
       <>
         <header className="topbar">
-          <h1 className="day">Ejercicios</h1>
+          <h1 className="sr-only">Ejercicios</h1>
         </header>
         <section className="card">
           <p>Aún no tienes ninguna rutina.</p>
@@ -288,7 +294,7 @@ export default function ExercisesPage() {
   return (
     <>
       <header className="topbar">
-        <h1 className="day">Ejercicios</h1>
+        <h1 className="sr-only">Ejercicios</h1>
       </header>
       {saved && (
         <p className="notice" role="status">
@@ -314,7 +320,7 @@ export default function ExercisesPage() {
       ) : (
         <p className="muted">{routine.name}</p>
       )}
-      <div className="links">
+      <div className="links pills">
         <Link to={`/ejercicios/rutina/${routine.id}`}>Editar rutina</Link>
         <Link to="/ejercicios/biblioteca">Biblioteca</Link>
         <Link to="/ejercicios/progreso">Progreso</Link>
@@ -359,7 +365,7 @@ export default function ExercisesPage() {
         </div>
       </section>
 
-      {days.isLoading && <p className="muted">Cargando rutina…</p>}
+      {days.isLoading && <Loading text="Cargando rutina…" />}
       {days.data && !entry && <p className="muted">Este día está fuera de la rutina.</p>}
       {entry && (!entry.day || entry.day.is_rest) && (
         <section className="card">
@@ -397,9 +403,14 @@ export default function ExercisesPage() {
                     ? '▶ Abrir el entreno guiado'
                     : '▶ Empezar entreno guiado'}
               </Link>
-              {!inProgress && !swapped && (dayLogs.data ?? []).length === 0 && days.data && (
-                <OtherDay days={trainingDays(days.data).filter((d) => d.id !== entry.day!.id)} routineId={routine.id} />
-              )}
+              <div className="row quick-row">
+                {!inProgress && !swapped && (dayLogs.data ?? []).length === 0 && days.data && (
+                  <OtherDay days={trainingDays(days.data).filter((d) => d.id !== entry.day!.id)} routineId={routine.id} />
+                )}
+                <button className="ghost small quick-toggle" aria-pressed={quick} onClick={() => setQuick(!quick)}>
+                  {quick ? 'Ocultar apuntar rápido' : '✎ Apuntar sin guía'}
+                </button>
+              </div>
             </>
           )}
           {groups.map((g) => (
@@ -409,6 +420,7 @@ export default function ExercisesPage() {
               sets={g.sets}
               logs={(dayLogs.data ?? []).filter((l) => l.exercise === g.exercise)}
               canLog={canLog}
+              showForm={quick || !(selected === today && groups.length > 0)}
               saving={add.isPending}
               onLog={(set, reps, kg, weightUnit, timed) =>
                 add.mutate({

@@ -6,6 +6,7 @@ import { LAB_TESTS, flagOf, type Flag } from '../lib/clinical';
 import { readLabReport, reportDate } from '../lib/labReport';
 import { pdfLines } from '../lib/pdfText';
 import { useActingAs } from '../hooks';
+import Loading from '../components/Loading';
 
 const FLAG: Record<Exclude<Flag, null>, string> = { low: 'Bajo', high: 'Alto', ok: 'En rango' };
 const n = (v: string | null) => (v === null || v === '' ? null : Number(v));
@@ -266,10 +267,10 @@ export default function LabsPage() {
   const acting = useActingAs();
   const header = (
     <header className="topbar">
-      <h1 className="day">Analíticas</h1>
+      <h1 className="sr-only">Analíticas</h1>
     </header>
   );
-  if (results.isLoading) return <p className="muted">Cargando…</p>;
+  if (results.isLoading) return <Loading />;
   if (results.isError) return <p className="error">No se pudieron cargar las analíticas.</p>;
   if (results.data === null)
     return (

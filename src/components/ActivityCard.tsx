@@ -13,7 +13,7 @@ export function useActivity(kind: ActivityKind, from = weekOf(addDays(dayString(
 }
 
 /** Steps and cardio minutes of one day, against the trainer's goals. */
-export default function ActivityCard({ initialDay }: { initialDay?: string }) {
+export default function ActivityCard({ initialDay, hideDay = false }: { initialDay?: string; hideDay?: boolean }) {
   const qc = useQueryClient();
   const goal = useClientGoal().data;
   const [day, setDay] = useState(initialDay ?? dayString());
@@ -69,10 +69,14 @@ export default function ActivityCard({ initialDay }: { initialDay?: string }) {
   return (
     <form className="card" aria-label="Actividad" onSubmit={submit}>
       <h2>Actividad</h2>
-      <label>
-        Día
-        <input type="date" value={day} max={dayString()} onChange={(e) => setDay(e.target.value)} required />
-      </label>
+      {hideDay ? (
+        <p className="muted small">{formatDay(day)}</p>
+      ) : (
+        <label>
+          Día
+          <input type="date" value={day} max={dayString()} onChange={(e) => setDay(e.target.value)} required />
+        </label>
+      )}
       <div className="row">
         <label>
           Pasos

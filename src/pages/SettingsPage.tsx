@@ -22,6 +22,10 @@ import {
 import { keys, useActingAs, useDiary, useMyClients } from '../hooks';
 import { dayString } from '../lib/date';
 import { setWeightUnit, useWeightUnit } from '../lib/units';
+import Footer from '../components/Footer';
+import { APP_NAME } from '../legal/holder';
+import { Wordmark } from '../components/Logo';
+import Loading from '../components/Loading';
 
 const toNumber = (v: string): number | null => {
   const t = v.trim().replace(',', '.');
@@ -484,9 +488,9 @@ export default function SettingsPage() {
   return (
     <>
       <header className="topbar">
-        <h1 className="day">Ajustes{acting ? ` de ${acting.name}` : ''}</h1>
+        <h1 className={acting ? 'day' : 'sr-only'}>Ajustes{acting ? ` de ${acting.name}` : ''}</h1>
       </header>
-      {profile.isLoading && <p className="muted">Cargando…</p>}
+      {profile.isLoading && <Loading />}
       {profile.isError && <p className="error">No se pudo cargar el perfil.</p>}
       {profile.data && <ProfileCard key={`p${key}`} profile={profile.data} readOnly={!!acting} />}
       {diary.data && activity.isFetched && (
@@ -518,6 +522,13 @@ export default function SettingsPage() {
       )}
       <TrainingUnits />
       <p className="muted small">Peso corporal en kg y medidas en cm. Idioma: español.</p>
+      <section className="card about" aria-label={`Acerca de ${APP_NAME}`}>
+        <h2>Acerca de</h2>
+        <p className="about-brand">
+          <Wordmark size={36} />
+        </p>
+        <Footer />
+      </section>
     </>
   );
 }

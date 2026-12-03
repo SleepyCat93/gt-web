@@ -34,7 +34,11 @@ function RequireSession({ children }: { children: JSX.Element }) {
   return children;
 }
 
+/** Pages that show the licences footer; inside the app it lives in Ajustes → Acerca de. */
+const FOOTER_PATHS = ['/login', '/privacidad', '/condiciones', '/aviso-legal'];
+
 export default function App() {
+  const { pathname } = useLocation();
   return (
     <div className="app">
       <main className="content">
@@ -78,7 +82,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <Footer />
+      {FOOTER_PATHS.includes(pathname) && <Footer />}
     </div>
   );
 }

@@ -93,7 +93,7 @@ export default function ReportsPage() {
   return (
     <>
       <header className="topbar">
-        <h1 className="day">Informes</h1>
+        <h1 className="sr-only">Informes</h1>
       </header>
       <div className="row periods" role="group" aria-label="Periodo">
         {PERIODS.map((p) => (
@@ -147,7 +147,7 @@ export default function ReportsPage() {
         format={(v) => `${r(v)} día${r(v) === 1 ? '' : 's'}`}
         label={weekLabel}
         link={toTraining}
-        empty="Sin semanas en este periodo."
+        empty="Aún no hay entrenos en este periodo. Se apuntan en Ejercicios."
       />
       <BarChart
         title="Volumen por semana"
@@ -155,7 +155,7 @@ export default function ReportsPage() {
         format={(v) => `${r(v).toLocaleString('es-ES')} kg levantados`}
         label={weekLabel}
         link={toTraining}
-        empty="Sin semanas en este periodo."
+        empty="Sin series con peso en este periodo."
       />
       <p className="muted small">Volumen = kg × repeticiones de todas las series apuntadas. Las series sin peso no suman.</p>
 

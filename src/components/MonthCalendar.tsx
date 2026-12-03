@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import Icon from './Icon';
 import { dayString, formatDay } from '../lib/date';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -10,6 +12,7 @@ export default function MonthCalendar({
   onPick,
   onMonth,
   mark,
+  folded = false,
 }: {
   month: string;
   selected: string;
@@ -18,7 +21,10 @@ export default function MonthCalendar({
   onMonth: (delta: number) => void;
   /** An extra class and words for a day, e.g. a period day. */
   mark?: (day: string) => { className: string; label: string } | null;
+  /** Start folded behind «Ver el mes» (the diary, which has a week strip on top). */
+  folded?: boolean;
 }) {
+  const [open, setOpen] = useState(!folded);
   const [y, m] = month.split('-').map(Number);
   const first = new Date(y, m - 1, 1);
   const days = new Date(y, m, 0).getDate();
@@ -32,6 +38,13 @@ export default function MonthCalendar({
 
   return (
     <section className="card calendar" aria-label="Calendario">
+      {folded && (
+        <button className="ghost cal-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Ocultar el mes' : <><Icon name="calendar" size={18} /> Ver el mes</>}
+        </button>
+      )}
+      {open && (
+        <>
       <div className="cal-head">
         <button className="ghost small" aria-label="Mes anterior" onClick={() => onMonth(-1)}>
           ‹
@@ -65,6 +78,8 @@ export default function MonthCalendar({
           );
         })}
       </div>
+        </>
+      )}
     </section>
   );
 }

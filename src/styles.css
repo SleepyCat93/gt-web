@@ -364,3 +364,102 @@ fieldset.scale .row button { min-width: 2.5rem; }
 .login-brand { display: flex; justify-content: center; font-size: 1.9rem; margin: 4px 0 2px; }
 .login-tagline { text-align: center; margin: 0 0 18px; }
 .drawer-brand { font-size: 1.15rem; padding: 2px 4px 12px; }
+
+/* Design pass P1 */
+.acting { position: sticky; top: calc(4px + env(safe-area-inset-top)); z-index: 10; box-shadow: 0 4px 14px rgba(0,0,0,.15); font-weight: 500; }
+.appbar.focus-hidden { display: none; }
+.links.pills { flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 4px 0 12px; }
+.links.pills a { text-decoration: none; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 8px 14px; font-size: 0.9rem; min-height: 40px; display: inline-flex; align-items: center; }
+.links.pills a:last-child { border-color: var(--accent); }
+button.small { min-height: 40px; min-width: 40px; }
+a.button-link, label.button-link { min-height: 40px; display: inline-flex; align-items: center; padding: 6px 12px; }
+fieldset.scale .row { flex-wrap: nowrap; gap: 6px; }
+fieldset.scale .row button { flex: 1; min-height: 44px; }
+.scale-ends { max-width: none; }
+.about .footer { padding: 8px 0 0; text-align: left; }
+.about-brand { font-size: 1.2rem; margin: 8px 0; }
+.wk-upnext h2 { text-transform: uppercase; letter-spacing: .04em; font-weight: 600; margin-bottom: 6px; }
+.wk-upnext ol { list-style: none; margin: 0; padding: 0; }
+.wk-upnext li { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.wk-upnext li:last-child { border-bottom: 0; }
+
+/* Design pass P2: diary */
+.weekstrip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: -4px 0 12px; }
+.ws-day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 10px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 12px; }
+.ws-day .ws-wd { font-size: 0.7rem; color: var(--muted); }
+.ws-day .ws-n { font-weight: 600; }
+.ws-day.today { border-color: var(--accent); }
+.ws-day.sel { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.ws-day.sel .ws-wd { color: var(--accent-text); }
+.ws-day .dot { position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--ok); }
+.cal-toggle { width: 100%; }
+.calendar .cal-toggle + .cal-head { margin-top: 10px; }
+.save-meal { flex: none; width: 44px; height: 44px; font-size: 1.2rem; }
+.activity.empty { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Design pass P2: Check-In */
+.jump { position: sticky; top: calc(env(safe-area-inset-top)); z-index: 5; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 6px 0 8px; margin: -4px 0 6px; background: var(--bg); }
+.jump a { flex: none; text-decoration: none; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 7px 12px; font-size: 0.85rem; }
+.anchor { scroll-margin-top: 64px; }
+.toolbar label.button-link { margin: 0; flex-direction: row; }
+.toolbar select { min-height: 40px; }
+.quick-row { justify-content: space-between; align-items: center; margin: -4px 0 12px; }
+.quick-row .other-day { margin: 0; }
+.quick-toggle { margin-left: auto; }
+
+/* Design pass P2: medication */
+li.dose { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; }
+li.dose .dose-time { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 3.2em; }
+li.dose .dose-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+li.dose .dose-what .pill { align-self: flex-start; }
+li.dose .dose-actions { flex-wrap: nowrap; gap: 6px; align-items: center; }
+li.dose .dose-actions select { max-width: 7.5rem; }
+li.dose:has(select) .dose-actions { grid-column: 1 / -1; justify-content: flex-end; }
+li.med { gap: 8px; }
+li.med .med-info { flex: 1; min-width: 0; }
+li.med > .row { flex-wrap: nowrap; flex: none; align-items: center; }
+
+/* Design pass P2: reports */
+.tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tile strong { font-size: 1.1rem; }
+.tile .muted { font-size: 0.75rem; }
+@media (max-width: 360px) { .tiles { grid-template-columns: 1fr 1fr; } }
+
+/* Design pass P3: trainer's client list */
+.clients { list-style: none; margin: 0; padding: 0; }
+.client { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.client:last-child { border-bottom: 0; }
+.client .avatar { width: 40px; height: 40px; font-size: 1rem; }
+.client-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.client-status { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+
+/* Icons */
+.icon { display: inline-block; vertical-align: -0.2em; flex: none; }
+.navlink .navicon { display: inline-flex; color: var(--muted); }
+.navlink.on .navicon { color: var(--accent-text); }
+.appbar-title { display: inline-flex; align-items: center; gap: 8px; }
+.appbar-title .icon { color: var(--link); }
+.client-facts { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.client-facts > span { display: inline-flex; align-items: center; gap: 4px; }
+.cal-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.guide-icon { color: var(--link); }
+
+/* Loading skeletons */
+.skeleton { display: flex; flex-direction: column; gap: 10px; }
+.sk-line { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--border) 0%, color-mix(in srgb, var(--border) 45%, var(--card)) 50%, var(--border) 100%); background-size: 200% 100%; animation: sk 1.2s ease-in-out infinite; }
+.sk-line.w40 { width: 40%; height: 16px; } .sk-line.w90 { width: 90%; } .sk-line.w70 { width: 70%; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* Small rewards: a set, a dose or the water goal done */
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.wk-chip.full, .pill.status-now, button.check.on, .ws-day .dot, .cal-day .dot { animation: pop .35s ease-out; }
+.bar-fill, .meter > span { transition: width .4s ease; }
+.ring-fill { transition: stroke-dashoffset .6s ease; }
+@media (prefers-reduced-motion: reduce) {
+  .sk-line, .wk-chip.full, .pill.status-now, button.check.on, .ws-day .dot, .cal-day .dot { animation: none; }
+  .bar-fill, .meter > span, .ring-fill { transition: none; }
+}
+.client { grid-template-columns: auto 1fr; }
+.client > button, .client > .muted { grid-column: 2; justify-self: start; }
+.client-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-upnext li { flex-direction: column; align-items: flex-start; gap: 2px; }

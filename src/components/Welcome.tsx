@@ -6,6 +6,7 @@ import { useActingAs, useGymMembers, useMyClients } from '../hooks';
 import { getConsent } from '../api/consent';
 import { dayString } from '../lib/date';
 import { APP_NAME } from '../legal/holder';
+import Icon, { type IconName } from './Icon';
 
 const NEW_FOR_MS = 14 * 86_400_000;
 
@@ -27,11 +28,11 @@ function markWelcomed(username: string) {
   }
 }
 
-const GUIDE = [
-  { icon: '📓', title: 'Diario', text: 'Apunta lo que comes. Si tu entrenador te ha puesto una dieta, la verás aquí para seguirla.' },
-  { icon: '🏋️', title: 'Ejercicios', text: 'Tu rutina del día. Pulsa «Empezar» y la app te guía serie a serie, con el descanso.' },
-  { icon: '⚖️', title: 'Check-In', text: 'Tu peso, medidas, cómo has dormido, el agua y fotos de progreso.' },
-  { icon: '💊', title: 'Medicación', text: 'Lo que tomas, con aviso en el móvil a la hora de cada toma si lo activas.' },
+const GUIDE: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'diary', title: 'Diario', text: 'Apunta lo que comes. Si tu entrenador te ha puesto una dieta, la verás aquí para seguirla.' },
+  { icon: 'dumbbell', title: 'Ejercicios', text: 'Tu rutina del día. Pulsa «Empezar» y la app te guía serie a serie, con el descanso.' },
+  { icon: 'scale', title: 'Check-In', text: 'Tu peso, medidas, cómo has dormido, el agua y fotos de progreso.' },
+  { icon: 'pill', title: 'Medicación', text: 'Lo que tomas, con aviso en el móvil a la hora de cada toma si lo activas.' },
 ];
 
 /** Step 2: the first data, every field optional. */
@@ -139,7 +140,7 @@ function Welcome({ profile, onDone }: { profile: Profile; onDone: () => void }) 
             {GUIDE.map((g) => (
               <li key={g.title}>
                 <span className="guide-icon" aria-hidden="true">
-                  {g.icon}
+                  <Icon name={g.icon} size={26} />
                 </span>
                 <span>
                   <strong>{g.title}</strong>

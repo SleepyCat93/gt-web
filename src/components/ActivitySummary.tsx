@@ -21,6 +21,18 @@ export default function ActivitySummary({ day }: { day: string }) {
   if (!stepsGoal && !cardioGoal && daySteps === null && weekCardio === 0) return null;
 
   const pct = (v: number, g: number | null) => (g ? Math.min(100, (v / g) * 100) : 0);
+  if (daySteps === null && weekCardio === 0)
+    return (
+      <section className="card activity empty" aria-label="Actividad del día">
+        <span>
+          <strong>Actividad</strong>
+          <span className="muted small"> · sin pasos ni cardio apuntados</span>
+        </span>
+        <Link className="button-link" to={`/checkin?day=${day}`}>
+          + Apuntar
+        </Link>
+      </section>
+    );
   return (
     <section className="card activity" aria-label="Actividad del día">
       <div className="meal-head">

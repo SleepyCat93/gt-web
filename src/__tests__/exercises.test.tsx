@@ -97,6 +97,9 @@ it("shows today's exercises in Spanish and logs a set with the planned values", 
   renderAt('/ejercicios');
   const card = await screen.findByRole('region', { name: 'Press de Banca' });
   expect(within(card).getByText('2 series · 8-12 rep × 40 kg · descanso 90 s')).toBeInTheDocument();
+  // Today the guided workout is the way in; the quick form is behind a switch.
+  expect(within(card).queryByLabelText('Repeticiones')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '✎ Apuntar sin guía' }));
   expect(within(card).getByLabelText('Repeticiones')).toHaveValue('8');
   expect(within(card).getByLabelText('Kg')).toHaveValue('40');
   await user.clear(within(card).getByLabelText('Repeticiones'));
@@ -127,6 +130,7 @@ it('lists the sets done and the session in the history', async () => {
   const card = await screen.findByRole('region', { name: 'Press de Banca' });
   expect(await within(card).findByText('Serie 2: 9 rep × 40 kg')).toBeInTheDocument();
   expect(within(card).getByText('2/2')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '✎ Apuntar sin guía' }));
   expect(within(card).getByRole('button', { name: '+ Serie extra' })).toBeInTheDocument();
   const history = screen.getByRole('region', { name: 'Historial' });
   expect(await within(history).findByText(/2 series · Press de Banca/)).toBeInTheDocument();

@@ -69,6 +69,7 @@ function Frame({
   label = shortDay,
   empty,
   link,
+  reference,
   children,
 }: Props & { children: (width: number, pick: (i: number | null) => void, picked: number | null) => JSX.Element }) {
   const { ref, width } = useWidth();
@@ -82,7 +83,8 @@ function Frame({
       <div className="meal-head">
         <h2>{title}</h2>
       </div>
-      {data.length === 0 ? (
+      {/* All zeros and no goal to compare with: words, not empty axes. */}
+      {data.length === 0 || (data.every((d) => !d.value) && !reference) ? (
         <p className="muted">{empty}</p>
       ) : (
         <>
