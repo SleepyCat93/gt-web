@@ -39,6 +39,13 @@ export function shortDay(day: string): string {
   return y === new Date().getFullYear() ? `${d}/${m}` : `${d}/${m}/${y}`;
 }
 
+/** "1 oct", or "1 oct 2025" when the year is not the current one. */
+export function monthDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const text = new Date(y, m - 1, d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }).replace('.', '');
+  return y === new Date().getFullYear() ? text : `${text} ${y}`;
+}
+
 /** "30/11 – 6/12" */
 export function dayRange(from: string, to: string): string {
   return `${shortDay(from)} – ${shortDay(to)}`;

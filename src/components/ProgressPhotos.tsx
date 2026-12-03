@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { POSES, deletePhoto, listPhotos, photoBlob, uploadPhoto, type Pose, type ProgressPhoto } from '../api/wellbeing';
-import { shortDay } from '../lib/date';
+import { monthDay } from '../lib/date';
 import { shrinkPhoto } from '../lib/image';
 
 const poseName = (p: string) => POSES.find((x) => x.value === p)?.label ?? 'Foto';
@@ -34,7 +34,7 @@ function Compare({ photos }: { photos: ProgressPhoto[] }) {
     <select aria-label={label} value={value} onChange={(e) => set(Number(e.target.value))}>
       {mine.map((x) => (
         <option key={x.id} value={x.id}>
-          {shortDay(x.date)}
+          {monthDay(x.date)}
         </option>
       ))}
     </select>
@@ -54,12 +54,12 @@ function Compare({ photos }: { photos: ProgressPhoto[] }) {
       </div>
       <div className="compare">
         <figure>
-          <Photo photo={before} alt={`Antes, ${shortDay(before.date)}`} />
-          <figcaption>Antes · {shortDay(before.date)}</figcaption>
+          <Photo photo={before} alt={`Antes, ${monthDay(before.date)}`} />
+          <figcaption>Antes · {monthDay(before.date)}</figcaption>
         </figure>
         <figure>
-          <Photo photo={after} alt={`Después, ${shortDay(after.date)}`} />
-          <figcaption>Después · {shortDay(after.date)}</figcaption>
+          <Photo photo={after} alt={`Después, ${monthDay(after.date)}`} />
+          <figcaption>Después · {monthDay(after.date)}</figcaption>
         </figure>
       </div>
     </div>
@@ -122,7 +122,7 @@ export default function ProgressPhotos({ day, readOnly, compareFirst = false }: 
           </label>
           {all.length >= 2 && (
             <button className="ghost small" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>
-              Comparar
+              {comparing ? 'Ver todas' : 'Comparar'}
             </button>
           )}
         </div>
@@ -130,7 +130,7 @@ export default function ProgressPhotos({ day, readOnly, compareFirst = false }: 
       {readOnly && all.length >= 2 && (
         <div className="toolbar">
           <button className="ghost small" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>
-            {comparing ? 'Ocultar comparativa' : 'Comparar antes y después'}
+            {comparing ? 'Ver todas las fotos' : 'Comparar antes y después'}
           </button>
         </div>
       )}
@@ -145,13 +145,13 @@ export default function ProgressPhotos({ day, readOnly, compareFirst = false }: 
       {!readOnly && photos.isSuccess && all.length === 0 && (
         <p className="muted small">Hazte fotos con la misma luz y la misma pose cada pocas semanas: así se ve el cambio mejor que en la báscula.</p>
       )}
-      {shown.length > 0 && (
+      {!comparing && shown.length > 0 && (
         <div className="photos">
           {shown.map((x) => (
             <figure key={x.id}>
-              <Photo photo={x} alt={`${poseName(x.pose)}, ${shortDay(x.date)}`} />
+              <Photo photo={x} alt={`${poseName(x.pose)}, ${monthDay(x.date)}`} />
               <figcaption>
-                {poseName(x.pose)} · {shortDay(x.date)}
+                {poseName(x.pose)} · {monthDay(x.date)}
               </figcaption>
               {!readOnly &&
                 (confirming === x.id ? (
@@ -159,7 +159,7 @@ export default function ProgressPhotos({ day, readOnly, compareFirst = false }: 
                     Borrar
                   </button>
                 ) : (
-                  <button className="ghost small" aria-label={`Borrar foto del ${shortDay(x.date)}`} onClick={() => setConfirming(x.id)}>
+                  <button className="ghost small" aria-label={`Borrar foto del ${monthDay(x.date)}`} onClick={() => setConfirming(x.id)}>
                     ✕
                   </button>
                 ))}
@@ -167,7 +167,7 @@ export default function ProgressPhotos({ day, readOnly, compareFirst = false }: 
           ))}
         </div>
       )}
-      {all.length > 9 && (
+      {!comparing && all.length > 9 && (
         <button className="ghost small" onClick={() => setShowAll(!showAll)}>
           {showAll ? 'Ver menos' : `Ver las ${all.length}`}
         </button>
