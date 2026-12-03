@@ -6,7 +6,7 @@ export const APP_NAME = 'CatTrainer';
  * show these values. Kept out of the texts so each server can set its own.
  */
 export const HOLDER = {
-  name: '[Titular pendiente]',
+  name: 'SleepyCats',
   /** Tax id; empty for the free, non-commercial pilot (then it is not shown). */
   id: '',
   email: 'cattrainerprivacidad@gmail.com',
