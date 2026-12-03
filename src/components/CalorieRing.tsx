@@ -9,7 +9,7 @@ export default function CalorieRing({ eaten, goal }: { eaten: number; goal: numb
     <div className="ring" aria-label="Calorías del día">
       <svg viewBox="0 0 120 120" width="132" height="132" aria-hidden="true">
         <circle cx="60" cy="60" r={r} className="ring-track" />
-        {goal && (
+        {goal && share > 0 && (
           <circle
             cx="60"
             cy="60"

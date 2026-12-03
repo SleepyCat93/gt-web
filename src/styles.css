@@ -47,7 +47,8 @@ input, select, textarea { font: inherit; padding: 10px; border-radius: 8px; bord
 button, .add { font: inherit; padding: 10px 14px; border-radius: 8px; border: 0; background: var(--btn); color: var(--btn-text); cursor: pointer; text-decoration: none; display: inline-block; }
 button:disabled { opacity: 0.6; }
 button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
-.small { font-size: 0.8rem; padding: 4px 8px; }
+.small { font-size: 0.8rem; }
+button.small { padding: 4px 8px; }
 .muted { color: var(--muted); }
 .error { color: var(--error); }
 .row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
@@ -463,3 +464,19 @@ li.med > .row { flex-wrap: nowrap; flex: none; align-items: center; }
 .client > button, .client > .muted { grid-column: 2; justify-self: start; }
 .client-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-upnext li { flex-direction: column; align-items: flex-start; gap: 2px; }
+
+/* Fixes seen in the app (03/12) */
+.sub { font-size: 0.8rem; }
+.draft .row { align-items: center; flex-wrap: nowrap; }
+.cal-head { gap: 8px; }
+.cal-head > strong { flex: 1; min-width: 0; text-align: center; font-size: 0.95rem; line-height: 1.25; }
+.cal-head > .row { flex-wrap: nowrap; align-items: center; }
+.card > .results:first-child, .card > p:first-child + .results { margin-top: 0; }
+.readout-link { white-space: nowrap; display: inline-block; }
+.plain-list { padding-left: 20px; margin: 8px 0; }
+.plain-list li { margin-bottom: 4px; }
+fieldset.scale legend { font-weight: 600; }
+.scale-ends { font-size: 0.75rem; margin-top: 2px; }
+.ref-legend { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ref-swatch { display: inline-block; width: 18px; border-top: 2px dashed var(--muted); }
+.readout-link { margin-left: 8px; }

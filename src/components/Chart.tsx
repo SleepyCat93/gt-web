@@ -50,7 +50,7 @@ function useWidth() {
 /** Three or four round tick values covering lo..hi. */
 function ticks(lo: number, hi: number): number[] {
   if (hi === lo) return [lo];
-  const raw = (hi - lo) / 3;
+  const raw = (hi - lo) / 4;
   const mag = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((s) => s * mag).find((s) => s >= raw) ?? raw;
   const out: number[] = [];
@@ -82,6 +82,12 @@ function Frame({
     <section className="card chart" aria-label={title}>
       <div className="meal-head">
         <h2>{title}</h2>
+        {/* The goal line is named here, where it never covers the bars. */}
+        {reference && (
+          <span className="ref-legend muted small">
+            <span className="ref-swatch" aria-hidden="true" /> {reference.label}
+          </span>
+        )}
       </div>
       {/* All zeros and no goal to compare with: words, not empty axes. */}
       {data.length === 0 || (data.every((d) => !d.value) && !reference) ? (
@@ -252,9 +258,6 @@ export function BarChart(props: Props) {
             {reference && (
               <g>
                 <line className="ref" x1={PAD.left} x2={width - PAD.right} y1={y(reference.value)} y2={y(reference.value)} />
-                <text className="ref-label" x={width - PAD.right} y={y(reference.value) - 4} textAnchor="end">
-                  {reference.label}
-                </text>
               </g>
             )}
           </svg>
