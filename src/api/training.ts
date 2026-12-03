@@ -166,6 +166,22 @@ export async function getExercise(id: number): Promise<Exercise> {
   return toExercise(info, es);
 }
 
+/**
+ * The latest sets of each exercise before an instant, in any routine or none
+ * (imported history has no routine), newest first; lastDay picks the last day.
+ */
+export async function exerciseHistory(exercises: number[], before: string): Promise<Map<number, WorkoutLog[]>> {
+  const ids = [...new Set(exercises)];
+  const pages = await Promise.all(
+    ids.map((id) =>
+      api<Page<WorkoutLog>>(
+        `/api/v2/workoutlog/?exercise=${id}&date__lt=${encodeURIComponent(before)}&ordering=-date&limit=30`,
+      ),
+    ),
+  );
+  return new Map(ids.map((id, i) => [id, pages[i].results]));
+}
+
 /** Sets logged in a routine on one day, oldest first. */
 export async function getDayWorkoutLogs(routineId: number, day: string): Promise<WorkoutLog[]> {
   const page = await api<Page<WorkoutLog>>(

@@ -1,5 +1,6 @@
 import type { PastSession, PlannedSet, RoutineDay, WorkoutLog } from '../api/training';
 import { convertWeight, duration, isTimed, toSeconds, weightUnitOf, type WeightUnit } from './units';
+import { dayString } from './date';
 
 /** One set to do, in the order it is done in the gym (supersets already interleaved by wger). */
 export interface Step {
@@ -179,6 +180,17 @@ export function totals(logs: WorkoutLog[], unit: WeightUnit = 'kg'): Totals {
     },
     { sets: 0, reps: 0, volume: 0 },
   );
+}
+
+/**
+ * The sets of the last day an exercise was done, oldest first, from its
+ * history (newest first). Unlike lastTime it sees every routine and the
+ * imported sets, which have none.
+ */
+export function lastDay(logs: WorkoutLog[]): WorkoutLog[] {
+  if (!logs.length) return [];
+  const day = dayString(new Date(logs[0].date));
+  return logs.filter((l) => dayString(new Date(l.date)) === day).reverse();
 }
 
 /** The sets of an exercise in the most recent earlier session that has it. */

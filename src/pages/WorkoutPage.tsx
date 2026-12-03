@@ -5,6 +5,7 @@ import {
   currentRoutine,
   pickedRoutine,
   deleteWorkoutLog,
+  exerciseHistory,
   finishSession,
   getDayWorkoutLogs,
   getRoutineDays,
@@ -23,6 +24,7 @@ import {
   bump,
   clock,
   fmt,
+  lastDay,
   lastTime,
   loadWorkout,
   entryFor,
@@ -423,6 +425,13 @@ export default function WorkoutPage() {
   const logs = dayLogs.data ?? [];
   const done = matchLogs(steps, logs);
   const names = useExercises(steps.map((s) => s.exercise));
+  const stepExercises = [...new Set(steps.map((s) => s.exercise))].sort((a, b) => a - b);
+  const pastByExercise = useQuery({
+    queryKey: ['exercise-history', stepExercises, today],
+    queryFn: () => exerciseHistory(stepExercises, dayToInstant(today, '00:00')),
+    enabled: stepExercises.length > 0,
+    staleTime: 5 * 60_000,
+  });
 
   // The workout in progress survives a reload or the app going to the background.
   const [state, setState] = useState<ActiveWorkout | null>(null);
@@ -675,7 +684,11 @@ export default function WorkoutPage() {
             name={nameOf(step.exercise)}
             category={names.get(step.exercise)?.category ?? null}
             doneToday={logs.filter((l) => l.exercise === step.exercise)}
-            previous={lastTime(history.data ?? [], step.exercise, dayToInstant(today, '00:00'))}
+            previous={
+              pastByExercise.data?.has(step.exercise)
+                ? lastDay(pastByExercise.data.get(step.exercise)!)
+                : lastTime(history.data ?? [], step.exercise, dayToInstant(today, '00:00'))
+            }
             saving={add.isPending}
             unit={unit}
             onDone={(reps, kg, timed) => add.mutate({ step, index: current, reps, kg, timed })}
