@@ -480,3 +480,17 @@ fieldset.scale legend { font-weight: 600; }
 .ref-legend { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ref-swatch { display: inline-block; width: 18px; border-top: 2px dashed var(--muted); }
 .readout-link { margin-left: 8px; }
+
+/* Test battery fixes (3/12) */
+/* Exercise strip in the guided workout: fade the edge that has more chips behind it. */
+.wk-chips.more-right { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
+.wk-chips.more-left { -webkit-mask-image: linear-gradient(to left, #000 82%, transparent); mask-image: linear-gradient(to left, #000 82%, transparent); }
+.wk-chips.more-left.more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); }
+/* Main workout actions in the brand amber, like the rest of the app (green stays for "done"). */
+a.start, .done-btn { background: var(--accent); color: var(--accent-text); }
+/* Bigger touch targets. */
+.unit-toggle { padding: 6px 10px; min-height: 30px; }
+.readout-link { padding: 6px 0; }
+/* Workout summary: four tiles in a 2×2 grid, mood buttons on one line each. */
+.wk-summary .tiles { grid-template-columns: 1fr 1fr; }
+.wk-summary .tab { white-space: nowrap; padding-left: 6px; padding-right: 6px; }
