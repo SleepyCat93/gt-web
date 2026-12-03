@@ -494,3 +494,13 @@ a.start, .done-btn { background: var(--accent); color: var(--accent-text); }
 /* Workout summary: four tiles in a 2×2 grid, mood buttons on one line each. */
 .wk-summary .tiles { grid-template-columns: 1fr 1fr; }
 .wk-summary .tab { white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+/* Fixes seen in the app (03/12, 3rd round) */
+/* Kg and reps boxes level: the kg ⇄ lb pill no longer makes its label taller. */
+.stepper-label { min-height: 32px; }
+/* Workout header keeps its height when «Terminar» goes away. */
+.wk-top { min-height: 44px; }
+/* «Hoy prefiero hacer otro día» reads like «Apuntar sin guía». */
+.other-day, .quick-toggle { font-size: 0.85rem; padding: 8px 12px; line-height: 1.3; }
+/* Back button in a page header: a real-size ‹, and the title centred on the screen. */
+.topbar > :first-child:not(.day) { flex: 0 0 44px; min-height: 44px; display: inline-flex; justify-content: center; align-items: center; padding: 0; font-size: 1.3rem; }
+.topbar > :first-child:not(.day) ~ .day:last-child { margin-right: 52px; }
