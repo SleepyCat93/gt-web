@@ -480,3 +480,7 @@ fieldset.scale legend { font-weight: 600; }
 .ref-legend { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ref-swatch { display: inline-block; width: 18px; border-top: 2px dashed var(--muted); }
 .readout-link { margin-left: 8px; }
+
+/* Fixes seen in the app (03/12, 2nd round) */
+/* The exercise strip scrolls sideways: fade its right edge so a cut chip reads as "more this way". */
+.wk-chips { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
