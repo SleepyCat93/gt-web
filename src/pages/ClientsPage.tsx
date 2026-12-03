@@ -21,11 +21,13 @@ export default function ClientsPage() {
   });
   const statusOf = new Map(readable.map((c, i) => [c.client, statuses[i]?.data]));
 
-  function workAs(id: number, name: string) {
-    setActingAs({ id, name });
-    // Nothing cached from one account may show on another.
-    qc.clear();
-    navigate('/');
+  function workAs(id: number, name: string, to = '/') {
+    if (acting?.id !== id) {
+      setActingAs({ id, name });
+      // Nothing cached from one account may show on another.
+      qc.clear();
+    }
+    navigate(to);
   }
 
   return (
@@ -61,14 +63,25 @@ export default function ClientsPage() {
                     </span>
                     {st && <StatusLine s={st} />}
                   </span>
-                  {current ? (
-                    <span className="muted small">Trabajando ahora</span>
-                  ) : c.client_consented === false ? (
+                  {c.client_consented === false ? (
                     <span className="muted small">Aún no ha aceptado la privacidad</span>
                   ) : (
-                    <button className="small" aria-label={`Trabajar como ${name}`} onClick={() => workAs(c.client, name)}>
-                      Trabajar como
-                    </button>
+                    <span className="client-actions">
+                      {current ? (
+                        <span className="muted small">Trabajando ahora</span>
+                      ) : (
+                        <button className="small" aria-label={`Trabajar como ${name}`} onClick={() => workAs(c.client, name)}>
+                          Trabajar como
+                        </button>
+                      )}
+                      <button
+                        className="ghost small"
+                        aria-label={`Ver y comparar las fotos de ${name}`}
+                        onClick={() => workAs(c.client, name, '/checkin?fotos=comparar')}
+                      >
+                        Fotos
+                      </button>
+                    </span>
                   )}
                 </li>
               );

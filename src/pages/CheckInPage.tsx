@@ -46,6 +46,8 @@ export default function CheckInPage() {
   const [weight, setWeight] = useState('');
   // A trainer working as a client sees the weight but cannot change it.
   const acting = useActingAs();
+  // «Fotos» on a client's card opens the check-in straight on the photo comparison.
+  const comparePhotos = params.get('fotos') === 'comparar';
   const [values, setValues] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -243,7 +245,7 @@ export default function CheckInPage() {
         </section>
       )}
       <div id="ci-fotos" className="anchor">
-        <ProgressPhotos day={day} readOnly={!!acting} />
+        <ProgressPhotos day={day} readOnly={!!acting} compareFirst={comparePhotos} />
       </div>
       <div id="ci-actividad" className="anchor">
         <ActivityCard key={day} initialDay={day} hideDay />
