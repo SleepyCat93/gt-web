@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import type React from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   addMeasurement,
@@ -20,6 +21,20 @@ import ProgressPhotos from '../components/ProgressPhotos';
 const num = (s: string) => Number(s.replace(',', '.'));
 const fmt = (v: string | number) => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+
+const JUMPS = [
+  ['ci-medidas', 'Peso y medidas'],
+  ['ci-estado', 'Cómo estás'],
+  ['ci-agua', 'Agua'],
+  ['ci-fotos', 'Fotos'],
+  ['ci-actividad', 'Actividad'],
+] as const;
+
+/** Scroll to a part of the page without changing the route's URL. */
+function jump(e: React.MouseEvent, id: string) {
+  e.preventDefault();
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 /** One form for the day's weight and every body measurement. */
 export default function CheckInPage() {
@@ -96,8 +111,15 @@ export default function CheckInPage() {
 
   return (
     <>
-      <section className="card">
-        <h1>Check-In</h1>
+      <nav className="jump" aria-label="Partes del check-in">
+        {JUMPS.map(([id, label]) => (
+          <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>
+            {label}
+          </a>
+        ))}
+      </nav>
+      <section className="card anchor" id="ci-medidas">
+        <h1 className="sr-only">Check-In</h1>
         <form onSubmit={onSubmit}>
           <label>
             Fecha
@@ -153,9 +175,6 @@ export default function CheckInPage() {
         </form>
       </section>
 
-      <WellbeingCard day={day} readOnly={!!acting} />
-      <WaterCard day={day} readOnly={!!acting} />
-
       <section className="card">
         {adding ? (
           <form
@@ -186,6 +205,13 @@ export default function CheckInPage() {
           </button>
         )}
       </section>
+      <div id="ci-estado" className="anchor">
+        <WellbeingCard day={day} readOnly={!!acting} />
+      </div>
+      <div id="ci-agua" className="anchor">
+        <WaterCard day={day} readOnly={!!acting} />
+      </div>
+
 
       {(weights.data?.length ?? 0) > 0 && (
         <section className="card" aria-label="Últimos pesos">
@@ -216,8 +242,12 @@ export default function CheckInPage() {
           </ul>
         </section>
       )}
-      <ProgressPhotos day={day} readOnly={!!acting} />
-      <ActivityCard initialDay={askedDay} />
+      <div id="ci-fotos" className="anchor">
+        <ProgressPhotos day={day} readOnly={!!acting} />
+      </div>
+      <div id="ci-actividad" className="anchor">
+        <ActivityCard key={day} initialDay={day} hideDay />
+      </div>
     </>
   );
 }

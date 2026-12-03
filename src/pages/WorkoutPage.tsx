@@ -42,6 +42,7 @@ import {
   type ActiveWorkout,
   type Step,
 } from '../lib/workout';
+import Loading from '../components/Loading';
 
 /** One tap on − or +: the smallest usual plate pair. */
 const WEIGHT_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 };
@@ -530,7 +531,7 @@ export default function WorkoutPage() {
     },
   });
 
-  if (routines.isLoading || days.isLoading || dayLogs.isLoading) return <p className="muted">Cargando…</p>;
+  if (routines.isLoading || days.isLoading || dayLogs.isLoading) return <Loading cards={1} />;
   if (routines.isError || days.isError) return <p className="error">No se pudo cargar la rutina.</p>;
   if (!routine || !entry?.day || entry.day.is_rest || steps.length === 0)
     return (
@@ -669,12 +670,55 @@ export default function WorkoutPage() {
           />
         )
       )}
+      {!showSummary && step && <UpNext order={order} steps={steps} done={done} current={step.exercise} nameOf={nameOf} unit={unit} />}
       {add.isError && (
         <p className="error" role="alert">
           No se pudo guardar la serie. Revisa la conexión y vuelve a pulsar.
         </p>
       )}
     </div>
+  );
+}
+
+/** The exercises still to do after the current one, so the empty half of the screen says what comes next. */
+function UpNext({
+  order,
+  steps,
+  done,
+  current,
+  nameOf,
+  unit,
+}: {
+  order: number[];
+  steps: ReturnType<typeof stepsOf>;
+  done: unknown[];
+  current: number;
+  nameOf: (id: number) => string;
+  unit: WeightUnit;
+}) {
+  const rest = order
+    .filter((id) => id !== current)
+    .map((id) => {
+      const mine = steps.map((s, i) => [s, i] as const).filter(([s]) => s.exercise === id);
+      const left = mine.filter(([, i]) => !done[i]);
+      return { id, left: left.length, total: mine.length, target: left[0] ? targetText(left[0][0].set, unit) : '' };
+    })
+    .filter((e) => e.left > 0);
+  if (!rest.length) return null;
+  return (
+    <section className="card wk-upnext" aria-label="Lo que queda">
+      <h2 className="muted small">Lo que queda</h2>
+      <ol>
+        {rest.slice(0, 4).map((e) => (
+          <li key={e.id}>
+            <strong>{nameOf(e.id)}</strong>
+            <span className="muted small">
+              {e.left} de {e.total} series{e.target ? ` · ${e.target}` : ''}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

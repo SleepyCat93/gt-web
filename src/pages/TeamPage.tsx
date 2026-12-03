@@ -155,7 +155,7 @@ export default function TeamPage() {
   return (
     <>
       <header className="topbar">
-        <h1 className="day">Equipo</h1>
+        <h1 className="sr-only">Equipo</h1>
       </header>
       <p className="muted small">
         Cada entrenador solo ve y puede «Trabajar como» los clientes que tiene aquí. Un cliente puede tener más de un

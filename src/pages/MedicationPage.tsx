@@ -26,6 +26,7 @@ import {
 } from '../api/reminders';
 import { useActingAs } from '../hooks';
 import { WEEKDAY_SHORT, doseInstant, dosesOf, nextDue, scheduleText, type Dose } from '../lib/clinical';
+import Loading from '../components/Loading';
 
 const KIND: Record<MedicationKind, string> = { medication: 'Medicamento', supplement: 'Suplemento', glp1: 'GLP-1' };
 const SITES = ['Abdomen izq.', 'Abdomen dcha.', 'Muslo izq.', 'Muslo dcha.', 'Brazo izq.', 'Brazo dcha.'];
@@ -47,8 +48,10 @@ function DoseRow({ dose, day, onDone, readOnly }: { dose: Dose; day: string; onD
   const l = dose.log;
   return (
     <li className="draft dose">
-      <span>
-        <strong>{dose.time ?? 'Cuando sea'}</strong> · {m.name} <span className="muted small">{doseText(m.dose, m.unit)}</span>
+      <span className="dose-time">{dose.time ?? 'Cuando sea'}</span>
+      <span className="dose-what">
+        <strong>{m.name}</strong>
+        <span className="muted small">{doseText(m.dose, m.unit)}</span>
         {l && (
           <span className={`pill ${l.taken ? 'status-now' : ''}`}>
             {l.taken ? `✓ ${timeOf(l.datetime)}${l.site ? ` · ${l.site}` : ''}` : 'Saltada'}
@@ -60,7 +63,7 @@ function DoseRow({ dose, day, onDone, readOnly }: { dose: Dose; day: string; onD
           Deshacer
         </button>
       ) : (
-        <span className="row">
+        <span className="row dose-actions">
           {glp1 && (
             <select aria-label={`Zona de ${m.name}`} value={site} onChange={(e) => setSite(e.target.value)}>
               <option value="">Zona…</option>
@@ -259,10 +262,10 @@ export default function MedicationPage() {
 
   const header = (
     <header className="topbar">
-      <h1 className="day">Medicación</h1>
+      <h1 className="sr-only">Medicación</h1>
     </header>
   );
-  if (meds.isLoading) return <p className="muted">Cargando…</p>;
+  if (meds.isLoading) return <Loading />;
   if (meds.isError) return <p className="error">No se pudo cargar la medicación.</p>;
   if (meds.data === null)
     return (
@@ -341,8 +344,8 @@ export default function MedicationPage() {
                 <MedicationForm initial={m} onClose={() => setEditing(null)} />
               </li>
             ) : (
-              <li key={m.id} className={`draft${m.active ? '' : ' muted'}`}>
-                <span>
+              <li key={m.id} className={`draft med${m.active ? '' : ' muted'}`}>
+                <span className="med-info">
                   <strong>{m.name}</strong> <span className="pill">{KIND[m.kind]}</span>
                   {!m.active && <span className="pill">En pausa</span>}
                   <br />

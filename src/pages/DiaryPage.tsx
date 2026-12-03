@@ -7,6 +7,7 @@ import DietOfDay from '../components/DietOfDay';
 import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
 import { keys, useDayLog, useDiary, useGoals, useIngredients, useLoggedDays } from '../hooks';
 import { addDays, dayString, formatDay } from '../lib/date';
+import Icon from '../components/Icon';
 import { grams, itemTotals, sum } from '../lib/nutrients';
 import CalorieRing from '../components/CalorieRing';
 import MacroBar from '../components/MacroBar';
@@ -122,6 +123,8 @@ export default function DiaryPage() {
         </button>
       </header>
 
+      <WeekStrip day={day} logged={logged.data ?? new Set()} onPick={goTo} />
+
       <section className="card summary" aria-label="Resumen del día">
         <CalorieRing eaten={total.energy} goal={goals?.energy ?? null} />
         <div className="macros">
@@ -163,6 +166,7 @@ export default function DiaryPage() {
         logged={logged.data ?? new Set()}
         onPick={goTo}
         onMonth={(d) => setMonth(shiftMonth(month, d))}
+        folded
       />
 
       {removed && (
@@ -174,6 +178,35 @@ export default function DiaryPage() {
         </div>
       )}
     </>
+  );
+}
+
+const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+
+/** The week of the day shown, one tap per day; a dot marks days with food logged. */
+function WeekStrip({ day, logged, onPick }: { day: string; logged: Set<string>; onPick: (d: string) => void }) {
+  const [y, m, d] = day.split('-').map(Number);
+  const monday = addDays(day, -((new Date(y, m - 1, d).getDay() + 6) % 7));
+  const today = dayString();
+  return (
+    <nav className="weekstrip" aria-label="Semana">
+      {WEEKDAYS.map((w, i) => {
+        const date = addDays(monday, i);
+        return (
+          <button
+            key={date}
+            className={['ws-day', date === day && 'sel', date === today && 'today'].filter(Boolean).join(' ')}
+            aria-label={formatDay(date)}
+            aria-pressed={date === day}
+            onClick={() => onPick(date)}
+          >
+            <span className="ws-wd">{w}</span>
+            <span className="ws-n">{Number(date.slice(8))}</span>
+            {logged.has(date) && <span className="dot" data-testid={`logged-${date}`} />}
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -282,13 +315,15 @@ function MealCard({
           </Link>
           {items.length > 0 && (
             <button
-              className="ghost small"
+              className="ghost iconbtn save-meal"
+              aria-label="Guardar como comida"
+              title="Guardar como comida"
               onClick={() => {
                 setName(`${meal.name} ${formatDay(day).toLowerCase()}`);
                 setNaming(true);
               }}
             >
-              Guardar como comida
+              <Icon name="star" />
             </button>
           )}
         </div>

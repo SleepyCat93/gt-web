@@ -17,6 +17,7 @@ import { clientName } from '../api/coach';
 import { useActingAs, useIngredients, useMyClients } from '../hooks';
 import { itemTotals, sum } from '../lib/nutrients';
 import { addDays, dayRange, dayString } from '../lib/date';
+import Loading from '../components/Loading';
 
 function AssignForm({ diet, onDone }: { diet: Diet; onDone: (text: string) => void }) {
   const clients = useMyClients();
@@ -136,7 +137,7 @@ export default function DietsPage() {
   if (acting)
     return (
       <section className="card">
-        <h1>Dietas</h1>
+        <h1 className="sr-only">Dietas</h1>
         <p className="muted">Tu biblioteca de dietas está en tu cuenta. Pulsa «Volver a mi cuenta» arriba para verla.</p>
       </section>
     );
@@ -172,7 +173,7 @@ export default function DietsPage() {
           {notice}
         </p>
       )}
-      {library.isLoading && <p className="muted">Cargando…</p>}
+      {library.isLoading && <Loading cards={1} />}
       {library.data?.length === 0 && <p className="muted">Aún no tienes dietas guardadas.</p>}
       {(library.data ?? []).map((d) => (
         <section key={d.id} className="card" aria-label={d.name}>

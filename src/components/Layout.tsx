@@ -12,42 +12,43 @@ import MedicationReminders from './MedicationReminders';
 import { HealthAutoSync } from './HealthConnect';
 import { closeOnBack } from '../lib/backButton';
 import { Wordmark } from './Logo';
+import Icon, { type IconName } from './Icon';
 
-export const SECTIONS = [
-  { to: '/', label: 'Diario', icon: '📓' },
-  { to: '/checkin', label: 'Check-In', icon: '⚖️' },
-  { to: '/alimentos', label: 'Alimentos', icon: '🥗' },
-  { to: '/ejercicios', label: 'Ejercicios', icon: '🏋️' },
-  { to: '/informes', label: 'Informes', icon: '📈' },
-  { to: '/medicacion', label: 'Medicación', icon: '💊' },
-  { to: '/analiticas', label: 'Analíticas', icon: '🧪' },
-  { to: '/ajustes', label: 'Ajustes', icon: '⚙️' },
+export const SECTIONS: Section[] = [
+  { to: '/', label: 'Diario', icon: 'diary' },
+  { to: '/checkin', label: 'Check-In', icon: 'scale' },
+  { to: '/alimentos', label: 'Alimentos', icon: 'food' },
+  { to: '/ejercicios', label: 'Ejercicios', icon: 'dumbbell' },
+  { to: '/informes', label: 'Informes', icon: 'chart' },
+  { to: '/medicacion', label: 'Medicación', icon: 'pill' },
+  { to: '/analiticas', label: 'Analíticas', icon: 'flask' },
+  { to: '/ajustes', label: 'Ajustes', icon: 'gear' },
 ];
 
 /** Pinned at the bottom of the drawer. */
 const SETTINGS = SECTIONS[SECTIONS.length - 1];
 
-const COACH = [
-  { to: '/clientes', label: 'Clientes', icon: '👥' },
-  { to: '/dietas', label: 'Dietas', icon: '📋' },
+const COACH: Section[] = [
+  { to: '/clientes', label: 'Clientes', icon: 'users' },
+  { to: '/dietas', label: 'Dietas', icon: 'clipboard' },
 ];
 
-const CYCLE = { to: '/ciclo', label: 'Ciclo', icon: '🌸' };
+const CYCLE: Section = { to: '/ciclo', label: 'Ciclo', icon: 'flower' };
 
-const MANAGER = { to: '/equipo', label: 'Equipo', icon: '🗂️' };
+const MANAGER: Section = { to: '/equipo', label: 'Equipo', icon: 'team' };
 
 function Item({ s }: { s: Section }) {
   return (
     <NavLink to={s.to} end={s.to === '/'} aria-label={s.label} className={({ isActive }) => (isActive ? 'navlink on' : 'navlink')}>
       <span aria-hidden="true" className="navicon">
-        {s.icon}
+        <Icon name={s.icon} />
       </span>
       <span aria-hidden="true">{s.label}</span>
     </NavLink>
   );
 }
 
-type Section = { to: string; label: string; icon: string };
+type Section = { to: string; label: string; icon: IconName };
 
 /** The section a path belongs to: the longest matching prefix, «/» only for itself. */
 export function currentSection(sections: Section[], path: string): Section | undefined {
@@ -131,7 +132,7 @@ export default function Layout() {
           </button>
         </div>
       )}
-      <header className="appbar">
+      <header className={location.pathname === '/ejercicios/entreno' ? 'appbar focus-hidden' : 'appbar'}>
         <button
           ref={menuButton}
           className="iconbtn"
@@ -140,11 +141,11 @@ export default function Layout() {
           aria-controls="drawer"
           onClick={() => setOpen(true)}
         >
-          <span aria-hidden="true">☰</span>
+          <Icon name="menu" size={22} />
         </button>
         {here && (
           <span className="appbar-title">
-            <span aria-hidden="true">{here.icon}</span> {here.label}
+            <Icon name={here.icon} /> {here.label}
           </span>
         )}
       </header>
@@ -162,7 +163,7 @@ export default function Layout() {
             <span className="drawer-email">{email}</span>
           </span>
           <button ref={closeButton} className="iconbtn" aria-label="Cerrar menú" onClick={close}>
-            <span aria-hidden="true">✕</span>
+            <Icon name="close" />
           </button>
         </div>
         <nav className="drawer-nav" aria-label="Secciones">
