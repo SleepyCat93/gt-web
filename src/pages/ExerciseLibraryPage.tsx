@@ -12,11 +12,11 @@ export default function ExerciseLibraryPage() {
   return (
     <>
       <header className="topbar">
+        <Link className="ghost small button-link" to="/ejercicios" aria-label="Volver a Ejercicios">
+          ‹
+        </Link>
         <h1 className="day">Biblioteca</h1>
       </header>
-      <div className="links">
-        <Link to="/ejercicios">‹ Ejercicios</Link>
-      </div>
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'ejercicios'} className={`tab${tab === 'ejercicios' ? ' on' : ''}`} onClick={() => go('ejercicios')}>
           Ejercicios

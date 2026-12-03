@@ -475,8 +475,17 @@ export default function WorkoutPage() {
 
   // Keep the chip of the exercise in progress in view.
   const chips = useRef<HTMLElement>(null);
+  const [chipsMore, setChipsMore] = useState({ left: false, right: false });
+  const measureChips = () => {
+    const el = chips.current;
+    if (!el) return;
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setChipsMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+  };
   useEffect(() => {
     chips.current?.querySelector<HTMLElement>('.wk-chip.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+    measureChips();
   });
 
   const add = useMutation({
@@ -586,7 +595,12 @@ export default function WorkoutPage() {
         </span>
       </div>
 
-      <nav className="wk-chips" ref={chips} aria-label="Ejercicios del día">
+      <nav
+        className={`wk-chips${chipsMore.left ? ' more-left' : ''}${chipsMore.right ? ' more-right' : ''}`}
+        ref={chips}
+        onScroll={measureChips}
+        aria-label="Ejercicios del día"
+      >
         {order.map((id) => {
           const idx = steps.map((s, i) => [s, i] as const).filter(([s]) => s.exercise === id);
           const n = idx.filter(([, i]) => done[i]).length;
@@ -762,7 +776,7 @@ function Summary({
 
   if (logs.length === 0)
     return (
-      <section className="card" aria-label="Resumen">
+      <section className="card wk-summary" aria-label="Resumen">
         <h2>Aún no has hecho ninguna serie</h2>
         <p className="muted small">Si sales ahora no se guarda nada.</p>
         <div className="row">
@@ -777,7 +791,7 @@ function Summary({
     );
 
   return (
-    <section className="card" aria-label="Resumen">
+    <section className="card wk-summary" aria-label="Resumen">
       <h2>{pending ? 'Terminar el entreno' : '¡Entreno completado!'}</h2>
       <div className="tiles">
         <div className="tile">
