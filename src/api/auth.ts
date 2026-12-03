@@ -1,4 +1,4 @@
-import { serverUrl } from './server';
+import { appHeaders, serverUrl } from './server';
 /**
  * Sign-in against wger's allauth "app" API (JWT). The access token lives in
  * memory only; the refresh token is kept in localStorage so a reload stays
@@ -58,7 +58,7 @@ export async function login(username: string, password: string): Promise<void> {
   const res = await fetch(serverUrl('/allauth/app/v1/auth/login'), {
     method: 'POST',
     credentials: 'omit',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...appHeaders() },
     body: JSON.stringify({ [field]: username, password }),
   });
   const body: unknown = await res.json().catch(() => null);
@@ -122,7 +122,7 @@ export function refreshAccess(): Promise<string | null> {
       const res = await fetch(serverUrl('/allauth/app/v1/tokens/refresh'), {
         method: 'POST',
         credentials: 'omit',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...appHeaders() },
         body: JSON.stringify({ refresh_token: refresh }),
       });
       if (!res.ok) {

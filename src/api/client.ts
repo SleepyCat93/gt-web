@@ -1,4 +1,4 @@
-import { serverPath, serverUrl } from './server';
+import { appHeaders, serverPath, serverUrl } from './server';
 import { AuthError, getAccess, refreshAccess } from './auth';
 import { getActingAs } from './acting';
 
@@ -43,6 +43,7 @@ async function send(path: string, init: RequestInit, own: boolean, json: boolean
       credentials: 'omit',
       headers: {
         Accept: 'application/json',
+        ...appHeaders(),
         ...(json && init.body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(acting ? { 'X-Act-As-User': String(acting.id) } : {}),

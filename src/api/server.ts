@@ -9,6 +9,17 @@ export function serverUrl(path: string): string {
   return BASE + path;
 }
 
+/**
+ * The header that tells the public gateway this request comes from our app
+ * (VITE_APP_KEY, set only when building the APK). It is not a secret against
+ * someone who unpacks the APK; it keeps bots and plain browsers off the
+ * public address, where the login and the API still need the user's token.
+ */
+export function appHeaders(): Record<string, string> {
+  const key = import.meta.env.VITE_APP_KEY;
+  return key ? { 'X-GT-App': key } : {};
+}
+
 /** The server's own path for a URL it returned (pagination `next` links). */
 export function serverPath(url: string): string {
   try {

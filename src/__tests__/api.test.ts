@@ -30,6 +30,27 @@ describe('auth', () => {
     for (const call of vi.mocked(fetch).mock.calls) expect(call[1]?.credentials).toBe('omit');
   });
 
+  it('sends the app key on every request only when the APK is built with one', async () => {
+    fakeFetch(() => ({ body: { meta: { access_token: 'A', refresh_token: 'R' } } }));
+    await login('u', 'p');
+    await api('/api/v2/x/');
+    for (const call of vi.mocked(fetch).mock.calls)
+      expect((call[1]?.headers as Record<string, string>)['X-GT-App']).toBeUndefined();
+
+    vi.stubEnv('VITE_APP_KEY', 'k1');
+    try {
+      logout();
+      fakeFetch(() => ({ body: { meta: { access_token: 'A', refresh_token: 'R' } } }));
+      await login('u', 'p');
+      await api('/api/v2/x/');
+      const sent = vi.mocked(fetch).mock.calls;
+      expect(sent).toHaveLength(2);
+      for (const call of sent) expect((call[1]?.headers as Record<string, string>)['X-GT-App']).toBe('k1');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('logs in by email', async () => {
     const calls = fakeFetch(() => ({ body: { meta: { access_token: 'A', refresh_token: 'R' } } }));
     await login('a@b.es', 'x');

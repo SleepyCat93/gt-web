@@ -1,4 +1,4 @@
-import { serverUrl } from './server';
+import { appHeaders, serverUrl } from './server';
 import { api, ApiError } from './client';
 import { getAccess, login } from './auth';
 
@@ -47,7 +47,7 @@ export async function changePassword(username: string, current: string, next: st
   const res = await fetch(serverUrl('/allauth/app/v1/account/password/change'), {
     method: 'POST',
     credentials: 'omit',
-    headers: { 'Content-Type': 'application/json', 'Accept-Language': 'es', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', 'Accept-Language': 'es', ...appHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify({ current_password: current, new_password: next }),
   });
   if (res.ok) {
