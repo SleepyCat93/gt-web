@@ -509,3 +509,38 @@ a.start, .done-btn { background: var(--accent); color: var(--accent-text); }
 .client > .client-actions { grid-column: 2; justify-self: start; }
 /* «Trabajando como» bar: cover the strip above it so scrolled content does not show through. */
 .acting::before { content: ''; position: absolute; left: -16px; right: -16px; bottom: 100%; height: calc(8px + env(safe-area-inset-top)); background: var(--bg); }
+
+/* No connection: the logo's cat, asleep, trying to wake up */
+.offline { max-width: 380px; margin: 10vh auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.offline p { margin: 0 0 8px; }
+.offline button { width: 100%; background: var(--accent); color: var(--accent-text); font-weight: 700; }
+.sleepy-cat { margin-bottom: 4px; }
+.sleepy-cat .sleepy-head { transform-box: view-box; transform-origin: 100px 146px; animation: nod 4s ease-in-out infinite; }
+.sleepy-cat .sleepy-eye { transform-box: fill-box; transform-origin: center; transform: scaleY(0.12); animation: wake 4s ease-in-out infinite; }
+.sleepy-cat .sleepy-ring { opacity: 0.45; animation: ring-try 4s ease-in-out infinite; }
+.sleepy-cat .sleepy-z text { opacity: 0; animation: zzz 3s ease-in infinite; }
+.sleepy-cat .sleepy-z text:nth-child(2) { animation-delay: 0.6s; }
+.sleepy-cat .sleepy-z text:nth-child(3) { animation-delay: 1.2s; }
+/* Eyes nearly shut; a half-open try, then a real one that gives up. */
+@keyframes wake {
+  0%, 38% { transform: scaleY(0.12); }
+  44% { transform: scaleY(0.5); }
+  50%, 70% { transform: scaleY(0.12); }
+  76%, 82% { transform: scaleY(0.9); }
+  88%, 100% { transform: scaleY(0.12); }
+}
+@keyframes nod {
+  0%, 100% { transform: rotate(-4deg) translateY(2px); }
+  50%, 70% { transform: rotate(0deg) translateY(0); }
+  76%, 82% { transform: rotate(1deg) translateY(-3px); }
+}
+@keyframes ring-try { 0%, 70%, 100% { opacity: 0.45; } 79% { opacity: 1; } }
+@keyframes zzz {
+  0% { opacity: 0; transform: translate(0, 6px); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translate(10px, -14px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sleepy-cat .sleepy-head, .sleepy-cat .sleepy-eye, .sleepy-cat .sleepy-ring, .sleepy-cat .sleepy-z text { animation: none; }
+  .sleepy-cat .sleepy-z text { opacity: 1; }
+}
