@@ -1,4 +1,5 @@
 import { appHeaders, serverUrl } from './server';
+import { netFetch } from './net';
 /**
  * Sign-in against wger's allauth "app" API (JWT). The access token lives in
  * memory only; the refresh token is kept in localStorage so a reload stays
@@ -61,7 +62,7 @@ export function loginErrorMessage(status: number, body: unknown): string {
 
 export async function login(username: string, password: string): Promise<void> {
   const field = username.includes('@') ? 'email' : 'username';
-  const res = await fetch(serverUrl('/allauth/app/v1/auth/login'), {
+  const res = await netFetch(serverUrl('/allauth/app/v1/auth/login'), {
     method: 'POST',
     credentials: 'omit',
     headers: { 'Content-Type': 'application/json', ...appHeaders() },
@@ -125,7 +126,7 @@ export function refreshAccess(): Promise<string | null> {
   }
   refreshing = (async () => {
     try {
-      const res = await fetch(serverUrl('/allauth/app/v1/tokens/refresh'), {
+      const res = await netFetch(serverUrl('/allauth/app/v1/tokens/refresh'), {
         method: 'POST',
         credentials: 'omit',
         headers: { 'Content-Type': 'application/json', ...appHeaders() },
