@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   WEEKDAYS,
@@ -117,13 +117,15 @@ export default function DietsPage() {
   const acting = useActingAs();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const library = useQuery({ queryKey: ['diet-library'], queryFn: listLibrary, enabled: !acting });
   const ingredients = useIngredients((library.data ?? []).flatMap((d) => d.meals.flatMap((m) => m.items.map((i) => i.ingredient))));
 
   const [name, setName] = useState('');
   const [assigning, setAssigning] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // After an import, its page sends what it saved.
+  const [notice, setNotice] = useState<string | null>((location.state as { notice?: string } | null)?.notice ?? null);
 
   const create = useMutation({
     mutationFn: () => createDiet(name),
@@ -167,6 +169,9 @@ export default function DietsPage() {
           Crear
         </button>
       </form>
+      <Link className="ghost button-link small" to="/dietas/importar">
+        📄 Importar de un documento (Word o PDF)
+      </Link>
 
       {notice && (
         <p className="ok" role="status">

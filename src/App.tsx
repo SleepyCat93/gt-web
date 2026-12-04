@@ -14,6 +14,7 @@ import ClientsPage from './pages/ClientsPage';
 import RoutineEditorPage from './pages/RoutineEditorPage';
 import DietsPage from './pages/DietsPage';
 import DietEditorPage from './pages/DietEditorPage';
+import DietImportPage from './pages/DietImportPage';
 import ReportsPage from './pages/ReportsPage';
 import TeamPage from './pages/TeamPage';
 import Layout from './components/Layout';
@@ -72,6 +73,7 @@ export default function App() {
             <Route path="/clientes" element={<ClientsPage />} />
             <Route path="/equipo" element={<TeamPage />} />
             <Route path="/dietas" element={<DietsPage />} />
+            <Route path="/dietas/importar" element={<DietImportPage />} />
             <Route path="/dietas/:id" element={<DietEditorPage />} />
             <Route path="/informes" element={<ReportsPage />} />
             <Route path="/medicacion" element={<MedicationPage />} />

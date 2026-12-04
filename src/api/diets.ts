@@ -9,6 +9,7 @@ import {
   type Meal,
   type MealItem,
 } from './nutrition';
+import { LEARNED_PLAN_NAME } from './dietImport';
 
 /**
  * Diets are wger nutrition plans with meals and foods.
@@ -85,7 +86,7 @@ export function weekdaysText(weekdays: number[] | null): string {
     .join(', ');
 }
 
-const HIDDEN = [DIARY_PLAN_NAME, SAVED_PLAN_NAME];
+const HIDDEN = [DIARY_PLAN_NAME, SAVED_PLAN_NAME, LEARNED_PLAN_NAME];
 
 /** Who a request is for: undefined = whoever the app is working as, a number = that client. */
 type For = number | undefined;

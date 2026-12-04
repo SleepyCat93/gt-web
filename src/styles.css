@@ -509,3 +509,15 @@ a.start, .done-btn { background: var(--accent); color: var(--accent-text); }
 .client > .client-actions { grid-column: 2; justify-self: start; }
 /* «Trabajando como» bar: cover the strip above it so scrolled content does not show through. */
 .acting::before { content: ''; position: absolute; left: -16px; right: -16px; bottom: 100%; height: calc(8px + env(safe-area-inset-top)); background: var(--bg); }
+
+/* Diet import: one checked row per food read from the document. */
+.inline { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; }
+.import-meal { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 12px; }
+.import-rows { list-style: none; padding-left: 0; }
+.import-row { border-bottom: 1px solid var(--border); padding: 6px 0; }
+.import-row.off { opacity: 0.5; }
+.import-row p { margin: 0 0 4px; }
+.import-food { justify-content: space-between; align-items: center; }
+.import-amount { align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.import-amount label:first-child { max-width: 220px; }
+.import-search { border: 1px dashed var(--border); border-radius: 10px; padding: 8px; margin: 4px 0; }
