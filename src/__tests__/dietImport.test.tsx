@@ -14,6 +14,7 @@ vi.mock('../lib/docxText', () => ({
     '200gr de pollo + 10 ml aove',
     '1 plátano',
     '1 cap de berberina',
+    '2 huevos',
     'COMIDA 2:',
     '100gr de mango',
   ]),
@@ -23,7 +24,8 @@ const pollo = { id: 1, name: 'Pechuga de pollo', brand: null, code: null, energy
 const aceite = { id: 2, name: 'Aceite de oliva virgen extra', brand: null, code: null, energy: 900, protein: '0', carbohydrates: '0', fat: '100', weight_units: [] };
 const platano = { id: 3, name: 'Plátano', brand: null, code: null, energy: 90, protein: '1', carbohydrates: '20', fat: '0', weight_units: [{ id: 9, name: 'unidad', gram: 120 }] };
 const banana = { id: 4, name: 'Plátano de Canarias', brand: null, code: null, energy: 95, protein: '1', carbohydrates: '21', fat: '0', weight_units: [] };
-const ALL = [pollo, aceite, platano, banana];
+const huevo = { id: 5, name: 'Huevo de gallina', brand: null, code: null, energy: 143, protein: '13', carbohydrates: '1', fat: '10', weight_units: [] };
+const ALL = [pollo, aceite, platano, banana, huevo];
 
 /** A wger with the trainer's plans; `learned` adds the hidden plan of what the importer learned. */
 function wger(learned = false) {
@@ -50,6 +52,7 @@ function wger(learned = false) {
       const q = (url.searchParams.get('name__search') ?? '').toLowerCase();
       if (q.startsWith('aceite')) return { body: page([aceite]) };
       if (q.startsWith('pollo')) return { body: page([pollo]) };
+      if (q.startsWith('huevo')) return { body: page([huevo]) };
       if (q.startsWith('platano') || q.startsWith('plátano')) return { body: page([platano, banana]) };
       return { body: page([]) };
     }
@@ -92,7 +95,12 @@ it('imports a diet from a Word document after the trainer checks it, and learns 
   expect(within(meal1).getByText('Aceite de oliva virgen extra')).toBeInTheDocument();
   expect(within(meal1).getByText('No se importa: 1 cap de berberina')).toBeInTheDocument();
   // "1 plátano": the suggestion's own unit gives the grams of one.
-  expect(within(meal1).getByLabelText('Gramos por unidad')).toHaveValue('120');
+  expect(within(screen.getByRole('listitem', { name: 'Comida 1: 1 plátano' })).getByLabelText('Gramos por unidad')).toHaveValue('120');
+  // "2 huevos": the food has no unit of its own, so the usual weight of an egg, flagged to check.
+  const eggs = screen.getByRole('listitem', { name: 'Comida 1: 2 huevos' });
+  expect(within(eggs).getByLabelText('Gramos por unidad')).toHaveValue('55');
+  expect(within(eggs).getByText('peso habitual: compruébalo')).toBeInTheDocument();
+  expect(within(eggs).getByText(/110 g/)).toBeInTheDocument();
   // Nothing matched "mango": saving waits for the trainer.
   expect(screen.getByText(/Falta 1 alimento/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Guardar dieta' })).toBeDisabled();
@@ -115,18 +123,20 @@ it('imports a diet from a Word document after the trainer checks it, and learns 
     { description: 'Equivalencias GT', only_logging: false },
   ]);
   const items = posts(calls, '/api/v2/mealitem/').map((c) => c.body);
-  expect(items.slice(0, 3)).toEqual([
+  expect(items.slice(0, 4)).toEqual([
     { meal: expect.any(String), ingredient: 1, amount: 200, weight_unit: null, order: 1 },
     { meal: expect.any(String), ingredient: 2, amount: 10, weight_unit: null, order: 2 },
     { meal: expect.any(String), ingredient: 4, amount: 150, weight_unit: null, order: 3 },
+    { meal: expect.any(String), ingredient: 5, amount: 110, weight_unit: null, order: 4 },
   ]);
   // Comida 2 had no food left: it is not created.
-  expect(posts(calls, '/api/v2/meal/').map((c) => (c.body as { name: string }).name)).toEqual(['Comida 1', 'pollo', 'aove', 'platano']);
-  // What was learned: the plátano with its 150 g; the others with no weight per piece.
-  expect(items.slice(3)).toEqual([
+  expect(posts(calls, '/api/v2/meal/').map((c) => (c.body as { name: string }).name)).toEqual(['Comida 1', 'pollo', 'aove', 'platano', 'huevos']);
+  // What was learned: the plátano with its 150 g and the egg with 55 g; the others with no weight per piece.
+  expect(items.slice(4)).toEqual([
     { meal: expect.any(String), ingredient: 1, amount: 100, weight_unit: null, order: 1 },
     { meal: expect.any(String), ingredient: 2, amount: 100, weight_unit: null, order: 1 },
     { meal: expect.any(String), ingredient: 4, amount: 150, weight_unit: null, order: 2 },
+    { meal: expect.any(String), ingredient: 5, amount: 55, weight_unit: null, order: 2 },
   ]);
 });
 

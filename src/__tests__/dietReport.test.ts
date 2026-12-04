@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { deflateRawSync } from 'node:zlib';
 import { readDietDocument, readPiece, splitPieces } from '../lib/dietReport';
-import { aliasKey, searchTerms, storeKey } from '../lib/dietMatch';
+import { aliasKey, searchTerms, standardGrams, storeKey } from '../lib/dietMatch';
 import { docxBytesLines, docxParagraphs } from '../lib/docxText';
 
 /** A diet written the way trainers write them (made up, no real person). */
@@ -158,4 +158,17 @@ it('refuses old .doc files and other files', async () => {
   await expect(docxBytesLines(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]))).rejects.toThrow('.doc antiguo');
   await expect(docxBytesLines(new Uint8Array(100))).rejects.toThrow('no es un .docx');
   expect(() => docxParagraphs('<roto')).toThrow();
+});
+
+it('knows the usual weight of pieces and servings', () => {
+  expect(standardGrams('huevos enteros', '')).toBe(55);
+  expect(standardGrams('Plátano troceado', '')).toBe(120);
+  expect(standardGrams('kiwi', '')).toBe(75);
+  expect(standardGrams('aguacate', '')).toBe(140);
+  expect(standardGrams('atún al natural', 'lata')).toBe(56);
+  expect(standardGrams('sardinas al natural', 'lata')).toBe(85);
+  expect(standardGrams('piña', 'rodaja')).toBe(80);
+  expect(standardGrams('maíz', 'torta')).toBe(8);
+  expect(standardGrams('bowl de espinacas', '')).toBeNull();
+  expect(standardGrams('algo', 'rodaja')).toBeNull();
 });
