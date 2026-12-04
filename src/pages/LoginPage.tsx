@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthError, login } from '../api/auth';
 import { Wordmark } from '../components/Logo';
+import InstallHint from '../components/InstallHint';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -33,6 +34,7 @@ export default function LoginPage() {
         <Wordmark size={56} />
       </h1>
       <p className="muted login-tagline">Tu seguimiento, con tu entrenador.</p>
+      <InstallHint />
       {(location.state as { deleted?: boolean } | null)?.deleted && (
         <p className="muted" role="status">
           Tu cuenta y tus datos se han borrado.

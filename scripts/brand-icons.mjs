@@ -1,7 +1,7 @@
-// Regenerate the favicon and the Android icons and splash from src/brand/logo.ts.
+// Regenerate the favicon, the Android icons and splash, and the web app icons from src/brand/logo.ts.
 // Needs Playwright with Chromium (not a project dependency):  node scripts/brand-icons.mjs
 import { buildSync } from 'esbuild';
-import { writeFileSync, mkdtempSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -53,6 +53,14 @@ const SPLASH = {
   'drawable-port-xhdpi': [720, 1280], 'drawable-port-xxhdpi': [960, 1600], 'drawable-port-xxxhdpi': [1280, 1920],
 };
 for (const [dir, [w, h]] of Object.entries(SPLASH)) await png(splash(w, h), w, h, `${RES}/${dir}/splash.png`);
+// Web app (PWA) icons: iPhone Home Screen, Android/desktop install, maskable.
+mkdirSync('public/icons', { recursive: true });
+const square = (size, pad) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 200 200"><rect width="200" height="200" fill="${BRAND.tile}"/><g transform="translate(${pad} ${pad - 2}) scale(${(200 - 2 * pad) / 200})">${mark}</g></svg>`;
+await png(square(180, 22), 180, 180, 'public/icons/apple-touch-icon.png');
+await png(iconSvg(36).replace('<svg ', '<svg width="192" height="192" '), 192, 192, 'public/icons/icon-192.png');
+await png(iconSvg(36).replace('<svg ', '<svg width="512" height="512" '), 512, 512, 'public/icons/icon-512.png');
+await png(square(512, 40), 512, 512, 'public/icons/maskable-512.png');
 await browser.close();
 writeFileSync(`${RES}/values/ic_launcher_background.xml`, `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${BRAND.tile}</color>\n</resources>\n`);
 console.log('Icons written.');

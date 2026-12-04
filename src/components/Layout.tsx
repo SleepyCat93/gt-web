@@ -13,6 +13,7 @@ import { HealthAutoSync } from './HealthConnect';
 import { closeOnBack } from '../lib/backButton';
 import { Wordmark } from './Logo';
 import Icon, { type IconName } from './Icon';
+import InstallHint from './InstallHint';
 
 export const SECTIONS: Section[] = [
   { to: '/', label: 'Diario', icon: 'diary' },
@@ -175,6 +176,7 @@ export default function Layout() {
           </div>
         </nav>
       </aside>
+      <InstallHint />
       <WorkoutBanner owner={acting?.id ?? null} />
       <Outlet />
       <MedicationReminders />

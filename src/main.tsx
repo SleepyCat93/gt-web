@@ -7,6 +7,7 @@ import { retryUnlessOffline } from './api/net';
 import './styles.css';
 import { listenBackButton } from './lib/backButton';
 import { listenErrors, logError } from './lib/errorLog';
+import { registerServiceWorker } from './lib/pwa';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: retryUnlessOffline, staleTime: 30_000 } },
@@ -17,6 +18,7 @@ const queryClient = new QueryClient({
 
 listenBackButton();
 listenErrors();
+registerServiceWorker();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
