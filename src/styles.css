@@ -98,6 +98,8 @@ button.small { padding: 4px 8px; }
 .cal-day.sel { background: var(--accent); color: var(--accent-text); }
 .cal-day .dot { position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--ok); }
 button.danger { background: var(--error); color: #fff; }
+button.ghost.danger-text { color: var(--error); border-color: var(--error); }
+.confirm { display: flex; flex-direction: column; gap: 8px; }
 
 /* Sections: a slim bar with ☰ and a drawer that slides in from the left. */
 .appbar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }

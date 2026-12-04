@@ -21,6 +21,7 @@ import {
 } from '../api/training';
 import { addDays, dayString } from '../lib/date';
 import ExercisePicker from '../components/ExercisePicker';
+import DeleteRoutine from '../components/DeleteRoutine';
 
 const DEFAULT_PLAN: ExercisePlan = { sets: 3, repetitions: 8, maxRepetitions: 12, weight: null, rest: 90 };
 
@@ -370,6 +371,15 @@ export default function RoutineEditorPage() {
               + Día de descanso
             </button>
           </div>
+          {structure.data && (
+            <section className="card" aria-label="Borrar rutina">
+              <DeleteRoutine
+                full
+                routine={{ id: Number(id), name: structure.data.name }}
+                onDeleted={() => navigate('/ejercicios', { replace: true })}
+              />
+            </section>
+          )}
         </>
       )}
     </>

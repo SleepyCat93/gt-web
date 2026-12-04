@@ -5,6 +5,7 @@ import { listRoutineLibrary, type Routine } from '../api/training';
 import { assignRoutine, type AssignResult } from '../api/exerciseLibrary';
 import type { Client } from '../api/coach';
 import { clientName } from './ShareWithClients';
+import DeleteRoutine from './DeleteRoutine';
 import { addDays, dayRange, dayString, shortDay } from '../lib/date';
 import { useActingAs, useMyClients } from '../hooks';
 
@@ -140,7 +141,7 @@ function AssignForm({ routine, clients, onClose }: { routine: Routine; clients: 
   );
 }
 
-/** The user's routines as a library: edit them, train them, or give a copy to clients. */
+/** The user's routines as a library: edit them, delete them, or give a copy to clients. */
 export default function RoutineLibrary() {
   const today = dayString();
   const routines = useQuery({ queryKey: ['routine-library'], queryFn: listRoutineLibrary });
@@ -203,6 +204,7 @@ export default function RoutineLibrary() {
                           Asignar…
                         </button>
                       )}
+                      <DeleteRoutine routine={r} onDeleted={() => assigning?.id === r.id && setAssigning(null)} />
                     </span>
                   </td>
                 </tr>
