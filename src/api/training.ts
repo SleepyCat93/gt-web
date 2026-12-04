@@ -97,6 +97,14 @@ export async function listRoutineLibrary(): Promise<Routine[]> {
   return page.results;
 }
 
+/**
+ * Delete a routine with its days and exercises. Logged sets and sessions stay
+ * (wger keeps them with no routine), so the progress history is not lost.
+ */
+export function deleteRoutine(id: number): Promise<void> {
+  return api<void>(`/api/v2/routine/${id}/`, { method: 'DELETE' });
+}
+
 export async function listRoutines(): Promise<Routine[]> {
   const page = await api<Page<Routine>>('/api/v2/routine/?is_template=false&limit=100');
   return page.results;

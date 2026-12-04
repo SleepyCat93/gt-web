@@ -3,17 +3,23 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { acceptConsent, getConsent, needsConsent } from '../api/consent';
 import { logout } from '../api/auth';
+import { OfflineError, retryUnlessOffline } from '../api/net';
+import Offline from './Offline';
 import { APP_NAME } from '../legal/holder';
 
 /**
  * Asks for the explicit consent to the processing of health data before
  * anything else, when the server requires a version the user has not
  * accepted. A failed check lets the app through: the server still refuses
- * trainers access to clients who have not accepted.
+ * trainers access to clients who have not accepted. No answer from the server
+ * at all (offline, timeout) shows the «Sin conexión» screen with a retry.
  */
 export default function ConsentGate({ children }: { children: ReactNode }) {
-  const consent = useQuery({ queryKey: ['consent'], queryFn: getConsent, staleTime: Infinity });
+  const consent = useQuery({ queryKey: ['consent'], queryFn: getConsent, staleTime: Infinity, retry: retryUnlessOffline });
   if (consent.isPending) return <p className="muted">Cargando…</p>;
+  // The first request after opening the app: if the server does not answer, say so instead of loading for ever.
+  if (consent.error instanceof OfflineError)
+    return <Offline retrying={consent.isFetching} onRetry={() => void consent.refetch()} />;
   if (!needsConsent(consent.data)) return <>{children}</>;
   return <ConsentForm version={consent.data!.required_version!} />;
 }

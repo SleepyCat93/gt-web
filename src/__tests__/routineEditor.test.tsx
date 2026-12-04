@@ -175,3 +175,16 @@ it('checks the rep range', async () => {
   expect(within(form).getByRole('alert')).toHaveTextContent('no puede ser menor');
   expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
 });
+
+it('deletes the routine from the editor after confirming and goes back to Ejercicios', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/ejercicios/rutina/86');
+  await user.click(await screen.findByRole('button', { name: 'Borrar Rutina GT prueba' }));
+  expect(screen.getByText(/Los entrenos ya registrados se conservan/)).toBeInTheDocument();
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  await user.click(screen.getByRole('button', { name: 'Borrar' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/routine/86/')).toBe(true));
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Editar rutina' })).not.toBeInTheDocument());
+});

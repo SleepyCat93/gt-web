@@ -175,3 +175,29 @@ it('hides assigning from someone without clients', async () => {
   expect(within(rows[0]).getByText('PIERNA')).toBeInTheDocument();
   expect(within(rows[0]).getByText('Plantilla')).toBeInTheDocument();
 });
+
+it('lets a client delete a routine from the library, only after confirming', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/ejercicios/biblioteca?ver=rutinas');
+  await user.click(await screen.findByRole('button', { name: 'Borrar TIRON' }));
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  // «No» backs out without deleting
+  await user.click(screen.getByRole('button', { name: 'No' }));
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  await user.click(screen.getByRole('button', { name: 'Borrar TIRON' }));
+  await user.click(screen.getByRole('button', { name: 'Borrar' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/routine/5/')).toBe(true));
+});
+
+it('lets a trainer delete a template from the library', async () => {
+  clients = [{ id: 1, trainer: 9, client: 21, client_username: 'ana', client_first_name: 'Ana', client_last_name: '', client_consented: true }];
+  const calls = wger();
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/ejercicios/biblioteca?ver=rutinas');
+  await user.click(await screen.findByRole('button', { name: 'Borrar PIERNA' }));
+  await user.click(screen.getByRole('button', { name: 'Borrar' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/v2/routine/6/')).toBe(true));
+});
