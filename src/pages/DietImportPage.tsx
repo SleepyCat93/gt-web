@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getIngredient, searchIngredients, type Ingredient } from '../api/nutrition';
 import { learn, loadLearned, saveImportedDiet, type Learned, type Lesson } from '../api/dietImport';
 import { readDietDocument, type DraftDiet, type DraftFood } from '../lib/dietReport';
-import { aliasKey, searchTerms, storeKey } from '../lib/dietMatch';
+import { aliasKey, searchTerms, standardGrams, storeKey } from '../lib/dietMatch';
 import { docxLines } from '../lib/docxText';
 import { pdfLines } from '../lib/pdfText';
 import { itemTotals } from '../lib/nutrients';
@@ -20,6 +20,18 @@ interface Row {
   /** Grams for g/ml rows; grams of one piece for 'ud' rows. Text, as typed. */
   amount: string;
   perUnit: string;
+  /** Where perUnit came from: what the trainer taught, the food's own unit, or a usual weight. */
+  perUnitFrom: 'learned' | 'food' | 'standard' | null;
+}
+
+/** For 'ud' rows: grams of one piece, best source first. */
+function pieceGrams(draft: DraftFood, ing: Ingredient | null, learned: number | null): Pick<Row, 'perUnit' | 'perUnitFrom'> {
+  if (draft.unit !== 'ud') return { perUnit: '', perUnitFrom: null };
+  if (learned) return { perUnit: String(learned), perUnitFrom: 'learned' };
+  const own = ing?.weight_units?.[0]?.gram;
+  if (own) return { perUnit: String(own), perUnitFrom: 'food' };
+  const usual = standardGrams(draft.food, draft.unitName);
+  return usual ? { perUnit: String(usual), perUnitFrom: 'standard' } : { perUnit: '', perUnitFrom: null };
 }
 
 interface MealState {
@@ -89,14 +101,13 @@ async function prepare(diets: DraftDiet[], file: string, learned: Map<string, Le
           rows: await Promise.all(
             m.foods.map(async (f): Promise<Row> => {
               const { ing, how, perUnit } = await find(f.food);
-              const unitGrams = perUnit ?? ing?.weight_units?.[0]?.gram ?? null;
               return {
                 draft: f,
                 include: true,
                 ingredient: ing,
                 how,
                 amount: f.unit === 'ud' ? '' : String(f.amount),
-                perUnit: unitGrams ? String(unitGrams) : '',
+                ...pieceGrams(f, ing, perUnit),
               };
             }),
           ),
@@ -174,7 +185,10 @@ function RowEditor({ row, label, onChange }: { row: Row; label: string; onChange
             onChange({
               ingredient: ing,
               how: 'picked',
-              perUnit: row.draft.unit === 'ud' && ing.weight_units?.[0] ? String(ing.weight_units[0].gram) : row.perUnit,
+              // A food's own unit beats a usual weight; what the trainer typed or taught stays.
+              ...(row.draft.unit === 'ud' && ing.weight_units?.[0] && row.perUnitFrom !== 'learned' && (row.perUnitFrom !== null || !row.perUnit)
+                ? { perUnit: String(ing.weight_units[0].gram), perUnitFrom: 'food' as const }
+                : {}),
             });
           }}
         />
@@ -192,7 +206,13 @@ function RowEditor({ row, label, onChange }: { row: Row; label: string; onChange
         {row.draft.unit === 'ud' ? (
           <label>
             {row.draft.amount} × {u}, gramos por {u}
-            <input inputMode="decimal" value={row.perUnit} onChange={(e) => onChange({ perUnit: e.target.value })} aria-label={`Gramos por ${u}`} />
+            <input
+              inputMode="decimal"
+              value={row.perUnit}
+              onChange={(e) => onChange({ perUnit: e.target.value, perUnitFrom: null })}
+              aria-label={`Gramos por ${u}`}
+            />
+            {row.perUnitFrom === 'standard' && <span className="warn sub">peso habitual: compruébalo</span>}
           </label>
         ) : (
           <label>
