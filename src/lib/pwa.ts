@@ -21,10 +21,14 @@ export function isIos(ua = navigator.userAgent, touchPoints = navigator.maxTouch
   return /Macintosh/.test(ua) && touchPoints > 1;
 }
 
+/** An iPhone/iPad in the browser, CatTrainer not yet on its Home Screen. */
+export function canInstallOnIos(): boolean {
+  return !Capacitor.isNativePlatform() && !isStandalone() && isIos();
+}
+
 /** Show «Add to Home Screen» help: iPhone/iPad in the browser, not yet installed, not dismissed. */
 export function shouldShowInstallHint(): boolean {
-  if (Capacitor.isNativePlatform() || isStandalone() || !isIos()) return false;
-  return localStorage.getItem(DISMISSED) !== '1';
+  return canInstallOnIos() && localStorage.getItem(DISMISSED) !== '1';
 }
 
 export function dismissInstallHint() {

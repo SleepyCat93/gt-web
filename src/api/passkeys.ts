@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { appHeaders, serverUrl } from './server';
 import { netFetch } from './net';
 import { acceptTokens, AuthError, challengeHeader, getAccess, refreshAccess } from './auth';
+import { forgetPasskeyHere, markPasskeyHere } from '../lib/passkeyHints';
 
 /**
  * Passkeys (WebAuthn) through wger's allauth "app" API: sign in with the
@@ -74,6 +75,13 @@ export class PasswordNeeded extends Error {
 }
 
 export class PasskeyError extends Error {}
+
+/** This device already holds a passkey for the account (the server listed it). */
+export class PasskeyAlreadyHere extends PasskeyError {
+  constructor() {
+    super('Este dispositivo ya tiene una passkey para tu cuenta.');
+  }
+}
 
 // --- base64url <-> bytes (WebAuthn's JSON form) ---------------------------
 
@@ -158,7 +166,10 @@ async function prompt<T>(run: () => Promise<T | null>): Promise<T> {
     if (err instanceof PasskeyCancelled) throw err;
     const name = (err as { name?: string } | null)?.name;
     if (name === 'NotAllowedError' || name === 'AbortError') throw new PasskeyCancelled();
-    if (name === 'InvalidStateError') throw new PasskeyError('Este dispositivo ya tiene una passkey para tu cuenta.');
+    if (name === 'InvalidStateError') {
+      markPasskeyHere();
+      throw new PasskeyAlreadyHere();
+    }
     throw new PasskeyError('Este navegador no ha podido usar la passkey.');
   }
 }
@@ -169,16 +180,43 @@ async function readJson(res: Response): Promise<Record<string, unknown> | null> 
 
 // --- Sign in -------------------------------------------------------------
 
-/** Sign in with a passkey of this device (or a phone nearby, by QR). */
-export async function loginWithPasskey(): Promise<void> {
+/**
+ * The browser can offer the passkey in the «Usuario» field's suggestions
+ * (WebAuthn conditional mediation): Safari 16+, Chrome 108+, Edge, Firefox 119+.
+ */
+export async function passkeyAutofillAvailable(): Promise<boolean> {
+  if (!passkeysAvailable()) return false;
+  const pkc = window.PublicKeyCredential as unknown as { isConditionalMediationAvailable?: () => Promise<boolean> };
+  if (typeof pkc.isConditionalMediationAvailable !== 'function') return false;
+  return pkc.isConditionalMediationAvailable().catch(() => false);
+}
+
+export interface PasskeyLoginOptions {
+  /** Wait quietly for the user to pick the passkey in the field's suggestions. */
+  autofill?: boolean;
+  signal?: AbortSignal;
+}
+
+/**
+ * Sign in with a passkey of this device (or a phone nearby, by QR). No user
+ * name: the passkey says whose it is (a discoverable credential).
+ */
+export async function loginWithPasskey({ autofill = false, signal }: PasskeyLoginOptions = {}): Promise<void> {
   const headers = { Accept: 'application/json', ...appHeaders() };
-  const start = await netFetch(serverUrl(LOGIN), { credentials: 'omit', headers });
+  const start = await netFetch(serverUrl(LOGIN), { credentials: 'omit', headers, signal });
   const startBody = await readJson(start);
   const options = (startBody?.data as { request_options?: { publicKey?: JsonOptions } } | undefined)?.request_options;
   const session = (startBody?.meta as { session_token?: string } | undefined)?.session_token;
   if (!start.ok || !options || !session) throw new AuthError('No se puede entrar con passkey ahora. Usa tu contraseña.');
 
-  const cred = await prompt(() => navigator.credentials.get({ publicKey: requestOptions(options) }) as Promise<PublicKeyCredential | null>);
+  const cred = await prompt(
+    () =>
+      navigator.credentials.get({
+        publicKey: requestOptions(options),
+        ...(autofill ? { mediation: 'conditional' as CredentialMediationRequirement } : {}),
+        ...(signal ? { signal } : {}),
+      }) as Promise<PublicKeyCredential | null>,
+  );
 
   const res = await netFetch(serverUrl(LOGIN), {
     method: 'POST',
@@ -188,8 +226,12 @@ export async function loginWithPasskey(): Promise<void> {
   });
   const body = await readJson(res);
   if (res.status === 429) throw new AuthError('Demasiados intentos. Espera unos minutos y vuelve a probar.');
-  if (!res.ok || !acceptTokens(body))
+  if (!res.ok || !acceptTokens(body)) {
+    // Most often the passkey was removed in Ajustes: stop putting it first here.
+    forgetPasskeyHere();
     throw new AuthError('No se ha podido entrar con esa passkey. Usa tu contraseña o crea una nueva en Ajustes.');
+  }
+  markPasskeyHere();
 }
 
 // --- Manage (Ajustes) ----------------------------------------------------
@@ -259,6 +301,22 @@ export async function confirmPassword(password: string): Promise<void> {
   }
 }
 
+let reauthInFlight: Promise<void> | null = null;
+
+/**
+ * Right after a password sign-in: confirm the password in the background, so
+ * the passkey offer that follows can create one without asking for it again.
+ * Best effort; addPasskey waits for it.
+ */
+export function confirmPasswordInBackground(password: string) {
+  const run = confirmPassword(password)
+    .catch(() => undefined)
+    .finally(() => {
+      if (reauthInFlight === run) reauthInFlight = null;
+    });
+  reauthInFlight = run;
+}
+
 /** A name that tells the user's devices apart in the list. */
 export function deviceName(ua = typeof navigator === 'undefined' ? '' : navigator.userAgent): string {
   if (/iPhone/.test(ua)) return 'iPhone';
@@ -272,6 +330,7 @@ export function deviceName(ua = typeof navigator === 'undefined' ? '' : navigato
 
 /** Create a passkey on this device. Throws PasswordNeeded first if allauth wants it. */
 export async function addPasskey(name = deviceName()): Promise<void> {
+  if (reauthInFlight) await reauthInFlight;
   const start = await account(`${PASSKEYS}?passwordless`);
   const options = (start?.data as { creation_options?: { publicKey?: JsonOptions } } | undefined)?.creation_options;
   if (!options) throw new PasskeyError('El servidor no ha dado los datos para crear la passkey.');
@@ -279,6 +338,7 @@ export async function addPasskey(name = deviceName()): Promise<void> {
     () => navigator.credentials.create({ publicKey: creationOptions(options) }) as Promise<PublicKeyCredential | null>,
   );
   await account(PASSKEYS, { method: 'POST', body: JSON.stringify({ name: name.slice(0, 100), credential: credentialJson(cred) }) });
+  markPasskeyHere();
 }
 
 export async function removePasskey(id: number): Promise<void> {
