@@ -12,6 +12,7 @@ import { grams, itemTotals, sum } from '../lib/nutrients';
 import CalorieRing from '../components/CalorieRing';
 import MacroBar from '../components/MacroBar';
 import MonthCalendar from '../components/MonthCalendar';
+import { isDesktop } from '../lib/desktop';
 
 const kcal = (n: number) => Math.round(n).toLocaleString('es-ES');
 
@@ -125,49 +126,58 @@ export default function DiaryPage() {
 
       <WeekStrip day={day} logged={logged.data ?? new Set()} onPick={goTo} />
 
-      <section className="card summary" aria-label="Resumen del día">
-        <CalorieRing eaten={total.energy} goal={goals?.energy ?? null} />
-        <div className="macros">
-          <MacroBar label="Proteína" value={total.protein} goal={goals?.protein ?? null} kind="p" kcalShare={share(total.protein * 4)} />
-          <MacroBar label="Hidratos" value={total.carbohydrates} goal={goals?.carbohydrates ?? null} kind="c" kcalShare={share(total.carbohydrates * 4)} />
-          <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" kcalShare={share(total.fat * 9)} />
+      {/* On a desktop: meals on the left, the day's numbers and the month on the right. */}
+      <div className="split">
+        <div className="split-side">
+          <section className="card summary" aria-label="Resumen del día">
+            <CalorieRing eaten={total.energy} goal={goals?.energy ?? null} />
+            <div className="macros">
+              <MacroBar label="Proteína" value={total.protein} goal={goals?.protein ?? null} kind="p" kcalShare={share(total.protein * 4)} />
+              <MacroBar label="Hidratos" value={total.carbohydrates} goal={goals?.carbohydrates ?? null} kind="c" kcalShare={share(total.carbohydrates * 4)} />
+              <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" kcalShare={share(total.fat * 9)} />
+            </div>
+          </section>
+
+          <ActivitySummary day={day} />
         </div>
-      </section>
 
-      <ActivitySummary day={day} />
+        <div className="split-main">
+          {todays.map((d) => (
+            <DietOfDay
+              key={d.id}
+              diet={d}
+              day={day}
+              logs={dietItems.filter((l) => l.plan === d.id)}
+              ingredients={ingredients}
+              onChanged={() => qc.invalidateQueries({ queryKey: ['diet-logs', day] })}
+              goal={goals?.energy ?? null}
+            />
+          ))}
 
-      {todays.map((d) => (
-        <DietOfDay
-          key={d.id}
-          diet={d}
-          day={day}
-          logs={dietItems.filter((l) => l.plan === d.id)}
-          ingredients={ingredients}
-          onChanged={() => qc.invalidateQueries({ queryKey: ['diet-logs', day] })}
-          goal={goals?.energy ?? null}
-        />
-      ))}
+          {(diary.data?.meals ?? []).map((meal) => (
+            <MealCard
+              key={meal.id}
+              meal={meal}
+              day={day}
+              items={items.filter((i) => i.meal === meal.id)}
+              fromDiet={fromDiet(meal.name)}
+              ingredients={ingredients}
+              onRemove={(i) => remove.mutate(i)}
+            />
+          ))}
+        </div>
 
-      {(diary.data?.meals ?? []).map((meal) => (
-        <MealCard
-          key={meal.id}
-          meal={meal}
-          day={day}
-          items={items.filter((i) => i.meal === meal.id)}
-          fromDiet={fromDiet(meal.name)}
-          ingredients={ingredients}
-          onRemove={(i) => remove.mutate(i)}
-        />
-      ))}
-
-      <MonthCalendar
-        month={month}
-        selected={day}
-        logged={logged.data ?? new Set()}
-        onPick={goTo}
-        onMonth={(d) => setMonth(shiftMonth(month, d))}
-        folded
-      />
+        <div className="split-after">
+          <MonthCalendar
+            month={month}
+            selected={day}
+            logged={logged.data ?? new Set()}
+            onPick={goTo}
+            onMonth={(d) => setMonth(shiftMonth(month, d))}
+            folded={!isDesktop()}
+          />
+        </div>
+      </div>
 
       {removed && (
         <div className="toast" role="status">

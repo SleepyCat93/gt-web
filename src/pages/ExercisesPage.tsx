@@ -327,107 +327,137 @@ export default function ExercisesPage() {
         <Link to="/ejercicios/rutina/nueva">+ Nueva rutina</Link>
       </div>
 
-      <section className="card" aria-label="Semana">
-        <div className="cal-head">
-          <button className="ghost small" aria-label="Semana anterior" onClick={() => setSelected(addDays(selected, -7))}>
-            ‹
-          </button>
-          <strong>{formatDay(selected)}</strong>
-          <span className="row">
-            {selected !== today && (
-              <button className="ghost small" onClick={() => setSelected(today)}>
-                Ir a hoy
-              </button>
-            )}
-            <button className="ghost small" aria-label="Semana siguiente" onClick={() => setSelected(addDays(selected, 7))}>
-              ›
+      {/* On a desktop: the day's exercises on the left, the week and the history on the right. */}
+      <div className="split">
+        <section className="card split-side" aria-label="Semana">
+          <div className="cal-head">
+            <button className="ghost small" aria-label="Semana anterior" onClick={() => setSelected(addDays(selected, -7))}>
+              ‹
             </button>
-          </span>
-        </div>
-        <div className="cal-grid">
-          {week.map((d, i) => {
-            const e = days.data?.find((x) => x.date === d);
-            const training = !!e?.day && !e.day.is_rest;
-            return (
-              <button
-                key={d}
-                className={`cal-day${d === today ? ' today' : ''}${d === selected ? ' sel' : ''}`}
-                aria-label={`${formatDay(d)}${training ? `: ${e!.day!.name}` : ''}`}
-                onClick={() => setSelected(d)}
-              >
-                {WEEKDAYS[i]}
-                <br />
-                {Number(d.slice(8))}
-                {training && <span className="dot" />}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {days.isLoading && <Loading text="Cargando rutina…" />}
-      {days.data && !entry && <p className="muted">Este día está fuera de la rutina.</p>}
-      {entry && (!entry.day || entry.day.is_rest) && (
-        <section className="card">
-          <h2>Descanso</h2>
-          <p className="muted small">
-            {entry.day ? 'Este día no toca entrenar.' : 'Sin entreno: la rutina vuelve a empezar el lunes.'}
-          </p>
-          {selected === today &&
-            days.data &&
-            (inProgress ? (
-              <Link className="start" to={workoutLink(routine.id, inProgress.dayId)}>
-                ▶ Seguir con el entreno guiado
-              </Link>
-            ) : (
-              <OtherDay days={trainingDays(days.data)} routineId={routine.id} open />
-            ))}
-        </section>
-      )}
-      {entry?.day && !entry.day.is_rest && (
-        <>
-          <h2 className="section-title">{entry.day.name}</h2>
-          {swapped && (
-            <p className="muted small">
-              Hecho en lugar {plannedDay?.day && !plannedDay.day.is_rest ? `de ${plannedDay.day.name}` : 'del descanso'}.
-            </p>
-          )}
-          {entry.day.description && <p className="muted small">{entry.day.description}</p>}
-          {selected > today && <p className="muted small">Podrás registrar las series ese día.</p>}
-          {selected === today && groups.length > 0 && (
-            <>
-              <Link className="start" to={workoutLink(routine.id, inProgress?.dayId ?? (swapped ? entry.day.id : null))}>
-                {inProgress
-                  ? '▶ Seguir con el entreno guiado'
-                  : (dayLogs.data ?? []).length > 0
-                    ? '▶ Abrir el entreno guiado'
-                    : '▶ Empezar entreno guiado'}
-              </Link>
-              <div className="row quick-row">
-                {!inProgress && !swapped && (dayLogs.data ?? []).length === 0 && days.data && (
-                  <OtherDay days={trainingDays(days.data).filter((d) => d.id !== entry.day!.id)} routineId={routine.id} />
-                )}
-                <button className="ghost small quick-toggle" aria-pressed={quick} onClick={() => setQuick(!quick)}>
-                  {quick ? 'Ocultar apuntar rápido' : '✎ Apuntar sin guía'}
+            <strong>{formatDay(selected)}</strong>
+            <span className="row">
+              {selected !== today && (
+                <button className="ghost small" onClick={() => setSelected(today)}>
+                  Ir a hoy
                 </button>
-              </div>
+              )}
+              <button className="ghost small" aria-label="Semana siguiente" onClick={() => setSelected(addDays(selected, 7))}>
+                ›
+              </button>
+            </span>
+          </div>
+          <div className="cal-grid">
+            {week.map((d, i) => {
+              const e = days.data?.find((x) => x.date === d);
+              const training = !!e?.day && !e.day.is_rest;
+              return (
+                <button
+                  key={d}
+                  className={`cal-day${d === today ? ' today' : ''}${d === selected ? ' sel' : ''}`}
+                  aria-label={`${formatDay(d)}${training ? `: ${e!.day!.name}` : ''}`}
+                  onClick={() => setSelected(d)}
+                >
+                  {WEEKDAYS[i]}
+                  <br />
+                  {Number(d.slice(8))}
+                  {training && <span className="dot" />}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <div className="split-main">
+          {days.isLoading && <Loading text="Cargando rutina…" />}
+          {days.data && !entry && <p className="muted">Este día está fuera de la rutina.</p>}
+          {entry && (!entry.day || entry.day.is_rest) && (
+            <section className="card">
+              <h2>Descanso</h2>
+              <p className="muted small">
+                {entry.day ? 'Este día no toca entrenar.' : 'Sin entreno: la rutina vuelve a empezar el lunes.'}
+              </p>
+              {selected === today &&
+                days.data &&
+                (inProgress ? (
+                  <Link className="start" to={workoutLink(routine.id, inProgress.dayId)}>
+                    ▶ Seguir con el entreno guiado
+                  </Link>
+                ) : (
+                  <OtherDay days={trainingDays(days.data)} routineId={routine.id} open />
+                ))}
+            </section>
+          )}
+          {entry?.day && !entry.day.is_rest && (
+            <>
+              <h2 className="section-title">{entry.day.name}</h2>
+              {swapped && (
+                <p className="muted small">
+                  Hecho en lugar {plannedDay?.day && !plannedDay.day.is_rest ? `de ${plannedDay.day.name}` : 'del descanso'}.
+                </p>
+              )}
+              {entry.day.description && <p className="muted small">{entry.day.description}</p>}
+              {selected > today && <p className="muted small">Podrás registrar las series ese día.</p>}
+              {selected === today && groups.length > 0 && (
+                <>
+                  <Link className="start" to={workoutLink(routine.id, inProgress?.dayId ?? (swapped ? entry.day.id : null))}>
+                    {inProgress
+                      ? '▶ Seguir con el entreno guiado'
+                      : (dayLogs.data ?? []).length > 0
+                        ? '▶ Abrir el entreno guiado'
+                        : '▶ Empezar entreno guiado'}
+                  </Link>
+                  <div className="row quick-row">
+                    {!inProgress && !swapped && (dayLogs.data ?? []).length === 0 && days.data && (
+                      <OtherDay days={trainingDays(days.data).filter((d) => d.id !== entry.day!.id)} routineId={routine.id} />
+                    )}
+                    <button className="ghost small quick-toggle" aria-pressed={quick} onClick={() => setQuick(!quick)}>
+                      {quick ? 'Ocultar apuntar rápido' : '✎ Apuntar sin guía'}
+                    </button>
+                  </div>
+                </>
+              )}
+              {groups.map((g) => (
+                <ExerciseCard
+                  key={`${selected}-${g.exercise}`}
+                  name={names.get(g.exercise)?.name ?? '…'}
+                  sets={g.sets}
+                  logs={(dayLogs.data ?? []).filter((l) => l.exercise === g.exercise)}
+                  canLog={canLog}
+                  showForm={quick || !(selected === today && groups.length > 0)}
+                  saving={add.isPending}
+                  onLog={(set, reps, kg, weightUnit, timed) =>
+                    add.mutate({
+                      routineId: routine.id,
+                      iteration: entry.iteration,
+                      exercise: g.exercise,
+                      set,
+                      repetitions: reps,
+                      weight: kg,
+                      weightUnit,
+                      timed,
+                      session: daySession,
+                      day: selected,
+                    })
+                  }
+                  onDelete={(id) => remove.mutate(id)}
+                />
+              ))}
             </>
           )}
-          {groups.map((g) => (
+
+          {extras.map((id) => (
             <ExerciseCard
-              key={`${selected}-${g.exercise}`}
-              name={names.get(g.exercise)?.name ?? '…'}
-              sets={g.sets}
-              logs={(dayLogs.data ?? []).filter((l) => l.exercise === g.exercise)}
-              canLog={canLog}
-              showForm={quick || !(selected === today && groups.length > 0)}
+              key={`${selected}-extra-${id}`}
+              name={names.get(id)?.name ?? '…'}
+              sets={[]}
+              logs={(dayLogs.data ?? []).filter((l) => l.exercise === id)}
+              canLog={selected <= today}
               saving={add.isPending}
-              onLog={(set, reps, kg, weightUnit, timed) =>
+              onLog={(_set, reps, kg, weightUnit, timed) =>
                 add.mutate({
                   routineId: routine.id,
-                  iteration: entry.iteration,
-                  exercise: g.exercise,
-                  set,
+                  iteration: entry?.iteration ?? null,
+                  exercise: id,
                   repetitions: reps,
                   weight: kg,
                   weightUnit,
@@ -436,81 +466,59 @@ export default function ExercisesPage() {
                   day: selected,
                 })
               }
-              onDelete={(id) => remove.mutate(id)}
+              onDelete={(logId) => remove.mutate(logId)}
             />
           ))}
-        </>
-      )}
+          {add.isError && (
+            <p className="error" role="alert">
+              No se pudo guardar la serie.
+            </p>
+          )}
+          {selected <= today &&
+            (picking ? (
+              <section className="card" aria-label="Añadir ejercicio">
+                <ExercisePicker
+                  onPick={(e) => {
+                    setAdded((a) => [...a, { day: selected, exercise: e.id }]);
+                    qc.setQueryData(['exercise', e.id], e);
+                    setPicking(false);
+                  }}
+                  onCancel={() => setPicking(false)}
+                />
+              </section>
+            ) : (
+              <button className="add" onClick={() => setPicking(true)}>
+                + Añadir ejercicio
+              </button>
+            ))}
 
-      {extras.map((id) => (
-        <ExerciseCard
-          key={`${selected}-extra-${id}`}
-          name={names.get(id)?.name ?? '…'}
-          sets={[]}
-          logs={(dayLogs.data ?? []).filter((l) => l.exercise === id)}
-          canLog={selected <= today}
-          saving={add.isPending}
-          onLog={(_set, reps, kg, weightUnit, timed) =>
-            add.mutate({
-              routineId: routine.id,
-              iteration: entry?.iteration ?? null,
-              exercise: id,
-              repetitions: reps,
-              weight: kg,
-              weightUnit,
-              timed,
-              session: daySession,
-              day: selected,
-            })
-          }
-          onDelete={(logId) => remove.mutate(logId)}
-        />
-      ))}
-      {add.isError && (
-        <p className="error" role="alert">
-          No se pudo guardar la serie.
-        </p>
-      )}
-      {selected <= today &&
-        (picking ? (
-          <section className="card" aria-label="Añadir ejercicio">
-            <ExercisePicker
-              onPick={(e) => {
-                setAdded((a) => [...a, { day: selected, exercise: e.id }]);
-                qc.setQueryData(['exercise', e.id], e);
-                setPicking(false);
-              }}
-              onCancel={() => setPicking(false)}
-            />
+        </div>
+
+        <div className="split-after">
+          <h2 className="section-title">Historial</h2>
+          <section className="card" aria-label="Historial">
+            {history.data?.every((s) => s.logs.length === 0) && <p className="muted">Aún no hay entrenamientos registrados.</p>}
+            <ul className="results">
+              {(history.data ?? []).filter((s) => s.logs.length > 0).map((s) => {
+                const exercises = [...new Set(s.logs.map((l) => l.exercise))];
+                return (
+                  <li key={s.id} className="draft">
+                    <span>
+                      <strong>{formatDay(dayString(new Date(s.datetime_start)))}</strong>
+                      {dayName(s.day) ? ` · ${dayName(s.day)}` : ''}
+                      <br />
+                      <span className="muted small">
+                        {s.logs.length} {s.logs.length === 1 ? 'serie' : 'series'}
+                        {exercises.length > 0 && ` · ${exercises.map((id) => names.get(id)?.name ?? '…').join(', ')}`}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
-        ) : (
-          <button className="add" onClick={() => setPicking(true)}>
-            + Añadir ejercicio
-          </button>
-        ))}
-
-      <h2 className="section-title">Historial</h2>
-      <section className="card" aria-label="Historial">
-        {history.data?.every((s) => s.logs.length === 0) && <p className="muted">Aún no hay entrenamientos registrados.</p>}
-        <ul className="results">
-          {(history.data ?? []).filter((s) => s.logs.length > 0).map((s) => {
-            const exercises = [...new Set(s.logs.map((l) => l.exercise))];
-            return (
-              <li key={s.id} className="draft">
-                <span>
-                  <strong>{formatDay(dayString(new Date(s.datetime_start)))}</strong>
-                  {dayName(s.day) ? ` · ${dayName(s.day)}` : ''}
-                  <br />
-                  <span className="muted small">
-                    {s.logs.length} {s.logs.length === 1 ? 'serie' : 'series'}
-                    {exercises.length > 0 && ` · ${exercises.map((id) => names.get(id)?.name ?? '…').join(', ')}`}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+        </div>
+      </div>
     </>
   );
 }

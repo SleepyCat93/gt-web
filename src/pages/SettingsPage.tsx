@@ -517,46 +517,49 @@ export default function SettingsPage() {
       </header>
       {profile.isLoading && <Loading />}
       {profile.isError && <p className="error">No se pudo cargar el perfil.</p>}
-      {profile.data && <ProfileCard key={`p${key}`} profile={profile.data} readOnly={!!acting} />}
-      {diary.data && activity.isFetched && (
-        <GoalsCard
-          key={`g${key}${diary.data.planId}`}
-          planId={diary.data.planId}
-          goals={diary.data.goals}
-          activity={activity.data ?? null}
-          editable={canSetGoals}
-        />
-      )}
-      {!acting && <HealthConnectCard />}
-      <CycleSettingsCard key={`c${key}`} readOnly={!!acting} owner={acting?.id ?? 'me'} />
-      {!acting && profile.data && <PasswordCard username={profile.data.username} />}
-      {!acting && <PasskeysCard />}
-      {!acting && <InstallCard />}
-      {!acting && profile.data && <MyDataCard username={profile.data.username} />}
-      {!acting && (
-        <section className="card">
-          <button
-            className="ghost"
-            onClick={() => {
-              logout();
-              qc.clear();
-              navigate('/login');
-            }}
-          >
-            Cerrar sesión
-          </button>
+      {/* On a desktop the cards flow in two columns. */}
+      <div className="desk-cols">
+        {profile.data && <ProfileCard key={`p${key}`} profile={profile.data} readOnly={!!acting} />}
+        {diary.data && activity.isFetched && (
+          <GoalsCard
+            key={`g${key}${diary.data.planId}`}
+            planId={diary.data.planId}
+            goals={diary.data.goals}
+            activity={activity.data ?? null}
+            editable={canSetGoals}
+          />
+        )}
+        {!acting && <HealthConnectCard />}
+        <CycleSettingsCard key={`c${key}`} readOnly={!!acting} owner={acting?.id ?? 'me'} />
+        {!acting && profile.data && <PasswordCard username={profile.data.username} />}
+        {!acting && <PasskeysCard />}
+        {!acting && <InstallCard />}
+        {!acting && profile.data && <MyDataCard username={profile.data.username} />}
+        {!acting && (
+          <section className="card">
+            <button
+              className="ghost"
+              onClick={() => {
+                logout();
+                qc.clear();
+                navigate('/login');
+              }}
+            >
+              Cerrar sesión
+            </button>
+          </section>
+        )}
+        <TrainingUnits />
+        {!acting && <ReportProblem />}
+        <p className="muted small">Peso corporal en kg y medidas en cm. Idioma: español.</p>
+        <section className="card about" aria-label={`Acerca de ${APP_NAME}`}>
+          <h2>Acerca de</h2>
+          <p className="about-brand">
+            <Wordmark size={36} />
+          </p>
+          <Footer />
         </section>
-      )}
-      <TrainingUnits />
-      {!acting && <ReportProblem />}
-      <p className="muted small">Peso corporal en kg y medidas en cm. Idioma: español.</p>
-      <section className="card about" aria-label={`Acerca de ${APP_NAME}`}>
-        <h2>Acerca de</h2>
-        <p className="about-brand">
-          <Wordmark size={36} />
-        </p>
-        <Footer />
-      </section>
+      </div>
     </>
   );
 }

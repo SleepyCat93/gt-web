@@ -345,128 +345,131 @@ export default function MedicationPage() {
   return (
     <>
       {header}
-      <section className="card" aria-label="Tomas del día">
-        <div className="cal-head">
-          <button className="ghost small" aria-label="Día anterior" onClick={() => setDay(addDays(day, -1))}>
-            ‹
-          </button>
-          <strong>{day === today ? 'Hoy' : formatDay(day)}</strong>
-          <button className="ghost small" aria-label="Día siguiente" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
-            ›
-          </button>
-        </div>
-        {doses.length === 0 ? (
-          <p className="muted small">{all.length ? 'Nada que tomar este día.' : 'Añade abajo lo que tomas y aquí verás las tomas de cada día.'}</p>
-        ) : (
-          <ul className="results">
-            {doses.map((d, i) => (
-              <DoseRow key={`${d.medication.id}-${d.time}-${i}-${day}`} dose={d} day={day} onDone={refresh} readOnly={!!acting} />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {glp1.map((m) => {
-        const last = (logs.data ?? []).find((l) => l.medication === m.id && l.taken);
-        const next = nextDue(m, last && logDay(last) === today ? addDays(today, 1) : today);
-        return (
-          <section key={m.id} className="card" aria-label={`Seguimiento de ${m.name}`}>
-            <h2>
-              {m.name} <span className="pill">GLP-1</span>
-            </h2>
-            <p className="small">
-              Última dosis:{' '}
-              {last ? `${formatDay(logDay(last))}, ${doseText(last.dose, last.unit)}${last.site ? ` en ${last.site.toLowerCase()}` : ''}` : 'sin registrar en el último mes'}
-            </p>
-            {next && <p className="small">Próxima: {next === today ? 'hoy' : formatDay(next)}</p>}
-            {last?.site && <p className="muted sub">Cambia de zona en cada inyección.</p>}
-          </section>
-        );
-      })}
-
-      {remindersAvailable() && !acting && <RemindersCard />}
-      {!remindersAvailable() && !acting && (webPushSupported() || isIos()) && <WebPushCard />}
-
-      <h2 className="section-title">Lo que tomo</h2>
-      <section className="card" aria-label="Lo que tomo">
-        {acting ? (
-          <p className="muted sub">Solo lo cambia tu cliente.</p>
-        ) : editing === 'new' ? (
-          <MedicationForm initial={null} onClose={() => setEditing(null)} />
-        ) : (
-          <button className="small" onClick={() => setEditing('new')}>
-            + Añadir
-          </button>
-        )}
-        {all.length === 0 && <p className="muted small">Aún no hay nada. Añade medicamentos, suplementos o un GLP-1.</p>}
-        <ul className="results">
-          {all.map((m) =>
-            editing !== 'new' && editing?.id === m.id ? (
-              <li key={m.id}>
-                <MedicationForm initial={m} onClose={() => setEditing(null)} />
-              </li>
-            ) : (
-              <li key={m.id} className={`draft med${m.active ? '' : ' muted'}`}>
-                <span className="med-info">
-                  <strong>{m.name}</strong> <span className="pill">{KIND[m.kind]}</span>
-                  {!m.active && <span className="pill">En pausa</span>}
-                  <br />
-                  <span className="muted small">
-                    {[doseText(m.dose, m.unit), scheduleText(m)].filter(Boolean).join(' · ')}
-                    {m.end ? ` · hasta ${formatDay(m.end)}` : ''}
-                  </span>
-                  {m.notes && <span className="muted sub"> · {m.notes}</span>}
-                </span>
-                {acting ? null : confirming === m.id ? (
-                  <span className="row">
-                    <button className="small danger" disabled={remove.isPending} onClick={() => remove.mutate(m.id)}>
-                      Borrar
-                    </button>
-                    <button className="ghost small" onClick={() => setConfirming(null)}>
-                      No
-                    </button>
-                  </span>
-                ) : (
-                  <span className="row">
-                    <button className="ghost small" aria-label={`Editar ${m.name}`} onClick={() => setEditing(m)}>
-                      ✎
-                    </button>
-                    <button className="ghost small" aria-label={`${m.active ? 'Pausar' : 'Reanudar'} ${m.name}`} onClick={() => pause.mutate(m)}>
-                      {m.active ? 'Pausar' : 'Reanudar'}
-                    </button>
-                    <button className="ghost small" aria-label={`Borrar ${m.name}`} onClick={() => setConfirming(m.id)}>
-                      ✕
-                    </button>
-                  </span>
-                )}
-              </li>
-            ),
-          )}
-        </ul>
-        {confirming !== null && <p className="muted sub">Al borrarlo se borra también su historial de tomas.</p>}
-      </section>
-
-      {history.length > 0 && (
-        <>
-          <h2 className="section-title">Últimas tomas</h2>
-          <section className="card" aria-label="Últimas tomas">
+      {/* On a desktop the cards flow in two columns. */}
+      <div className="desk-cols">
+        <section className="card" aria-label="Tomas del día">
+          <div className="cal-head">
+            <button className="ghost small" aria-label="Día anterior" onClick={() => setDay(addDays(day, -1))}>
+              ‹
+            </button>
+            <strong>{day === today ? 'Hoy' : formatDay(day)}</strong>
+            <button className="ghost small" aria-label="Día siguiente" disabled={day >= today} onClick={() => setDay(addDays(day, 1))}>
+              ›
+            </button>
+          </div>
+          {doses.length === 0 ? (
+            <p className="muted small">{all.length ? 'Nada que tomar este día.' : 'Añade abajo lo que tomas y aquí verás las tomas de cada día.'}</p>
+          ) : (
             <ul className="results">
-              {history.map((l) => (
-                <li key={l.id} className="draft">
-                  <span>
-                    {formatDay(logDay(l))} {timeOf(l.datetime)} · {nameOf(l.medication)}{' '}
-                    <span className="muted small">
-                      {l.taken ? doseText(l.dose, l.unit) : 'saltada'}
-                      {l.site ? ` · ${l.site}` : ''}
-                    </span>
-                  </span>
-                </li>
+              {doses.map((d, i) => (
+                <DoseRow key={`${d.medication.id}-${d.time}-${i}-${day}`} dose={d} day={day} onDone={refresh} readOnly={!!acting} />
               ))}
             </ul>
-          </section>
-        </>
-      )}
-      <p className="muted sub">Esto es un registro personal: no sustituye las indicaciones de tu médico.</p>
+          )}
+        </section>
+
+        {glp1.map((m) => {
+          const last = (logs.data ?? []).find((l) => l.medication === m.id && l.taken);
+          const next = nextDue(m, last && logDay(last) === today ? addDays(today, 1) : today);
+          return (
+            <section key={m.id} className="card" aria-label={`Seguimiento de ${m.name}`}>
+              <h2>
+                {m.name} <span className="pill">GLP-1</span>
+              </h2>
+              <p className="small">
+                Última dosis:{' '}
+                {last ? `${formatDay(logDay(last))}, ${doseText(last.dose, last.unit)}${last.site ? ` en ${last.site.toLowerCase()}` : ''}` : 'sin registrar en el último mes'}
+              </p>
+              {next && <p className="small">Próxima: {next === today ? 'hoy' : formatDay(next)}</p>}
+              {last?.site && <p className="muted sub">Cambia de zona en cada inyección.</p>}
+            </section>
+          );
+        })}
+
+        {remindersAvailable() && !acting && <RemindersCard />}
+        {!remindersAvailable() && !acting && (webPushSupported() || isIos()) && <WebPushCard />}
+
+        <h2 className="section-title">Lo que tomo</h2>
+        <section className="card" aria-label="Lo que tomo">
+          {acting ? (
+            <p className="muted sub">Solo lo cambia tu cliente.</p>
+          ) : editing === 'new' ? (
+            <MedicationForm initial={null} onClose={() => setEditing(null)} />
+          ) : (
+            <button className="small" onClick={() => setEditing('new')}>
+              + Añadir
+            </button>
+          )}
+          {all.length === 0 && <p className="muted small">Aún no hay nada. Añade medicamentos, suplementos o un GLP-1.</p>}
+          <ul className="results">
+            {all.map((m) =>
+              editing !== 'new' && editing?.id === m.id ? (
+                <li key={m.id}>
+                  <MedicationForm initial={m} onClose={() => setEditing(null)} />
+                </li>
+              ) : (
+                <li key={m.id} className={`draft med${m.active ? '' : ' muted'}`}>
+                  <span className="med-info">
+                    <strong>{m.name}</strong> <span className="pill">{KIND[m.kind]}</span>
+                    {!m.active && <span className="pill">En pausa</span>}
+                    <br />
+                    <span className="muted small">
+                      {[doseText(m.dose, m.unit), scheduleText(m)].filter(Boolean).join(' · ')}
+                      {m.end ? ` · hasta ${formatDay(m.end)}` : ''}
+                    </span>
+                    {m.notes && <span className="muted sub"> · {m.notes}</span>}
+                  </span>
+                  {acting ? null : confirming === m.id ? (
+                    <span className="row">
+                      <button className="small danger" disabled={remove.isPending} onClick={() => remove.mutate(m.id)}>
+                        Borrar
+                      </button>
+                      <button className="ghost small" onClick={() => setConfirming(null)}>
+                        No
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="row">
+                      <button className="ghost small" aria-label={`Editar ${m.name}`} onClick={() => setEditing(m)}>
+                        ✎
+                      </button>
+                      <button className="ghost small" aria-label={`${m.active ? 'Pausar' : 'Reanudar'} ${m.name}`} onClick={() => pause.mutate(m)}>
+                        {m.active ? 'Pausar' : 'Reanudar'}
+                      </button>
+                      <button className="ghost small" aria-label={`Borrar ${m.name}`} onClick={() => setConfirming(m.id)}>
+                        ✕
+                      </button>
+                    </span>
+                  )}
+                </li>
+              ),
+            )}
+          </ul>
+          {confirming !== null && <p className="muted sub">Al borrarlo se borra también su historial de tomas.</p>}
+        </section>
+
+        {history.length > 0 && (
+          <>
+            <h2 className="section-title">Últimas tomas</h2>
+            <section className="card" aria-label="Últimas tomas">
+              <ul className="results">
+                {history.map((l) => (
+                  <li key={l.id} className="draft">
+                    <span>
+                      {formatDay(logDay(l))} {timeOf(l.datetime)} · {nameOf(l.medication)}{' '}
+                      <span className="muted small">
+                        {l.taken ? doseText(l.dose, l.unit) : 'saltada'}
+                        {l.site ? ` · ${l.site}` : ''}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </>
+        )}
+        <p className="muted sub">Esto es un registro personal: no sustituye las indicaciones de tu médico.</p>
+      </div>
     </>
   );
 }
