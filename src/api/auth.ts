@@ -6,6 +6,7 @@ import { netFetch } from './net';
  * signed in. Tokens rotate on every refresh.
  */
 import { setActingAs } from './acting';
+import { isChallenge, solveChallenge } from '../lib/altcha';
 
 const REFRESH_KEY = 'gt.refresh';
 
@@ -55,17 +56,40 @@ export function loginErrorMessage(status: number, body: unknown): string {
   // allauth's own limit per user answers 400 with this code.
   const errors = (body as { errors?: { code?: string }[] } | null)?.errors;
   if (errors?.some((e) => e.code === 'too_many_login_attempts')) return tooMany;
+  if (errors?.some((e) => e.code === 'login_challenge_failed'))
+    return 'No se pudo completar la comprobación de seguridad. Vuelve a intentarlo.';
   if (status === 400 || status === 401) return 'Usuario o contraseña incorrectos';
   if (status === 403) return tooMany;
   return `Error inesperado (código ${status}).`;
 }
 
+/**
+ * The solved login challenge, or nothing when the server has the check off
+ * (404) or cannot be asked: then the login itself tells what went wrong.
+ */
+async function challengeHeader(): Promise<Record<string, string>> {
+  try {
+    const res = await netFetch(serverUrl('/api/v2/login-challenge/'), {
+      credentials: 'omit',
+      headers: { Accept: 'application/json', ...appHeaders() },
+    });
+    if (!res.ok) return {};
+    const challenge: unknown = await res.json().catch(() => null);
+    if (!isChallenge(challenge)) return {};
+    const solution = await solveChallenge(challenge);
+    return solution ? { 'X-Altcha': solution } : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function login(username: string, password: string): Promise<void> {
   const field = username.includes('@') ? 'email' : 'username';
+  const proof = await challengeHeader();
   const res = await netFetch(serverUrl('/allauth/app/v1/auth/login'), {
     method: 'POST',
     credentials: 'omit',
-    headers: { 'Content-Type': 'application/json', ...appHeaders() },
+    headers: { 'Content-Type': 'application/json', ...appHeaders(), ...proof },
     body: JSON.stringify({ [field]: username, password }),
   });
   const body: unknown = await res.json().catch(() => null);

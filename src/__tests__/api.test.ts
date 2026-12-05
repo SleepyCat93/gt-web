@@ -17,10 +17,12 @@ describe('auth', () => {
       if (url.pathname === '/api/v2/ping/') return { body: { ok: true } };
     });
     await login('cliente1', '123456');
-    expect(calls[0].body).toEqual({ username: 'cliente1', password: '123456' });
+    // calls[0] asks for the login challenge (404 here: the check is off).
+    expect(calls[0].url).toBe('/api/v2/login-challenge/');
+    expect(calls[1].body).toEqual({ username: 'cliente1', password: '123456' });
     expect(hasSession()).toBe(true);
     await api('/api/v2/ping/');
-    expect(calls[1].auth).toBe('Bearer A1');
+    expect(calls[2].auth).toBe('Bearer A1');
   });
 
   it("never sends cookies, so wger's web session cannot trigger CSRF", async () => {
@@ -44,7 +46,7 @@ describe('auth', () => {
       await login('u', 'p');
       await api('/api/v2/x/');
       const sent = vi.mocked(fetch).mock.calls;
-      expect(sent).toHaveLength(2);
+      expect(sent).toHaveLength(3);
       for (const call of sent) expect((call[1]?.headers as Record<string, string>)['X-GT-App']).toBe('k1');
     } finally {
       vi.unstubAllEnvs();
@@ -54,7 +56,23 @@ describe('auth', () => {
   it('logs in by email', async () => {
     const calls = fakeFetch(() => ({ body: { meta: { access_token: 'A', refresh_token: 'R' } } }));
     await login('a@b.es', 'x');
-    expect(calls[0].body).toEqual({ email: 'a@b.es', password: 'x' });
+    expect(calls[1].body).toEqual({ email: 'a@b.es', password: 'x' });
+  });
+
+  it('solves the login challenge and sends the solution with the login', async () => {
+    const salt = 's?expires=9999999999';
+    const digest = async (t: string) =>
+      Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), (b) =>
+        b.toString(16).padStart(2, '0'),
+      ).join('');
+    const challenge = { algorithm: 'SHA-256', challenge: await digest(`${salt}7`), maxnumber: 50, salt, signature: 'sig' };
+    fakeFetch((url) => {
+      if (url.pathname === '/api/v2/login-challenge/') return { body: challenge };
+      return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
+    });
+    await login('u', 'p');
+    const sent = vi.mocked(fetch).mock.calls[1][1]?.headers as Record<string, string>;
+    expect(JSON.parse(atob(sent['X-Altcha'])).number).toBe(7);
   });
 
   it('tells a lockout and a server error apart from a wrong password', async () => {
