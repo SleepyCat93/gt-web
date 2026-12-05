@@ -83,9 +83,17 @@ geo $remote_addr $gt_country_ok {
     100.64.0.0/10   1;
     include /etc/nginx/geo/allowed.conf;
 }
-map "$gt_geo_on:$gt_country_ok" $gt_geo_refuse {
+# The legal pages (and the static files they need to render) stay open from
+# any country: Google Play and anyone checking the privacy policy may visit
+# from outside Spain and Venezuela. They hold no personal data.
+map $uri $gt_geo_exempt {
     default 0;
-    "1:0"   1;
+    "~^/(privacidad|condiciones|aviso-legal|privacypolicy\.html|favicon\.svg)$" 1;
+    "~^/assets/" 1;
+}
+map "$gt_geo_on:$gt_country_ok:$gt_geo_exempt" $gt_geo_refuse {
+    default 0;
+    "1:0:0" 1;
 }
 
 # --- Deny list --------------------------------------------------------------
