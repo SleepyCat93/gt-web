@@ -1,5 +1,5 @@
 import { appHeaders, serverUrl } from './server';
-import { netFetch } from './net';
+import { netFetch, OfflineError } from './net';
 /**
  * Sign-in against wger's allauth "app" API (JWT). The access token lives in
  * memory only; the refresh token is kept in localStorage so a reload stays
@@ -159,6 +159,11 @@ export function hasSession(): boolean {
   return accessToken !== null || readRefresh() !== null;
 }
 
+/** The refresh token itself was refused, so signing in again is the only way on. */
+export function refreshRefused(status: number): boolean {
+  return status === 400 || status === 401 || status === 403;
+}
+
 /** Get a new access token with the stored refresh token (one request at a time). */
 export function refreshAccess(): Promise<string | null> {
   if (refreshing) return refreshing;
@@ -177,8 +182,15 @@ export function refreshAccess(): Promise<string | null> {
         body: JSON.stringify({ refresh_token: refresh }),
       });
       if (!res.ok) {
-        logout();
-        return null;
+        // Only the server's own «no» to this token ends the session (allauth
+        // answers 400, or 401/403). A restart (502/503/504), a rate limit
+        // (429) or a proxy page is a server that cannot answer right now:
+        // keep the token and try again later, as with no network.
+        if (refreshRefused(res.status)) {
+          logout();
+          return null;
+        }
+        throw new OfflineError();
       }
       const tokens = pickTokens(await res.json());
       accessToken = tokens.access_token ?? null;
