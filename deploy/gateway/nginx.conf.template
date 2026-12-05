@@ -177,7 +177,7 @@ server {
     # The login's proof-of-work challenge (ALTCHA): the one API call before signing in.
     location = /api/v2/login-challenge/ {
         if ($gt_key_refuse) { return 404; }
-        limit_except GET { deny all; }
+        limit_except GET OPTIONS { deny all; }  # OPTIONS: preflight CORS de la app (cabecera X-GT-App)
         limit_req zone=gt_login burst=5 nodelay;
         proxy_pass $wger_app;
     }
