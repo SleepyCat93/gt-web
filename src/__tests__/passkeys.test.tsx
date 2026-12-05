@@ -250,6 +250,9 @@ describe('screens', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Crear passkey en este dispositivo' }));
     fireEvent.change(await screen.findByLabelText('Confirma tu contraseña'), { target: { value: 'secreto' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    // Safari opens the fingerprint prompt only right after a tap: one more.
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar mi huella o cara' }));
+    expect(screen.queryByRole('alert')).toBeNull();
     await waitFor(() => expect(credentials.create).toHaveBeenCalled());
     expect(await screen.findByRole('status')).toBeTruthy();
   });
