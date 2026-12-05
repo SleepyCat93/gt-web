@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Deny list for scanners (OWASP OAT-014): an address with more than LIMIT
+# refused requests (401/403/404/429/444) in the last WINDOW minutes of the
+# gateway's log is kept out for 24 h. Run every 5 minutes from cron.
+# Tailnet and Docker addresses are never listed. Reloads nginx only on change.
+set -euo pipefail
+cd "$(dirname "$0")"
+LIMIT="${GT_DENY_LIMIT:-30}"
+WINDOW="${GT_DENY_WINDOW:-10}"
+STATE=state.tsv          # address <TAB> listed-until (epoch)
+touch "$STATE"
+now=$(date +%s)
+
+docker compose -f ../compose.yaml logs --no-log-prefix --since "${WINDOW}m" gateway 2>/dev/null \
+  | python3 -c '
+import json, sys, collections, ipaddress
+limit = int(sys.argv[1])
+safe = [ipaddress.ip_network(n) for n in ("127.0.0.0/8", "172.16.0.0/12", "100.64.0.0/10")]
+bad = collections.Counter()
+for line in sys.stdin:
+    try:
+        e = json.loads(line)
+    except ValueError:
+        continue
+    if e.get("status") in (401, 403, 404, 429, 444):
+        bad[e.get("client_ip", "")] += 1
+for ip, n in bad.items():
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        continue
+    if n > limit and not any(addr in s for s in safe):
+        print(ip)
+' "$LIMIT" | while read -r ip; do
+  grep -q "^${ip}	" "$STATE" || printf '%s\t%s\n' "$ip" $((now + 86400)) >> "$STATE"
+done
+
+# Drop expired entries, then write the nginx file.
+awk -v now="$now" -F'\t' '$2 > now' "$STATE" > "$STATE.new" && mv "$STATE.new" "$STATE"
+{ echo "# Rewritten by update-deny.sh at $(date -u +%FT%TZ)"; awk -F'\t' '{print $1" 1;"}' "$STATE"; } > denied.conf.new
+if ! cmp -s <(grep -v '^#' denied.conf.new) <(grep -v '^#' denied.conf); then
+  mv denied.conf.new denied.conf
+  docker compose -f ../compose.yaml exec -T gateway nginx -t && docker compose -f ../compose.yaml exec -T gateway nginx -s reload
+  echo "Deny list: $(grep -vc '^#' denied.conf) addresses"
+else
+  rm denied.conf.new
+fi
