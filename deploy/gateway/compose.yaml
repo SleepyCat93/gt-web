@@ -4,7 +4,7 @@
 name: gtpublicdev
 services:
   gateway:  # never "web" or "nginx": it joins wger's network, where those names exist
-    image: nginx:1.27-alpine
+    image: nginx:1.28-alpine
     restart: unless-stopped
     environment:
       GT_APP_KEY: ${GT_APP_KEY:?falta GT_APP_KEY en .env}
