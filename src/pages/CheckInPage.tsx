@@ -120,135 +120,138 @@ export default function CheckInPage() {
           </a>
         ))}
       </nav>
-      <section className="card anchor" id="ci-medidas">
-        <h1 className="sr-only">Check-In</h1>
-        <form onSubmit={onSubmit}>
-          <label>
-            Fecha
-            <input type="date" value={day} max={dayString()} onChange={(e) => setDay(e.target.value)} required />
-          </label>
-          {acting ? (
-            <p className="muted small">El peso solo lo puede registrar {acting.name}.</p>
-          ) : (
+      {/* On a desktop the parts flow in two columns. */}
+      <div className="desk-cols">
+        <section className="card anchor" id="ci-medidas">
+          <h1 className="sr-only">Check-In</h1>
+          <form onSubmit={onSubmit}>
             <label>
-              Peso (kg)
-              <input
-                inputMode="decimal"
-                value={weight}
-                onChange={(e) => setWeight(e.target.value)}
-                placeholder={lastWeight ? `Último: ${fmt(lastWeight.weight)} · ${shortDate(lastWeight.date)}` : 'p. ej. 72,5'}
-              />
+              Fecha
+              <input type="date" value={day} max={dayString()} onChange={(e) => setDay(e.target.value)} required />
             </label>
-          )}
-
-          <h2 className="section-title">Medidas</h2>
-          {shown.map((c, i) => {
-            const last = latest[i]?.data;
-            return (
-              <label key={c.id}>
-                {c.name} ({c.unit})
+            {acting ? (
+              <p className="muted small">El peso solo lo puede registrar {acting.name}.</p>
+            ) : (
+              <label>
+                Peso (kg)
                 <input
                   inputMode="decimal"
-                  value={values[c.id] ?? ''}
-                  onChange={(e) => setValues({ ...values, [c.id]: e.target.value })}
-                  placeholder={last ? `Último: ${fmt(last.value)} · ${shortDate(last.date)}` : ''}
+                  value={weight}
+                  onChange={(e) => setWeight(e.target.value)}
+                  placeholder={lastWeight ? `Último: ${fmt(lastWeight.weight)} · ${shortDate(lastWeight.date)}` : 'p. ej. 72,5'}
                 />
               </label>
-            );
-          })}
-          {more.length > 0 && (
-            <button type="button" className="ghost small" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
-              {showMore ? 'Menos medidas' : `Más medidas (${more.length})`}
-            </button>
-          )}
-          {categories.data && main.length + more.length === 0 && (
-            <p className="muted small">Aún no hay medidas. Añade la primera (cintura, cadera…).</p>
-          )}
+            )}
 
-          {save.isError && <p className="error">No se pudo guardar. Revisa los valores.</p>}
-          {saved && (
-            <p className="muted" role="status">
-              Guardado el check-in del {formatDay(day).toLowerCase()}.
-            </p>
-          )}
-          <button type="submit" disabled={nothingToSave || save.isPending}>
-            Guardar check-in
-          </button>
-        </form>
-      </section>
+            <h2 className="section-title">Medidas</h2>
+            {shown.map((c, i) => {
+              const last = latest[i]?.data;
+              return (
+                <label key={c.id}>
+                  {c.name} ({c.unit})
+                  <input
+                    inputMode="decimal"
+                    value={values[c.id] ?? ''}
+                    onChange={(e) => setValues({ ...values, [c.id]: e.target.value })}
+                    placeholder={last ? `Último: ${fmt(last.value)} · ${shortDate(last.date)}` : ''}
+                  />
+                </label>
+              );
+            })}
+            {more.length > 0 && (
+              <button type="button" className="ghost small" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}>
+                {showMore ? 'Menos medidas' : `Más medidas (${more.length})`}
+              </button>
+            )}
+            {categories.data && main.length + more.length === 0 && (
+              <p className="muted small">Aún no hay medidas. Añade la primera (cintura, cadera…).</p>
+            )}
 
-      <section className="card">
-        {adding ? (
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addCategory.mutate();
-            }}
-          >
-            <label className="grow">
-              Nueva medida
-              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="p. ej. Cintura" required />
-            </label>
-            <label>
-              Unidad
-              <input value={newUnit} onChange={(e) => setNewUnit(e.target.value)} required />
-            </label>
-            <button type="submit" disabled={addCategory.isPending}>
-              Añadir
-            </button>
-            <button type="button" className="ghost" onClick={() => setAdding(false)}>
-              Cancelar
+            {save.isError && <p className="error">No se pudo guardar. Revisa los valores.</p>}
+            {saved && (
+              <p className="muted" role="status">
+                Guardado el check-in del {formatDay(day).toLowerCase()}.
+              </p>
+            )}
+            <button type="submit" disabled={nothingToSave || save.isPending}>
+              Guardar check-in
             </button>
           </form>
-        ) : (
-          <button className="ghost" onClick={() => setAdding(true)}>
-            + Añadir una medida (cintura, cadera, % grasa…)
-          </button>
-        )}
-      </section>
-      <div id="ci-estado" className="anchor">
-        <WellbeingCard day={day} readOnly={!!acting} />
-      </div>
-      <div id="ci-agua" className="anchor">
-        <WaterCard day={day} readOnly={!!acting} />
-      </div>
-
-
-      {(weights.data?.length ?? 0) > 0 && (
-        <section className="card" aria-label="Últimos pesos">
-          <h2>Últimos pesos</h2>
-          <ul className="results">
-            {weights.data!.slice(0, 7).map((w) => (
-              <li key={w.id} className="draft">
-                <span>{shortDate(w.date)}</span>
-                <span className="row">
-                  <strong>{fmt(w.weight)} kg</strong>
-                  {acting ? null : confirming === w.id ? (
-                    <>
-                      <button className="small danger" onClick={() => removeWeight.mutate(w.id)} disabled={removeWeight.isPending}>
-                        Borrar
-                      </button>
-                      <button className="ghost small" onClick={() => setConfirming(null)}>
-                        No
-                      </button>
-                    </>
-                  ) : (
-                    <button className="ghost small" aria-label={`Borrar el peso del ${shortDate(w.date)}`} onClick={() => setConfirming(w.id)}>
-                      ✕
-                    </button>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
         </section>
-      )}
-      <div id="ci-fotos" className="anchor">
-        <ProgressPhotos day={day} readOnly={!!acting} compareFirst={comparePhotos} />
-      </div>
-      <div id="ci-actividad" className="anchor">
-        <ActivityCard key={day} initialDay={day} hideDay />
+
+        <section className="card">
+          {adding ? (
+            <form
+              className="row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                addCategory.mutate();
+              }}
+            >
+              <label className="grow">
+                Nueva medida
+                <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="p. ej. Cintura" required />
+              </label>
+              <label>
+                Unidad
+                <input value={newUnit} onChange={(e) => setNewUnit(e.target.value)} required />
+              </label>
+              <button type="submit" disabled={addCategory.isPending}>
+                Añadir
+              </button>
+              <button type="button" className="ghost" onClick={() => setAdding(false)}>
+                Cancelar
+              </button>
+            </form>
+          ) : (
+            <button className="ghost" onClick={() => setAdding(true)}>
+              + Añadir una medida (cintura, cadera, % grasa…)
+            </button>
+          )}
+        </section>
+        <div id="ci-estado" className="anchor">
+          <WellbeingCard day={day} readOnly={!!acting} />
+        </div>
+        <div id="ci-agua" className="anchor">
+          <WaterCard day={day} readOnly={!!acting} />
+        </div>
+
+
+        {(weights.data?.length ?? 0) > 0 && (
+          <section className="card" aria-label="Últimos pesos">
+            <h2>Últimos pesos</h2>
+            <ul className="results">
+              {weights.data!.slice(0, 7).map((w) => (
+                <li key={w.id} className="draft">
+                  <span>{shortDate(w.date)}</span>
+                  <span className="row">
+                    <strong>{fmt(w.weight)} kg</strong>
+                    {acting ? null : confirming === w.id ? (
+                      <>
+                        <button className="small danger" onClick={() => removeWeight.mutate(w.id)} disabled={removeWeight.isPending}>
+                          Borrar
+                        </button>
+                        <button className="ghost small" onClick={() => setConfirming(null)}>
+                          No
+                        </button>
+                      </>
+                    ) : (
+                      <button className="ghost small" aria-label={`Borrar el peso del ${shortDate(w.date)}`} onClick={() => setConfirming(w.id)}>
+                        ✕
+                      </button>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <div id="ci-fotos" className="anchor">
+          <ProgressPhotos day={day} readOnly={!!acting} compareFirst={comparePhotos} />
+        </div>
+        <div id="ci-actividad" className="anchor">
+          <ActivityCard key={day} initialDay={day} hideDay />
+        </div>
       </div>
     </>
   );

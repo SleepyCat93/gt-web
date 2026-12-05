@@ -568,3 +568,61 @@ a.start, .done-btn { background: var(--accent); color: var(--accent-text); }
 .install-steps { margin: 6px 0 0; padding-left: 20px; }
 .install-steps li { margin: 4px 0; }
 .login-passkey-first { width: 100%; }
+
+/* Desktop (≥1024 px, see lib/desktop.ts): the side menu stays open and the pages use the width.
+   Everything here is inside the media query, so the phone and the APK look exactly as before. */
+.split, .split-side, .split-main, .split-after, .desk-grid, .desk-cols { min-width: 0; }
+@media (min-width: 1024px) {
+  :root { --side: 256px; }
+  /* Fixed side menu: the drawer, always shown; no ☰, no ✕, no dimmed backdrop. */
+  .app:has(#drawer) { padding-left: var(--side); }
+  .drawer { width: var(--side); transform: none; visibility: visible; transition: none; box-shadow: none; z-index: 15; padding: 20px 14px; }
+  .appbar > .iconbtn, .drawer-head .iconbtn, .scrim { display: none; }
+  .drawer-brand { padding: 4px 8px 16px; }
+  .drawer-head { padding: 4px 8px 16px; }
+  .navlink { padding: 10px 12px; }
+  .navlink:not(.on):hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .acting::before { display: none; }
+
+  /* Page area: wider, more air around it; a page title instead of the slim mobile bar. */
+  .app:has(#drawer) .content { max-width: 1200px; padding: 28px 40px 48px; }
+  .appbar { margin-bottom: 20px; }
+  .appbar-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+  .appbar-title .icon { width: 26px; height: 26px; }
+  .card { padding: 20px; margin-bottom: 16px; }
+  .toast { left: calc(50% + var(--side) / 2); }
+  .app:has(#drawer) .wide { width: 100%; margin-left: 0; }
+  /* Pages kept narrow on purpose (one form, or the gym screen) sit in a readable column. */
+  .workout, .legal, .welcome, .consent { max-width: 720px; margin-left: auto; margin-right: auto; }
+
+  /* Pointer niceties a phone does not need. */
+  button:not(:disabled):hover { filter: brightness(1.08); }
+  button.ghost:not(:disabled):hover, .add:hover, .tab:not(.on):hover, .ws-day:not(.sel):hover, .cal-day:not(.sel):hover, .links.pills a:hover, .jump a:hover { background: color-mix(in srgb, var(--accent) 12%, var(--card)); filter: none; }
+  .meal li:hover, .draft:hover { background: color-mix(in srgb, var(--border) 30%, transparent); }
+
+  /* Two columns: the main list on the left, a side column (summary, calendar) on the right. */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: 'main side' 'main after'; grid-template-rows: auto 1fr; column-gap: 24px; align-items: start; }
+  .split-main { grid-area: main; }
+  .split-side { grid-area: side; }
+  .split-after { grid-area: after; }
+  .split-after > .section-title:first-child { margin-top: 0; }
+  .split .summary { flex-wrap: nowrap; gap: 16px; }
+  .split .summary .macros { min-width: 0; }
+
+  /* Charts two by two; a note under a chart spans the whole row. */
+  .desk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+  .desk-grid > :not(.card) { grid-column: 1 / -1; }
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+
+  /* Card pages (Check-In, Ajustes, Medicación): the cards flow down two columns. */
+  .desk-cols { columns: 2; column-gap: 16px; }
+  .desk-cols > * { break-inside: avoid; }
+  .desk-cols > :first-child, .desk-cols > :first-child > .card:first-child { margin-top: 0; }
+
+  /* Trainer: clients two per row. */
+  .clients { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+  .client:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .card { transition: box-shadow .2s ease; }
+}

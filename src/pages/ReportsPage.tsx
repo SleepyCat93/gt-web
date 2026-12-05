@@ -122,65 +122,68 @@ export default function ReportsPage() {
         <Tile label="Entrenos" value={`${trainedDays} día${trainedDays === 1 ? '' : 's'}`} note={`${n1(trainedDays / (days / 7))} por semana`} />
       </div>
 
-      <LineChart title="Peso" data={weight} format={kg} label={dayLabel} link={toDiary} empty="No hay pesos en este periodo. Se apuntan en Check-In." />
+      {/* On a desktop the charts go two by two. */}
+      <div className="desk-grid">
+        <LineChart title="Peso" data={weight} format={kg} label={dayLabel} link={toDiary} empty="No hay pesos en este periodo. Se apuntan en Check-In." />
 
-      <BarChart
-        title={daily ? 'Kcal por día' : 'Kcal: media de cada semana'}
-        data={daily ? perDay.map((d) => ({ day: d.day, value: d.energy })) : weeklyAverage(perDay)}
-        format={kcal}
-        label={daily ? dayLabel : weekLabel}
-        link={toDiary}
-        reference={goal ? { value: goal, label: `objetivo ${r(goal)}` } : null}
-        empty="No hay comida apuntada en este periodo."
-      />
-      {perDay.length > 0 && (
-        <p className="muted small macros-avg">
-          Media de los días con comida: proteína {macro('protein')} g{goalOf('protein')} · hidratos {macro('carbohydrates')} g
-          {goalOf('carbohydrates')} · grasa {macro('fat')} g{goalOf('fat')}.
-          {missing > 0 && ` Cargando ${missing} alimento${missing === 1 ? '' : 's'}…`}
-        </p>
-      )}
-
-      <BarChart
-        title="Días entrenados por semana"
-        data={training.map((w) => ({ day: w.week, value: w.days }))}
-        format={(v) => `${r(v)} día${r(v) === 1 ? '' : 's'}`}
-        label={weekLabel}
-        link={toTraining}
-        empty="Aún no hay entrenos en este periodo. Se apuntan en Ejercicios."
-      />
-      <BarChart
-        title="Volumen por semana"
-        data={training.map((w) => ({ day: w.week, value: w.volume }))}
-        format={(v) => `${r(v).toLocaleString('es-ES')} kg levantados`}
-        label={weekLabel}
-        link={toTraining}
-        empty="Sin series con peso en este periodo."
-      />
-      <p className="muted small">Volumen = kg × repeticiones de todas las series apuntadas. Las series sin peso no suman.</p>
-
-      {(stepsDays.length > 0 || !!activityGoal?.steps_per_day) && (
         <BarChart
-          title={daily ? 'Pasos por día' : 'Pasos: media de cada semana'}
-          data={daily ? stepsDays.map((d) => ({ day: d.day, value: d.value })) : weeklyAverage(stepsDays.map((d) => ({ day: d.day, energy: d.value, protein: 0, carbohydrates: 0, fat: 0 })))}
-          format={(v) => `${r(v).toLocaleString('es-ES', { useGrouping: true })} pasos`}
+          title={daily ? 'Kcal por día' : 'Kcal: media de cada semana'}
+          data={daily ? perDay.map((d) => ({ day: d.day, value: d.energy })) : weeklyAverage(perDay)}
+          format={kcal}
           label={daily ? dayLabel : weekLabel}
           link={toDiary}
-          reference={activityGoal?.steps_per_day ? { value: activityGoal.steps_per_day, label: `objetivo ${activityGoal.steps_per_day.toLocaleString('es-ES', { useGrouping: true })}` } : null}
-          empty="No hay pasos apuntados en este periodo. Se apuntan en Check-In."
+          reference={goal ? { value: goal, label: `objetivo ${r(goal)}` } : null}
+          empty="No hay comida apuntada en este periodo."
         />
-      )}
-      {(cardioWeeks.some((w) => w.value > 0) || !!activityGoal?.cardio_minutes_week) && (
+        {perDay.length > 0 && (
+          <p className="muted small macros-avg">
+            Media de los días con comida: proteína {macro('protein')} g{goalOf('protein')} · hidratos {macro('carbohydrates')} g
+            {goalOf('carbohydrates')} · grasa {macro('fat')} g{goalOf('fat')}.
+            {missing > 0 && ` Cargando ${missing} alimento${missing === 1 ? '' : 's'}…`}
+          </p>
+        )}
+
         <BarChart
-          title="Cardio por semana"
-          data={cardioWeeks}
-          format={(v) => `${r(v)} min`}
+          title="Días entrenados por semana"
+          data={training.map((w) => ({ day: w.week, value: w.days }))}
+          format={(v) => `${r(v)} día${r(v) === 1 ? '' : 's'}`}
           label={weekLabel}
-          link={toDiary}
-          reference={activityGoal?.cardio_minutes_week ? { value: activityGoal.cardio_minutes_week, label: `objetivo ${activityGoal.cardio_minutes_week}` } : null}
-          empty="Sin semanas en este periodo."
+          link={toTraining}
+          empty="Aún no hay entrenos en este periodo. Se apuntan en Ejercicios."
         />
-      )}
+        <BarChart
+          title="Volumen por semana"
+          data={training.map((w) => ({ day: w.week, value: w.volume }))}
+          format={(v) => `${r(v).toLocaleString('es-ES')} kg levantados`}
+          label={weekLabel}
+          link={toTraining}
+          empty="Sin series con peso en este periodo."
+        />
+        <p className="muted small">Volumen = kg × repeticiones de todas las series apuntadas. Las series sin peso no suman.</p>
+
+        {(stepsDays.length > 0 || !!activityGoal?.steps_per_day) && (
+          <BarChart
+            title={daily ? 'Pasos por día' : 'Pasos: media de cada semana'}
+            data={daily ? stepsDays.map((d) => ({ day: d.day, value: d.value })) : weeklyAverage(stepsDays.map((d) => ({ day: d.day, energy: d.value, protein: 0, carbohydrates: 0, fat: 0 })))}
+            format={(v) => `${r(v).toLocaleString('es-ES', { useGrouping: true })} pasos`}
+            label={daily ? dayLabel : weekLabel}
+            link={toDiary}
+            reference={activityGoal?.steps_per_day ? { value: activityGoal.steps_per_day, label: `objetivo ${activityGoal.steps_per_day.toLocaleString('es-ES', { useGrouping: true })}` } : null}
+            empty="No hay pasos apuntados en este periodo. Se apuntan en Check-In."
+          />
+        )}
+        {(cardioWeeks.some((w) => w.value > 0) || !!activityGoal?.cardio_minutes_week) && (
+          <BarChart
+            title="Cardio por semana"
+            data={cardioWeeks}
+            format={(v) => `${r(v)} min`}
+            label={weekLabel}
+            link={toDiary}
+            reference={activityGoal?.cardio_minutes_week ? { value: activityGoal.cardio_minutes_week, label: `objetivo ${activityGoal.cardio_minutes_week}` } : null}
+            empty="Sin semanas en este periodo."
+          />
+        )}
+      </div>
     </>
   );
 }
