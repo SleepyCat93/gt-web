@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Deny list for scanners (OWASP OAT-014): an address with more than LIMIT
-# refused requests (401/403/404/429/444) in the last WINDOW minutes of the
+# requests for paths that do not exist (404) in the last WINDOW minutes of the
 # gateway's log is kept out for 24 h. Run every 5 minutes from cron.
 # Tailnet and Docker addresses are never listed. Reloads nginx only on change.
+# Only 404s count: an expired 5-minute token makes the app send dozens of
+# 403s at once before it refreshes, and those must never list a real user.
 set -euo pipefail
 cd "$(dirname "$0")"
 LIMIT="${GT_DENY_LIMIT:-30}"
@@ -22,7 +24,7 @@ for line in sys.stdin:
         e = json.loads(line)
     except ValueError:
         continue
-    if e.get("status") in (401, 403, 404, 429, 444):
+    if e.get("status") == 404:
         bad[e.get("client_ip", "")] += 1
 for ip, n in bad.items():
     try:
