@@ -140,6 +140,7 @@ export function logout() {
   // scheduled for whoever picks up the phone next. Loaded lazily, it pulls in
   // the native plugin.
   void import('./reminders').then((r) => r.forgetReminders()).catch(() => undefined);
+  void import('./webPush').then((w) => w.forgetWebPush()).catch(() => undefined);
   sessionListeners.forEach((l) => l());
 }
 

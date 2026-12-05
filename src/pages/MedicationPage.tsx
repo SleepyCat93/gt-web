@@ -24,6 +24,8 @@ import {
   remindersOn,
   subscribeReminders,
 } from '../api/reminders';
+import { disableWebPush, enableWebPush, webPushState, webPushSupported } from '../api/webPush';
+import { isIos } from '../lib/pwa';
 import { useActingAs } from '../hooks';
 import { WEEKDAY_SHORT, doseInstant, dosesOf, nextDue, scheduleText, type Dose } from '../lib/clinical';
 import Loading from '../components/Loading';
@@ -127,6 +129,65 @@ function RemindersCard() {
           <button className="small" disabled={enable.isPending} onClick={() => enable.mutate()}>
             Activar recordatorios
           </button>
+        </>
+      )}
+      <p className="muted sub">Solo avisan las tomas con hora; las de «cuando sea», no.</p>
+    </section>
+  );
+}
+
+/** Medication reminders for the web version, sent by the server (Web Push). */
+function WebPushCard() {
+  const [state, setState] = useState<Awaited<ReturnType<typeof webPushState>> | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    void webPushState().then(setState).catch(() => setState('unsupported'));
+  }, []);
+  const enable = useMutation({
+    mutationFn: enableWebPush,
+    onMutate: () => setFailed(false),
+    onSuccess: (s) => {
+      setState(s);
+      setFailed(s === 'unsupported');
+    },
+    onError: () => setFailed(true),
+  });
+  const disable = useMutation({ mutationFn: disableWebPush, onSuccess: setState });
+  if (state === null || (state === 'unsupported' && !failed)) return null;
+  return (
+    <section className="card" aria-label="Recordatorios">
+      <h2>Recordatorios en este dispositivo</h2>
+      {state === 'install' ? (
+        <p className="small">
+          En iPhone y iPad los avisos solo llegan a la app instalada: toca Compartir → «Añadir a pantalla de inicio», ábrela desde ahí y vuelve
+          a esta página.
+        </p>
+      ) : state === 'on' ? (
+        <>
+          <p className="small">✓ Activados. Te llega un aviso a la hora de cada toma, aunque la app esté cerrada.</p>
+          <button className="ghost small" disabled={disable.isPending} onClick={() => disable.mutate()}>
+            Desactivar
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="small">
+            Un aviso a la hora de cada toma, aunque la app esté cerrada. Por privacidad dice solo «Tienes una toma pendiente»: el nombre del
+            medicamento lo ves al abrirla.
+          </p>
+          {state === 'denied' && (
+            <p className="error small">
+              {isIos()
+                ? 'Los avisos están bloqueados. Actívalos en Ajustes del iPhone → Notificaciones → CatTrainer.'
+                : 'El navegador tiene bloqueados los avisos de esta web. Permítelos desde el candado de la barra de direcciones.'}
+            </p>
+          )}
+          {failed && <p className="error small">No se han podido activar ahora. Inténtalo más tarde.</p>}
+          {state !== 'denied' && (
+            <button className="small" disabled={enable.isPending} onClick={() => enable.mutate()}>
+              Activar recordatorios
+            </button>
+          )}
         </>
       )}
       <p className="muted sub">Solo avisan las tomas con hora; las de «cuando sea», no.</p>
@@ -324,6 +385,7 @@ export default function MedicationPage() {
       })}
 
       {remindersAvailable() && !acting && <RemindersCard />}
+      {!remindersAvailable() && !acting && (webPushSupported() || isIos()) && <WebPushCard />}
 
       <h2 className="section-title">Lo que tomo</h2>
       <section className="card" aria-label="Lo que tomo">
