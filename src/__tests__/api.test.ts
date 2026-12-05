@@ -193,3 +193,26 @@ describe('ensureDiary', () => {
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0);
   });
 });
+
+describe('email code for trainers', () => {
+  it('asks for the code, then sends it with the next login', async () => {
+    let n = 0;
+    const calls = fakeFetch((url) => {
+      if (url.pathname !== '/allauth/app/v1/auth/login') return undefined;
+      n += 1;
+      if (n === 1) return { status: 400, body: { errors: [{ code: 'email_code_required' }] } };
+      return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
+    });
+    const { CodeRequiredError } = await import('../api/auth');
+    await expect(login('coach', 'pw')).rejects.toBeInstanceOf(CodeRequiredError);
+    await login('coach', 'pw', '123456');
+    const sent = vi.mocked(fetch).mock.calls.at(-1)?.[1]?.headers as Record<string, string>;
+    expect(sent['X-Login-Code']).toBe('123456');
+    expect(calls.at(-1)?.body).toEqual({ username: 'coach', password: 'pw' });
+  });
+
+  it('explains a wrong code', async () => {
+    fakeFetch(() => ({ status: 400, body: { errors: [{ code: 'email_code_invalid' }] } }));
+    await expect(login('coach', 'pw', '000000')).rejects.toThrow('Código incorrecto');
+  });
+});
