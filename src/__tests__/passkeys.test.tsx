@@ -20,6 +20,8 @@ import {
   requestOptions,
 } from '../api/passkeys';
 import LoginPage from '../pages/LoginPage';
+import { changePassword, PasswordChangedSignInAgain } from '../api/profile';
+import { listPasskeys } from '../api/passkeys';
 import PasskeysCard from '../components/PasskeysCard';
 
 const json = (body: unknown, status = 200) =>
@@ -170,6 +172,18 @@ describe('passkeys', () => {
     expect((post![1]!.headers as Record<string, string>).Authorization).toBe('Bearer acc');
   });
 
+  it('a token whose session is gone (410) tries a refresh, then says to sign in again', async () => {
+    localStorage.setItem('gt.refresh', 'ref');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('tokens/refresh') ? json({ status: 401 }, 401) : json({ status: 410, meta: { is_authenticated: false } }, 410),
+      ),
+    );
+    await expect(listPasskeys()).rejects.toThrow(/vuelve a entrar/);
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes('tokens/refresh'))).toBe(true);
+  });
+
   it('name the device', () => {
     expect(deviceName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')).toBe('iPhone');
     expect(deviceName('Mozilla/5.0 (Linux; Android 15; Pixel 9)')).toBe('Android');
@@ -238,5 +252,23 @@ describe('screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
     await waitFor(() => expect(credentials.create).toHaveBeenCalled());
     expect(await screen.findByRole('status')).toBeTruthy();
+  });
+});
+
+describe('password change', () => {
+  it('when signing in again needs the email code, says the password did change', async () => {
+    localStorage.setItem('gt.refresh', 'ref');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('tokens/refresh')) return json({ meta: { access_token: 'acc', refresh_token: 'ref2' } });
+        if (url.includes('password/change')) return json({ status: 200 });
+        if (url.includes('login-challenge')) return json({}, 404);
+        return json({ status: 400, errors: [{ code: 'email_code_required' }] }, 400);
+      }),
+    );
+    await expect(changePassword('LiloySalem', 'antigua-larga', 'nueva-muy-larga')).rejects.toBeInstanceOf(
+      PasswordChangedSignInAgain,
+    );
   });
 });

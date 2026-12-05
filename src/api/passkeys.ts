@@ -211,18 +211,21 @@ async function account(path: string, init: RequestInit = {}): Promise<Record<str
   let res = await go(await getAccess());
   let body = await readJson(res);
   const signedIn = () => (body?.meta as { is_authenticated?: boolean } | undefined)?.is_authenticated;
-  if (res.status === 401 && !signedIn()) {
+  // 410: the server no longer has the session behind this token (signed out
+  // elsewhere, password changed): a refresh tells whether it can go on.
+  if (res.status === 410 || (res.status === 401 && !signedIn())) {
     const fresh = await refreshAccess();
-    if (!fresh) throw new AuthError('Sesión caducada');
+    if (!fresh) throw new AuthError('Tu sesión ha caducado. Cierra sesión y vuelve a entrar.');
     res = await go(fresh);
     body = await readJson(res);
   }
   // Signed in, but allauth wants the password again before touching passkeys.
   if (res.status === 401 && signedIn()) throw new PasswordNeeded();
-  if (res.status === 401) throw new AuthError('Sesión caducada');
+  if (res.status === 401 || res.status === 410) throw new AuthError('Tu sesión ha caducado. Cierra sesión y vuelve a entrar.');
+  if (res.status === 429) throw new PasskeyError('Demasiados intentos. Espera unos minutos y vuelve a probar.');
   if (!res.ok) {
     const message = (body?.errors as { message?: string }[] | undefined)?.[0]?.message;
-    throw new PasskeyError(message ?? `Error ${res.status}`);
+    throw new PasskeyError(message ?? `El servidor no lo ha aceptado (código ${res.status}).`);
   }
   return body;
 }

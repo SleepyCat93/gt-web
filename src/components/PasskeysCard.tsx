@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AuthError } from '../api/auth';
+import { OfflineError } from '../api/net';
 import {
   addPasskey,
   confirmPassword,
@@ -21,7 +23,8 @@ function when(seconds: number | null): string {
 
 function message(err: unknown): string | null {
   if (!err || err instanceof PasskeyCancelled) return null;
-  if (err instanceof PasskeyError || err instanceof PasswordNeeded) return err.message;
+  if (err instanceof PasskeyError || err instanceof PasswordNeeded || err instanceof AuthError) return err.message;
+  if (err instanceof OfflineError) return 'Sin conexión con el servidor. Inténtalo de nuevo.';
   return 'No se pudo completar. Inténtalo de nuevo.';
 }
 

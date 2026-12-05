@@ -75,6 +75,11 @@ export default function LoginPage() {
       </h1>
       <p className="muted login-tagline">Tu seguimiento, con tu entrenador.</p>
       <InstallHint />
+      {(location.state as { notice?: string } | null)?.notice && (
+        <p className="muted" role="status">
+          {(location.state as { notice: string }).notice}
+        </p>
+      )}
       {(location.state as { deleted?: boolean } | null)?.deleted && (
         <p className="muted" role="status">
           Tu cuenta y tus datos se han borrado.

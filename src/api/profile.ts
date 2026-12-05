@@ -39,6 +39,13 @@ export const TIME_ZONES = [
 
 export class PasswordError extends Error {}
 
+/** The password changed, but this device has to sign in again with it. */
+export class PasswordChangedSignInAgain extends Error {
+  constructor() {
+    super('Contraseña cambiada. Vuelve a entrar con la nueva.');
+  }
+}
+
 /**
  * Change the password through wger's allauth app API, with the same access
  * token the rest of the app uses. Never sent while working as a client.
@@ -53,8 +60,14 @@ export async function changePassword(username: string, current: string, next: st
   });
   if (res.ok) {
     // wger ends the other sessions, this one's refresh token included: sign in
-    // again with the new password so the app keeps working.
-    await login(username, next);
+    // again with the new password so the app keeps working. When that sign-in
+    // needs more (the email code of trainers and admins), the password is
+    // changed all the same: send them to the login screen to finish there.
+    try {
+      await login(username, next);
+    } catch {
+      throw new PasswordChangedSignInAgain();
+    }
     return;
   }
   const body = (await res.json().catch(() => null)) as { errors?: { message?: string; param?: string }[] } | null;
@@ -62,7 +75,9 @@ export async function changePassword(username: string, current: string, next: st
   if (res.status === 400 && errors.some((e) => e.param === 'current_password')) throw new PasswordError('La contraseña actual no es correcta.');
   const messages = errors.map((e) => e.message).filter(Boolean);
   if (res.status === 400 && messages.length) throw new PasswordError(`No se aceptó la nueva contraseña: ${messages.join(' ')}`);
-  if (res.status === 401) throw new PasswordError('La sesión ha caducado. Vuelve a entrar y repite el cambio.');
+  if (res.status === 401 || res.status === 410)
+    throw new PasswordError('Tu sesión ha caducado. Cierra sesión, vuelve a entrar y repite el cambio.');
+  if (res.status === 429) throw new PasswordError('Demasiados intentos. Espera unos minutos y vuelve a probar.');
   throw new ApiError(res.status, '/allauth/app/v1/account/password/change', body);
 }
 
