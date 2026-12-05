@@ -165,6 +165,22 @@ describe('login screen', () => {
     expect(screen.getByLabelText('Contraseña')).toBeTruthy();
   });
 
+  it('a refused passkey unfolds the password form with the reason', async () => {
+    markPasskeyHere();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/config')) return json(CONFIG);
+        if (init?.method === 'POST') return json({ status: 401, meta: { is_authenticated: false } }, 401);
+        return json({ data: { request_options: REQUEST }, meta: { session_token: 'st' } });
+      }),
+    );
+    render(withQuery(<LoginPage />));
+    fireEvent.click(await screen.findByRole('button', { name: 'Entrar con huella o cara' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByLabelText('Contraseña')).toBeTruthy();
+  });
+
   it('offers the passkey in the user field suggestions where the browser can', async () => {
     conditional = true;
     credentials.get.mockImplementation(() => new Promise(() => undefined));

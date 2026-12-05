@@ -80,8 +80,11 @@ export default function LoginPage() {
       await loginWithPasskey();
       goOn();
     } catch (err) {
-      if (!(err instanceof PasskeyCancelled))
+      if (!(err instanceof PasskeyCancelled)) {
         setError(err instanceof Error && err.message ? err.message : 'No hay conexión con el servidor.');
+        // The error shows in the password form: unfold it.
+        setShowPassword(true);
+      }
       setAutofillRound((n) => n + 1);
     } finally {
       setBusy(false);
