@@ -558,3 +558,8 @@ a.start, .done-btn { background: var(--accent); color: var(--accent-text); }
   .sleepy-cat .sleepy-head, .sleepy-cat .sleepy-eye, .sleepy-cat .sleepy-ring, .sleepy-cat .sleepy-z text { animation: none; }
   .sleepy-cat .sleepy-z text { opacity: 1; }
 }
+
+/* Ajustes → Entrar con huella */
+.passkey-list { list-style: none; margin: 8px 0 12px; padding: 0; }
+.passkey-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.login-or { text-align: center; margin: 12px 0 8px; }

@@ -25,6 +25,11 @@ function Privacy() {
       </p>
       <ul>
         <li>Cuenta: nombre de usuario, correo, contraseña (guardada cifrada) y zona horaria.</li>
+        <li>
+          Passkeys (entrar con huella o cara), solo si creas una: la clave pública de la passkey, el nombre del dispositivo y las
+          fechas de creación y último uso. Tu huella o tu cara las comprueba tu propio dispositivo y nunca llegan a {APP_NAME}: no
+          tratamos datos biométricos.
+        </li>
         <li>Perfil: fecha de nacimiento, sexo y altura, si los das.</li>
         <li>
           Datos de salud: peso, medidas corporales, comidas y alimentos, entrenamientos, pasos y minutos de cardio, sueño, cómo te

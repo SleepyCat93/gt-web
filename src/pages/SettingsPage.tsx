@@ -4,14 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logout } from '../api/auth';
 import CycleSettingsCard from '../components/CycleSettingsCard';
 import HealthConnectCard from '../components/HealthConnect';
+import PasskeysCard from '../components/PasskeysCard';
 import { deleteAccount, WrongPassword } from '../api/consent';
 import { collectMyData, downloadJson } from '../api/export';
 import { ApiError } from '../api/client';
+import { OfflineError } from '../api/net';
 import { updateGoals, type Goals } from '../api/nutrition';
 import {
   changePassword,
   getClientGoal,
   getProfile,
+  PasswordChangedSignInAgain,
   PasswordError,
   TIME_ZONES,
   updateClientGoal,
@@ -334,11 +337,21 @@ function GoalsCard({
 }
 
 function PasswordCard({ username }: { username: string }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
   const [f, setF] = useState({ current: '', next: '', repeat: '' });
   const [problem, setProblem] = useState<string | null>(null);
   const change = useMutation({
     mutationFn: () => changePassword(username, f.current, f.next),
     onSuccess: () => setF({ current: '', next: '', repeat: '' }),
+    onError: (err) => {
+      // Changed, but this device must sign in again (the email code of trainers).
+      if (err instanceof PasswordChangedSignInAgain) {
+        logout();
+        qc.clear();
+        navigate('/login', { state: { notice: err.message } });
+      }
+    },
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
@@ -352,7 +365,17 @@ function PasswordCard({ username }: { username: string }) {
     change.mutate();
   }
 
-  const error = problem ?? (change.error instanceof PasswordError ? change.error.message : change.isError ? 'No se pudo cambiar la contraseña.' : null);
+  const error =
+    problem ??
+    (change.error instanceof PasswordError
+      ? change.error.message
+      : change.error instanceof OfflineError
+        ? 'Sin conexión con el servidor. Tu contraseña no ha cambiado.'
+        : change.error instanceof ApiError
+          ? `No se pudo cambiar la contraseña (el servidor respondió ${change.error.status}).`
+          : change.isError
+            ? 'No se pudo cambiar la contraseña.'
+            : null);
 
   return (
     <form className="card" aria-label="Cambiar contraseña" onSubmit={submit} noValidate>
@@ -506,6 +529,7 @@ export default function SettingsPage() {
       {!acting && <HealthConnectCard />}
       <CycleSettingsCard key={`c${key}`} readOnly={!!acting} owner={acting?.id ?? 'me'} />
       {!acting && profile.data && <PasswordCard username={profile.data.username} />}
+      {!acting && <PasskeysCard />}
       {!acting && profile.data && <MyDataCard username={profile.data.username} />}
       {!acting && (
         <section className="card">
