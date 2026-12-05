@@ -27,12 +27,15 @@ npm run build             # comprueba tipos y genera dist/
 La imagen sirve la web y reenvía `/api`, `/allauth` y `/media` a wger, así que web y API comparten origen (sin CORS).
 
 ```bash
-docker build -t gt-web .
+docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) -t gt-web .
 docker run -d --name gt-web --restart unless-stopped \
   -p 127.0.0.1:3205:80 \
   -e WGER_UPSTREAM=http://host.docker.internal:3204 \
   --add-host host.docker.internal:host-gateway gt-web
 ```
+
+- `GIT_COMMIT` hace que «Código fuente» enlace el commit exacto que corre (AGPL §13); sin él enlaza el repositorio. Despliega solo commits que ya estén en GitHub. El enlace del servidor sale de `/api/v2/source/` del fork de wger (build arg `SOURCE_COMMIT`).
+- Textos legales y acuerdo de encargado: `src/legal/`. `TERMS_VERSION` debe coincidir con `CONSENT_VERSION` del servidor y `AGREEMENT_VERSION` con `PROCESSOR_AGREEMENT_VERSION`; cambiar un texto de fondo es subir su versión, y el servidor lo vuelve a pedir.
 
 ## Estado
 
@@ -56,5 +59,5 @@ cd android && ./gradlew assembleRelease
 
 - El identificador `io.github.sleepycat93.coach` no cambia con el nombre: así cada versión se instala encima de la anterior.
 - Firma siempre con la misma clave y publica su huella SHA-256 junto a la APK.
-- AGPL: con cada APK publicada, enlaza el código exacto de esa versión (etiqueta de git).
+- AGPL: con cada APK publicada, enlaza el código exacto de esa versión (etiqueta de git). Compilada desde git, la app ya enlaza su commit en «Acerca de».
 - El servidor necesita el fork de wger con CORS para `/allauth/app/` y la cabecera `X-Act-As-User` (rama `gt/app-cors`).

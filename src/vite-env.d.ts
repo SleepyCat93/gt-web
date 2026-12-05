@@ -9,3 +9,6 @@ interface ImportMetaEnv {
 
 /** Commit and date of the build (vite.config.ts). */
 declare const __APP_VERSION__: string;
+
+/** Full commit of the build, '' when unknown (vite.config.ts). */
+declare const __APP_COMMIT__: string;

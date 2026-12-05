@@ -20,6 +20,7 @@ import TeamPage from './pages/TeamPage';
 import Layout from './components/Layout';
 import Footer from './components/Footer';
 import ConsentGate from './components/ConsentGate';
+import AgreementGate from './components/AgreementGate';
 import WelcomeGate from './components/Welcome';
 import LegalPage from './pages/LegalPage';
 import MedicationPage from './pages/MedicationPage';
@@ -36,7 +37,7 @@ function RequireSession({ children }: { children: JSX.Element }) {
 }
 
 /** Pages that show the licences footer; inside the app it lives in Ajustes → Acerca de. */
-const FOOTER_PATHS = ['/login', '/privacidad', '/condiciones', '/aviso-legal'];
+const FOOTER_PATHS = ['/login', '/privacidad', '/condiciones', '/aviso-legal', '/acuerdo-encargado'];
 
 export default function App() {
   const { pathname } = useLocation();
@@ -48,13 +49,16 @@ export default function App() {
           <Route path="/privacidad" element={<LegalPage doc="privacidad" />} />
           <Route path="/condiciones" element={<LegalPage doc="condiciones" />} />
           <Route path="/aviso-legal" element={<LegalPage doc="aviso-legal" />} />
+          <Route path="/acuerdo-encargado" element={<LegalPage doc="acuerdo-encargado" />} />
           <Route
             element={
               <RequireSession>
                 <ConsentGate>
-                  <WelcomeGate>
-                    <Layout />
-                  </WelcomeGate>
+                  <AgreementGate>
+                    <WelcomeGate>
+                      <Layout />
+                    </WelcomeGate>
+                  </AgreementGate>
                 </ConsentGate>
               </RequireSession>
             }

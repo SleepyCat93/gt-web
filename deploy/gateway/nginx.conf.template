@@ -264,7 +264,7 @@ server {
     set $gt_web http://gtweb:80;
 
     # Legal pages and their files: always open (Google Play links to them).
-    location ~ "^/(privacidad|condiciones|aviso-legal|privacypolicy\.html|favicon\.svg)$" {
+    location ~ "^/(privacidad|condiciones|aviso-legal|acuerdo-encargado|privacypolicy\.html|favicon\.svg)$" {
         limit_req zone=gt_api burst=60 nodelay;
         include /etc/nginx/web-headers.conf;
         proxy_pass $gt_web;

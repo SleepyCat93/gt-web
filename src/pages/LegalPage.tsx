@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom';
-import { APP_NAME, HOLDER, TERMS_DATE, TERMS_VERSION } from '../legal/holder';
+import { AGREEMENT_DATE, AGREEMENT_VERSION, APP_NAME, HOLDER, TERMS_DATE, TERMS_VERSION } from '../legal/holder';
+import ProcessorAgreementText from '../legal/ProcessorAgreementText';
 import { SERVER_SOURCE_URL, SOURCE_URL } from '../components/Footer';
 
-export type LegalDoc = 'privacidad' | 'condiciones' | 'aviso-legal';
+export type LegalDoc = 'privacidad' | 'condiciones' | 'aviso-legal' | 'acuerdo-encargado';
 
 const TITLES: Record<LegalDoc, string> = {
   privacidad: 'Política de privacidad',
   condiciones: 'Condiciones de uso',
   'aviso-legal': 'Aviso legal',
+  'acuerdo-encargado': 'Acuerdo de encargado del tratamiento',
 };
 
 function Privacy() {
@@ -109,8 +111,8 @@ function Terms() {
       <li>
         <strong>Los entrenadores.</strong> Cada entrenador trabaja por su cuenta y es el único responsable de sus planes, dietas y
         consejos. Los entrenadores sin titulación de dietista-nutricionista solo pueden proponer pautas para personas sanas con
-        objetivos de rendimiento o composición corporal, y deben derivar a un profesional sanitario cuando haya una enfermedad. GT
-        Coach no supervisa sus consejos.
+        objetivos de rendimiento o composición corporal, y deben derivar a un profesional sanitario cuando haya una enfermedad.{' '}
+        {APP_NAME} no supervisa sus consejos.
       </li>
       <li>
         <strong>Uso aceptable.</strong> No intentes acceder a datos de otras personas, atacar el servicio ni usarlo para algo
@@ -177,11 +179,12 @@ export default function LegalPage({ doc }: { doc: LegalDoc }) {
       </p>
       <h1>{TITLES[doc]}</h1>
       <p className="muted small">
-        Versión {TERMS_VERSION}, {TERMS_DATE}.
+        {doc === 'acuerdo-encargado' ? `Versión ${AGREEMENT_VERSION}, ${AGREEMENT_DATE}.` : `Versión ${TERMS_VERSION}, ${TERMS_DATE}.`}
       </p>
       {doc === 'privacidad' && <Privacy />}
       {doc === 'condiciones' && <Terms />}
       {doc === 'aviso-legal' && <Notice />}
+      {doc === 'acuerdo-encargado' && <ProcessorAgreementText />}
     </article>
   );
 }

@@ -3,22 +3,37 @@ import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
 
-/** Commit and date of the build, shown in problem reports. */
-function buildVersion(): string {
-  const day = new Date().toISOString().slice(0, 10);
+/**
+ * The commit being built: GIT_COMMIT (the Docker build has no .git, so it gets
+ * it as a build argument) or git itself; '' when neither is there.
+ */
+function buildCommit(): string {
+  const fromEnv = (process.env.GIT_COMMIT ?? '').trim();
+  if (/^[0-9a-f]{7,40}$/.test(fromEnv)) return fromEnv;
   try {
-    return `${execSync('git rev-parse --short HEAD').toString().trim()} (${day})`;
+    return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
   } catch {
-    return day;
+    return '';
   }
+}
+
+/** Commit and date of the build, shown in problem reports. */
+function buildVersion(commit: string): string {
+  const day = new Date().toISOString().slice(0, 10);
+  return commit ? `${commit.slice(0, 7)} (${day})` : day;
 }
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
+  const commit = buildCommit();
   const target = env.WGER_URL || 'http://127.0.0.1:3204';
   return {
     plugins: [react()],
-    define: { __APP_VERSION__: JSON.stringify(buildVersion()) },
+    define: {
+      __APP_VERSION__: JSON.stringify(buildVersion(commit)),
+      // The exact source of this build, for the AGPL link in «Acerca de».
+      __APP_COMMIT__: JSON.stringify(commit),
+    },
     server: {
       // Same origin as wger in production (behind one nginx); in dev, proxy the API.
       proxy: {
