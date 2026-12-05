@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AuthError, login } from '../api/auth';
+import { AuthError, CodeRequiredError, login } from '../api/auth';
 import { Wordmark } from '../components/Logo';
+import InstallHint from '../components/InstallHint';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -10,16 +11,27 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Trainers: after the password, the code sent to their email.
+  const [askCode, setAskCode] = useState(false);
+  const [code, setCode] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
-      await login(user.trim(), password);
+      await login(user.trim(), password, askCode ? code.trim() : undefined);
       const from = (location.state as { from?: string } | null)?.from ?? '/';
       navigate(from, { replace: true });
     } catch (err) {
+      if (err instanceof CodeRequiredError) {
+        setAskCode(true);
+        setCode('');
+        setNotice(err.message);
+        return;
+      }
       // A failed fetch (no network, server down) is a TypeError, not an AuthError.
       setError(err instanceof AuthError ? err.message : 'No hay conexión con el servidor.');
     } finally {
@@ -33,6 +45,7 @@ export default function LoginPage() {
         <Wordmark size={56} />
       </h1>
       <p className="muted login-tagline">Tu seguimiento, con tu entrenador.</p>
+      <InstallHint />
       {(location.state as { deleted?: boolean } | null)?.deleted && (
         <p className="muted" role="status">
           Tu cuenta y tus datos se han borrado.
@@ -53,6 +66,25 @@ export default function LoginPage() {
             required
           />
         </label>
+        {askCode && (
+          <label>
+            Código del correo
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              required
+              autoFocus
+            />
+          </label>
+        )}
+        {notice && (
+          <p className="muted" role="status">
+            {notice} Caduca en 10 minutos.
+          </p>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -61,6 +93,20 @@ export default function LoginPage() {
         <button type="submit" disabled={busy}>
           {busy ? 'Entrando…' : 'Entrar'}
         </button>
+        {askCode && (
+          <button
+            type="button"
+            className="ghost small"
+            disabled={busy}
+            onClick={() => {
+              setAskCode(false);
+              setCode('');
+              setNotice(null);
+            }}
+          >
+            Pedir otro código
+          </button>
+        )}
       </form>
     </section>
   );

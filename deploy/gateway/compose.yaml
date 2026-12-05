@@ -1,16 +1,23 @@
 # Public gateway of the pilot (see nginx.conf.template). On luigi it lives in
 # /opt/docker/gt-public-dev with this file, the template and a .env (600) with
-# GT_APP_KEY. Funnel publishes 127.0.0.1:3206 on https://luigi.tailddf2b1.ts.net:10000
+# GT_APP_KEY (and the switches GT_PUBLIC_WEB, GT_GEO_FILTER). Funnel publishes 127.0.0.1:3206 on https://luigi.tailddf2b1.ts.net:10000
 name: gtpublicdev
 services:
   gateway:  # never "web" or "nginx": it joins wger's network, where those names exist
-    image: nginx:1.27-alpine
+    image: nginx:1.28-alpine
     restart: unless-stopped
     environment:
       GT_APP_KEY: ${GT_APP_KEY:?falta GT_APP_KEY en .env}
+      # Switches (see nginx.conf.template). Emergency «web cerrada»:
+      #   GT_PUBLIC_WEB=off in .env, then docker compose up -d
+      GT_PUBLIC_WEB: ${GT_PUBLIC_WEB:-off}
+      GT_GEO_FILTER: ${GT_GEO_FILTER:-off}
       NGINX_ENVSUBST_FILTER: ^GT_
     volumes:
       - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./web-headers.conf:/etc/nginx/web-headers.conf:ro
+      - ./geo:/etc/nginx/geo:ro
+      - ./deny:/etc/nginx/deny:ro
     ports:
       - "127.0.0.1:3206:80"
     networks:

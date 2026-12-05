@@ -6,6 +6,7 @@ import { netFetch } from './net';
  * signed in. Tokens rotate on every refresh.
  */
 import { setActingAs } from './acting';
+import { isChallenge, solveChallenge } from '../lib/altcha';
 
 const REFRESH_KEY = 'gt.refresh';
 
@@ -13,6 +14,9 @@ let accessToken: string | null = null;
 let refreshing: Promise<string | null> | null = null;
 
 export class AuthError extends Error {}
+
+/** The account needs the code just sent to its email (trainers). */
+export class CodeRequiredError extends AuthError {}
 
 function readRefresh(): string | null {
   try {
@@ -55,21 +59,49 @@ export function loginErrorMessage(status: number, body: unknown): string {
   // allauth's own limit per user answers 400 with this code.
   const errors = (body as { errors?: { code?: string }[] } | null)?.errors;
   if (errors?.some((e) => e.code === 'too_many_login_attempts')) return tooMany;
+  if (errors?.some((e) => e.code === 'email_code_invalid')) return 'Código incorrecto o caducado. Pide uno nuevo.';
+  if (errors?.some((e) => e.code === 'email_code_limit')) return 'Demasiados códigos enviados. Espera una hora.';
+  if (errors?.some((e) => e.code === 'login_challenge_failed'))
+    return 'No se pudo completar la comprobación de seguridad. Vuelve a intentarlo.';
   if (status === 400 || status === 401) return 'Usuario o contraseña incorrectos';
   if (status === 403) return tooMany;
   return `Error inesperado (código ${status}).`;
 }
 
-export async function login(username: string, password: string): Promise<void> {
+/**
+ * The solved login challenge, or nothing when the server has the check off
+ * (404) or cannot be asked: then the login itself tells what went wrong.
+ */
+async function challengeHeader(): Promise<Record<string, string>> {
+  try {
+    const res = await netFetch(serverUrl('/api/v2/login-challenge/'), {
+      credentials: 'omit',
+      headers: { Accept: 'application/json', ...appHeaders() },
+    });
+    if (!res.ok) return {};
+    const challenge: unknown = await res.json().catch(() => null);
+    if (!isChallenge(challenge)) return {};
+    const solution = await solveChallenge(challenge);
+    return solution ? { 'X-Altcha': solution } : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function login(username: string, password: string, code?: string): Promise<void> {
   const field = username.includes('@') ? 'email' : 'username';
+  const proof = await challengeHeader();
   const res = await netFetch(serverUrl('/allauth/app/v1/auth/login'), {
     method: 'POST',
     credentials: 'omit',
-    headers: { 'Content-Type': 'application/json', ...appHeaders() },
+    headers: { 'Content-Type': 'application/json', ...appHeaders(), ...proof, ...(code ? { 'X-Login-Code': code } : {}) },
     body: JSON.stringify({ [field]: username, password }),
   });
   const body: unknown = await res.json().catch(() => null);
   const tokens = pickTokens(body);
+  const errors = (body as { errors?: { code?: string }[] } | null)?.errors;
+  if (res.status === 400 && errors?.some((e) => e.code === 'email_code_required'))
+    throw new CodeRequiredError('Te hemos enviado un código a tu correo.');
   if (!res.ok || !tokens.access_token) throw new AuthError(loginErrorMessage(res.status, body));
   accessToken = tokens.access_token;
   writeRefresh(tokens.refresh_token ?? null);
@@ -108,6 +140,7 @@ export function logout() {
   // scheduled for whoever picks up the phone next. Loaded lazily, it pulls in
   // the native plugin.
   void import('./reminders').then((r) => r.forgetReminders()).catch(() => undefined);
+  void import('./webPush').then((w) => w.forgetWebPush()).catch(() => undefined);
   sessionListeners.forEach((l) => l());
 }
 
