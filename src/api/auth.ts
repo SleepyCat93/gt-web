@@ -72,7 +72,7 @@ export function loginErrorMessage(status: number, body: unknown): string {
  * The solved login challenge, or nothing when the server has the check off
  * (404) or cannot be asked: then the login itself tells what went wrong.
  */
-async function challengeHeader(): Promise<Record<string, string>> {
+export async function challengeHeader(): Promise<Record<string, string>> {
   try {
     const res = await netFetch(serverUrl('/api/v2/login-challenge/'), {
       credentials: 'omit',
@@ -103,8 +103,19 @@ export async function login(username: string, password: string, code?: string): 
   if (res.status === 400 && errors?.some((e) => e.code === 'email_code_required'))
     throw new CodeRequiredError('Te hemos enviado un código a tu correo.');
   if (!res.ok || !tokens.access_token) throw new AuthError(loginErrorMessage(res.status, body));
+  acceptTokens(body);
+}
+
+/**
+ * Start the session from a sign-in answer that carries tokens (password or
+ * passkey). False when it carries none.
+ */
+export function acceptTokens(body: unknown): boolean {
+  const tokens = pickTokens(body);
+  if (!tokens.access_token) return false;
   accessToken = tokens.access_token;
   writeRefresh(tokens.refresh_token ?? null);
+  return true;
 }
 
 const sessionListeners = new Set<() => void>();

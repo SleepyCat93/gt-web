@@ -1,5 +1,6 @@
 # Public gateway of the pilot (Tailscale Funnel). No Django admin, no wger web,
-# no API schema, no PowerSync, no allauth outside the three app endpoints.
+# no API schema, no PowerSync, no allauth outside the app's login, token
+# refresh, password change and passkey endpoints.
 #
 #   Internet -> Funnel (tailscaled, TLS) -> 127.0.0.1:<port> -> this nginx
 #     /api/ (with a Bearer token), /allauth/app/... -> wger's Django (web:8000)
@@ -179,6 +180,46 @@ server {
     location = /allauth/app/v1/tokens/refresh {
         if ($gt_key_refuse) { return 404; }
         limit_req zone=gt_api burst=20 nodelay;
+        proxy_pass $wger_app;
+    }
+
+    # allauth's public settings: the web app shows the passkey button only
+    # where this answers (here, once the passkey routes below are open).
+    location = /allauth/app/v1/config {
+        if ($gt_key_refuse) { return 404; }
+        limit_except GET OPTIONS { deny all; }
+        limit_req zone=gt_api burst=20 nodelay;
+        proxy_pass $wger_app;
+    }
+    # Passkeys (sign in with fingerprint, face or PIN). wger refuses staff and
+    # tailnet-only accounts here as with the password.
+    location = /allauth/app/v1/auth/webauthn/login {
+        if ($gt_key_refuse) { return 404; }
+        limit_except GET POST OPTIONS { deny all; }
+        limit_req zone=gt_login burst=5 nodelay;
+        proxy_pass $wger_app;
+    }
+    # Confirming the password before adding or removing a passkey: same checks
+    # as the login (ALTCHA, django-axes, allauth limits).
+    location = /allauth/app/v1/auth/reauthenticate {
+        if ($gt_key_refuse) { return 404; }
+        limit_except POST OPTIONS { deny all; }
+        limit_req zone=gt_login burst=5 nodelay;
+        proxy_pass $wger_app;
+    }
+    # The user's own passkeys (Ajustes): signed-in users only.
+    location = /allauth/app/v1/account/authenticators {
+        if ($gt_key_refuse) { return 404; }
+        if ($gt_no_token) { return 401; }
+        limit_except GET OPTIONS { deny all; }
+        limit_req zone=gt_api burst=20 nodelay;
+        proxy_pass $wger_app;
+    }
+    location = /allauth/app/v1/account/authenticators/webauthn {
+        if ($gt_key_refuse) { return 404; }
+        if ($gt_no_token) { return 401; }
+        limit_except GET POST DELETE OPTIONS { deny all; }
+        limit_req zone=gt_login burst=5 nodelay;
         proxy_pass $wger_app;
     }
 

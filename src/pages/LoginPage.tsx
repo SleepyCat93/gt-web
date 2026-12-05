@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AuthError, CodeRequiredError, login } from '../api/auth';
+import { loginWithPasskey, PasskeyCancelled, passkeysOnServer } from '../api/passkeys';
 import { Wordmark } from '../components/Logo';
 import InstallHint from '../components/InstallHint';
 
@@ -15,6 +16,35 @@ export default function LoginPage() {
   const [askCode, setAskCode] = useState(false);
   const [code, setCode] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [passkeys, setPasskeys] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void passkeysOnServer().then((on) => live && setPasskeys(on));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  function goOn() {
+    const from = (location.state as { from?: string } | null)?.from ?? '/';
+    navigate(from, { replace: true });
+  }
+
+  async function onPasskey() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await loginWithPasskey();
+      goOn();
+    } catch (err) {
+      if (err instanceof PasskeyCancelled) return;
+      setError(err instanceof Error && err.message ? err.message : 'No hay conexión con el servidor.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -23,8 +53,7 @@ export default function LoginPage() {
     setNotice(null);
     try {
       await login(user.trim(), password, askCode ? code.trim() : undefined);
-      const from = (location.state as { from?: string } | null)?.from ?? '/';
-      navigate(from, { replace: true });
+      goOn();
     } catch (err) {
       if (err instanceof CodeRequiredError) {
         setAskCode(true);
@@ -108,6 +137,14 @@ export default function LoginPage() {
           </button>
         )}
       </form>
+      {passkeys && !askCode && (
+        <>
+          <p className="muted small login-or">o</p>
+          <button type="button" className="ghost" disabled={busy} onClick={onPasskey}>
+            Entrar con huella o cara
+          </button>
+        </>
+      )}
     </section>
   );
 }

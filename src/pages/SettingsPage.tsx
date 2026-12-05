@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { logout } from '../api/auth';
 import CycleSettingsCard from '../components/CycleSettingsCard';
 import HealthConnectCard from '../components/HealthConnect';
+import PasskeysCard from '../components/PasskeysCard';
 import { deleteAccount, WrongPassword } from '../api/consent';
 import { collectMyData, downloadJson } from '../api/export';
 import { ApiError } from '../api/client';
@@ -506,6 +507,7 @@ export default function SettingsPage() {
       {!acting && <HealthConnectCard />}
       <CycleSettingsCard key={`c${key}`} readOnly={!!acting} owner={acting?.id ?? 'me'} />
       {!acting && profile.data && <PasswordCard username={profile.data.username} />}
+      {!acting && <PasskeysCard />}
       {!acting && profile.data && <MyDataCard username={profile.data.username} />}
       {!acting && (
         <section className="card">
