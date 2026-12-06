@@ -114,3 +114,29 @@ export function resetMemberPassword(id: number): Promise<{ id: number; password:
 export function setMemberActive(id: number, isActive: boolean): Promise<GymMember> {
   return api<GymMember>(`/api/v2/gym-member/${id}/active/`, { method: 'POST', body: JSON.stringify({ is_active: isActive }) });
 }
+
+// ---- Clients a trainer creates -------------------------------------------------
+
+/** How many client accounts the trainer may still create (they are assigned to them). */
+export interface ClientQuota {
+  limit: number;
+  created: number;
+  left: number;
+}
+
+/** null on a server without the feature, or for someone who is not a trainer. */
+export async function getClientQuota(): Promise<ClientQuota | null> {
+  try {
+    const q = await api<ClientQuota>('/api/v2/trainer-new-client/');
+    return typeof q?.limit === 'number' ? q : null;
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 403 || err.status === 404)) return null;
+    throw err;
+  }
+}
+
+export type NewClient = Pick<NewMember, 'username' | 'first_name' | 'last_name' | 'email'>;
+
+export function createMyClient(input: NewClient): Promise<CreatedMember & { quota: ClientQuota }> {
+  return api<CreatedMember & { quota: ClientQuota }>('/api/v2/trainer-new-client/', { method: 'POST', body: JSON.stringify(input) });
+}

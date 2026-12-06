@@ -52,6 +52,9 @@ it('welcomes a new client once: starting data, then the guide', async () => {
   await user.type(screen.getByLabelText('Peso de hoy (kg)'), '68,4');
   await user.type(screen.getByLabelText('Altura (cm)'), '165');
   await user.click(screen.getByRole('button', { name: 'Guardar y seguir' }));
+  // Then the phone's alerts, asked right there (this browser cannot send them, so it just goes on).
+  expect(await screen.findByRole('heading', { name: 'Avisos del móvil' })).toBeInTheDocument();
+  await user.click(await screen.findByRole('button', { name: 'Seguir' }));
   expect(await screen.findByText('Dónde está cada cosa')).toBeInTheDocument();
   expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/weightentry/')?.body).toMatchObject({ weight: 68.4 });
   expect(calls.find((c) => c.method === 'PATCH' && c.url === '/api/v2/userprofile/')?.body).toMatchObject({ height: 165 });

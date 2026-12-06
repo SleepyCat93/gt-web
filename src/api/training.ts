@@ -69,6 +69,8 @@ export interface WorkoutLog {
   weight: string | number | null;
   repetitions_unit?: number | null;
   weight_unit?: number | null;
+  /** Free text for this set (form cues, how it felt…). */
+  notes?: string | null;
 }
 
 export interface Session {
@@ -216,6 +218,7 @@ export function logSet(input: {
   day: string;
   /** The session of a live workout; without it wger opens or reuses one. */
   session?: string | null;
+  notes?: string;
 }): Promise<WorkoutLog> {
   const { set } = input;
   const unit = input.weightUnit ?? 'kg';
@@ -242,8 +245,30 @@ export function logSet(input: {
           }
         : {}),
       ...(input.session ? { session: input.session } : {}),
+      ...(input.notes?.trim() ? { notes: input.notes.trim() } : {}),
       // wger opens (or reuses) the session from this time.
       date: logInstant(input.day, '18:00'),
+    }),
+  });
+}
+
+/**
+ * Change a set already saved: the amount, the weight (in the unit typed, which
+ * becomes the set's unit) and its note.
+ */
+export function updateWorkoutLog(
+  id: string,
+  input: { repetitions: number; weight: number | null; weightUnit: WeightUnit; notes: string; timed?: boolean },
+): Promise<WorkoutLog> {
+  return api<WorkoutLog>(`/api/v2/workoutlog/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      repetitions: input.repetitions,
+      // Timed sets are edited in seconds.
+      ...(input.timed ? { repetitions_unit: REP_UNIT.seconds } : {}),
+      weight: input.weight,
+      weight_unit: input.weight !== null ? WEIGHT_UNIT_ID[input.weightUnit] : null,
+      notes: input.notes.trim() || null,
     }),
   });
 }

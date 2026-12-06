@@ -7,6 +7,7 @@ import { getConsent } from '../api/consent';
 import { dayString } from '../lib/date';
 import { APP_NAME } from '../legal/holder';
 import Icon, { type IconName } from './Icon';
+import { WelcomeAlerts } from './LockedAlerts';
 
 const NEW_FOR_MS = 14 * 86_400_000;
 
@@ -117,7 +118,7 @@ function Welcome({ profile, onDone }: { profile: Profile; onDone: () => void }) 
   return (
     <section className="card welcome" aria-label="Bienvenida">
       <p className="muted sub" aria-live="polite">
-        Paso {step + 1} de 3
+        Paso {step + 1} de 4
       </p>
       {step === 0 && (
         <>
@@ -133,7 +134,8 @@ function Welcome({ profile, onDone }: { profile: Profile; onDone: () => void }) 
         </>
       )}
       {step === 1 && <FirstData profile={profile} onDone={() => setStep(2)} />}
-      {step === 2 && (
+      {step === 2 && <WelcomeAlerts onDone={() => setStep(3)} />}
+      {step === 3 && (
         <>
           <h2>Dónde está cada cosa</h2>
           <ul className="plain guide">

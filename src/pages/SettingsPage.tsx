@@ -32,6 +32,7 @@ import { APP_NAME } from '../legal/holder';
 import { Wordmark } from '../components/Logo';
 import Loading from '../components/Loading';
 import ReportProblem from '../components/ReportProblem';
+import RestAlarmCard from '../components/RestAlarmCard';
 
 const toNumber = (v: string): number | null => {
   const t = v.trim().replace(',', '.');
@@ -597,6 +598,7 @@ export default function SettingsPage() {
           </section>
         )}
         <TrainingUnits />
+        <RestAlarmCard />
         {!acting && <ReportProblem />}
         <p className="muted small">Peso corporal en kg y medidas en cm. Idioma: español.</p>
         <section className="card about" aria-label={`Acerca de ${APP_NAME}`}>

@@ -6,6 +6,7 @@ import { setActingAs } from '../api/acting';
 import { clientName } from '../api/coach';
 import { useActingAs, useMyClients } from '../hooks';
 import Loading from '../components/Loading';
+import NewClient from '../components/NewClient';
 
 /** A trainer's clients, to work on their diary, check-ins and routines. */
 export default function ClientsPage() {
@@ -41,7 +42,7 @@ export default function ClientsPage() {
       {clients.data?.length === 0 && (
         <section className="card">
           <p>Aún no tienes clientes asignados.</p>
-          <p className="muted small">Los asigna el administrador del gimnasio.</p>
+          <p className="muted small">Créalos aquí abajo o pide al administrador del gimnasio que te los asigne.</p>
         </section>
       )}
       {clients.data && clients.data.length > 0 && (
@@ -95,6 +96,7 @@ export default function ClientsPage() {
           </p>
         </section>
       )}
+      {clients.data && !acting && <NewClient />}
     </>
   );
 }

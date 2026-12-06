@@ -91,3 +91,54 @@ it('forgets the client on logout', async () => {
   logout();
   expect(getActingAs()).toBeNull();
 });
+
+it('lets a trainer create a client, assigned to them, up to the limit', async () => {
+  let created = 9;
+  const assigned = [...clients];
+  const calls = fakeFetch((url, init) => {
+    const method = init.method ?? 'GET';
+    if (url.pathname === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
+    if (url.pathname === '/api/v2/trainer-client/') return { body: page(assigned) };
+    if (url.pathname === '/api/v2/trainer-new-client/' && method === 'POST') {
+      const body = JSON.parse(String(init.body));
+      if (body.username === 'cliente1') return { status: 400, body: { username: ['This username is already taken.'] } };
+      created += 1;
+      assigned.push({ id: 3, client: 23, client_username: body.username, client_first_name: body.first_name, client_last_name: '' });
+      return {
+        status: 201,
+        body: { id: 23, username: body.username, first_name: body.first_name, last_name: '', password: 'Secreta123', quota: { limit: 10, created, left: 10 - created } },
+      };
+    }
+    if (url.pathname === '/api/v2/trainer-new-client/') return { body: { limit: 10, created, left: 10 - created } };
+    return { body: page([]) };
+  });
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/clientes');
+
+  const card = await screen.findByRole('region', { name: 'Nuevo cliente' });
+  expect(await within(card).findByText('9 de 10 creados')).toBeInTheDocument();
+  await user.click(within(card).getByRole('button', { name: '+ Crear cliente' }));
+  const form = within(card).getByRole('form', { name: 'Crear cliente' });
+  await user.type(within(form).getByLabelText('Usuario'), 'cliente1');
+  await user.click(within(form).getByRole('button', { name: 'Crear cuenta' }));
+  expect(await within(form).findByText('Ese usuario ya existe.')).toBeInTheDocument();
+
+  await user.clear(within(form).getByLabelText('Usuario'));
+  await user.type(within(form).getByLabelText('Usuario'), 'marta');
+  await user.type(within(form).getByLabelText('Nombre'), 'Marta');
+  await user.click(within(form).getByRole('button', { name: 'Crear cuenta' }));
+
+  expect(await within(card).findByText('Secreta123')).toBeInTheDocument();
+  expect(within(card).getByText('10 de 10 creados')).toBeInTheDocument();
+  expect(within(card).getByText(/Has llegado al máximo de 10 clientes/)).toBeInTheDocument();
+  expect(within(card).queryByRole('button', { name: '+ Crear cliente' })).not.toBeInTheDocument();
+  // The new client is in the list at once.
+  expect(await screen.findByText('Marta')).toBeInTheDocument();
+  expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/trainer-new-client/').at(-1)!.body).toEqual({
+    username: 'marta',
+    first_name: 'Marta',
+    last_name: '',
+    email: '',
+  });
+});
