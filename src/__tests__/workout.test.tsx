@@ -388,8 +388,8 @@ it('keeps a note with a set and edits a set already done without deleting it', a
   );
 
   const rest = await screen.findByRole('region', { name: 'Descanso' });
-  // In a browser without Web Push the page says how to make it ring with the screen locked.
-  expect(within(rest).getByRole('link', { name: 'Ajustes → Entrenos' })).toBeInTheDocument();
+  // A browser that cannot send alerts is not asked to allow them.
+  expect(within(rest).queryByRole('group', { name: 'Avisar con la pantalla bloqueada' })).not.toBeInTheDocument();
   await user.click(within(rest).getByRole('button', { name: 'Saltar descanso' }));
 
   const second = await screen.findByRole('region', { name: 'Serie actual' });

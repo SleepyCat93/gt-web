@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { api } from './client';
-import { webPushState } from './webPush';
+import { enableWebPush, webPushState } from './webPush';
 import type { RestSound } from '../lib/restSound';
 
 /**
@@ -91,5 +91,48 @@ export async function cancelRestEnd(alarm: RestAlarm): Promise<void> {
     }
   } catch {
     // Nothing to cancel, or offline: at worst it buzzes once.
+  }
+}
+
+/** Whether this device can be alerted with the screen locked, and whether it is. */
+export type LockedAlerts = 'on' | 'off' | 'denied' | 'install' | 'unsupported';
+
+export async function lockedAlertsState(): Promise<LockedAlerts> {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const p = await LocalNotifications.checkPermissions();
+      return p.display === 'granted' ? 'on' : p.display === 'denied' ? 'denied' : 'off';
+    }
+    return await webPushState();
+  } catch {
+    return 'unsupported';
+  }
+}
+
+/** Ask for notifications (must follow a tap): the phone's in the app, Web Push in the browser. */
+export async function enableLockedAlerts(): Promise<LockedAlerts> {
+  if (Capacitor.isNativePlatform()) {
+    const p = await LocalNotifications.requestPermissions();
+    return p.display === 'granted' ? 'on' : 'denied';
+  }
+  return enableWebPush();
+}
+
+const ASKED = 'gt.lockedAlertsAsked';
+
+/** The workout asks once; after «Ahora no» only Ajustes offers it. */
+export function lockedAlertsAsked(): boolean {
+  try {
+    return localStorage.getItem(ASKED) === '1';
+  } catch {
+    return true;
+  }
+}
+
+export function markLockedAlertsAsked(): void {
+  try {
+    localStorage.setItem(ASKED, '1');
+  } catch {
+    // Asked again next time; harmless.
   }
 }

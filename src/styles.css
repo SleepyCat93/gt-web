@@ -639,3 +639,4 @@ button.set-line { background: transparent; color: var(--text); border: 0; paddin
 .draft.set-edit { display: block; }
 .draft.set-edit form { display: flex; flex-direction: column; gap: 8px; }
 .set-notes { display: block; margin-top: 8px; }
+.rest-ask { margin-top: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; text-align: center; }

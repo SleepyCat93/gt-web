@@ -46,6 +46,7 @@ import {
 } from '../lib/workout';
 import Loading from '../components/Loading';
 import DoneSets from '../components/DoneSets';
+import { RestAlertsAsk } from '../components/LockedAlerts';
 import { setsLeftText } from '../lib/setsLeft';
 import { playRestSound, unlockRestSound, useRestSound } from '../lib/restSound';
 import { cancelRestEnd, scheduleRestEnd, type RestAlarm } from '../api/restAlarm';
@@ -323,6 +324,7 @@ function RestPanel({
   alarm,
   onAdd,
   onSkip,
+  onAlertsOn,
 }: {
   left: number;
   total: number;
@@ -330,6 +332,8 @@ function RestPanel({
   alarm: RestAlarm | undefined;
   onAdd: (s: number) => void;
   onSkip: () => void;
+  /** Alerts were just allowed: set the alarm for this rest. */
+  onAlertsOn: () => void;
 }) {
   const r = 54;
   const c = 2 * Math.PI * r;
@@ -364,11 +368,7 @@ function RestPanel({
         <button onClick={onSkip}>Saltar descanso</button>
       </div>
       {next && <p className="muted small center-text">Siguiente: {next}</p>}
-      {alarm === 'none' && (
-        <p className="muted small center-text">
-          Con la pantalla bloqueada no sonará: actívalo en <Link to="/ajustes#entrenos">Ajustes → Entrenos</Link>.
-        </p>
-      )}
+      {alarm === 'none' && <RestAlertsAsk onEnabled={onAlertsOn} />}
     </section>
   );
 }
@@ -715,6 +715,7 @@ export default function WorkoutPage() {
             armRest(until);
           }}
           onSkip={stopRest}
+          onAlertsOn={() => state?.restUntil && armRest(state.restUntil)}
         />
       ) : (
         step &&
