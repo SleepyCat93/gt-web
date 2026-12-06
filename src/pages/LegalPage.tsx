@@ -44,7 +44,8 @@ function Privacy() {
         </li>
         <li>
           Datos técnicos: registros de acceso del servidor (IP, fecha y página pedida) y de los intentos de entrar, por seguridad.
-          Los del servidor web se sobrescriben solos, normalmente en pocos días; los intentos de entrar se borran a los 30 días.
+          Los del servidor web tienen un espacio limitado y se sobrescriben solos al llenarlo (normalmente en pocos días) o al
+          actualizar el servidor; los intentos de entrar se borran a los 30 días.
         </li>
       </ul>
       <p>
