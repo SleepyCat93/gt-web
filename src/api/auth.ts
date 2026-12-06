@@ -2,11 +2,13 @@ import { appHeaders, serverUrl } from './server';
 import { netFetch, OfflineError } from './net';
 /**
  * Sign-in against wger's allauth "app" API (JWT). The access token lives in
- * memory only; the refresh token is kept in localStorage so a reload stays
- * signed in. Tokens rotate on every refresh.
+ * memory only; the refresh token is kept so a reload stays signed in: in the
+ * Android Keystore in the app (see loadSession), in localStorage on the web.
+ * Tokens rotate on every refresh.
  */
 import { setActingAs } from './acting';
 import { isChallenge, solveChallenge } from '../lib/altcha';
+import { secureToken, secureStoreAvailable } from '../lib/secureToken';
 
 const REFRESH_KEY = 'gt.refresh';
 
@@ -18,7 +20,45 @@ export class AuthError extends Error {}
 /** The account needs the code just sent to its email (trainers). */
 export class CodeRequiredError extends AuthError {}
 
+/**
+ * The refresh token as the app keeps it in the Keystore, mirrored in memory so
+ * reads stay synchronous. `undefined` means the secure store is not in use
+ * (web, tests, or it failed): then localStorage is the store.
+ */
+let secureRefresh: string | null | undefined;
+let secureWrites: Promise<unknown> = Promise.resolve();
+
+/**
+ * Load the session before the app starts. In the Android app it reads the
+ * token from the Keystore and moves an older one out of localStorage (1.6 and
+ * before kept it there in plain text).
+ */
+export async function loadSession(): Promise<void> {
+  if (!secureStoreAvailable()) return;
+  try {
+    let { value } = await secureToken().get({ key: REFRESH_KEY });
+    const legacy = localStorage.getItem(REFRESH_KEY);
+    if (legacy) {
+      if (!value) {
+        await secureToken().set({ key: REFRESH_KEY, value: legacy });
+        value = legacy;
+      }
+      localStorage.removeItem(REFRESH_KEY);
+    }
+    secureRefresh = value ?? null;
+  } catch {
+    // Keystore not usable on this phone: keep the old behaviour.
+    secureRefresh = undefined;
+  }
+}
+
+/** Wait for pending Keystore writes (tests, and before the app is closed). */
+export function sessionSaved(): Promise<unknown> {
+  return secureWrites;
+}
+
 function readRefresh(): string | null {
+  if (secureRefresh !== undefined) return secureRefresh;
   try {
     return localStorage.getItem(REFRESH_KEY);
   } catch {
@@ -27,6 +67,14 @@ function readRefresh(): string | null {
 }
 
 function writeRefresh(token: string | null) {
+  if (secureRefresh !== undefined) {
+    secureRefresh = token;
+    // In order, so a rotated token never ends up under an older one.
+    secureWrites = secureWrites
+      .then(() => (token ? secureToken().set({ key: REFRESH_KEY, value: token }) : secureToken().remove({ key: REFRESH_KEY })))
+      .catch(() => undefined);
+    return;
+  }
   try {
     if (token) localStorage.setItem(REFRESH_KEY, token);
     else localStorage.removeItem(REFRESH_KEY);

@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# CatTrainer: readable line numbers in crash reports without the real file names.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

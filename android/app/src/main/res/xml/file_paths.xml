@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only what Capacitor needs: the photo the camera writes for an <input type=file>
+     (getExternalFilesDir(Pictures), private to the app) and the cache. Before this
+     the whole shared storage ("external-path .") could be shared through the provider. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
+    <external-files-path name="my_images" path="Pictures/" />
     <cache-path name="my_cache_images" path="." />
 </paths>
