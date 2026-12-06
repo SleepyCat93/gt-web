@@ -7,11 +7,12 @@
  *
  *  - Page loads: network first; without a network, the cached page (the app
  *    then shows its own «Sin conexión» screen).
- *  - /assets/: cache first (file names change with every build).
+ *  - /assets/ and /sounds/: cache first (asset names change with every build).
  *  - Everything else: straight to the network, untouched.
  *
- * It also shows the medication reminders that wger sends by Web Push. Their
- * text is generic on purpose: the medicine is only visible inside the app.
+ * It also shows the medication reminders and the end of the rest between sets
+ * that wger sends by Web Push. Their text is generic on purpose: the medicine
+ * is only visible inside the app.
  */
 const CACHE = "cattrainer-shell-v1";
 const SHELL = [
@@ -67,7 +68,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/assets/") || SHELL.includes(url.pathname)) {
+  if (
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/sounds/") ||
+    SHELL.includes(url.pathname)
+  ) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>
@@ -96,6 +101,10 @@ self.addEventListener("push", (event) => {
     typeof data.body === "string" ? data.body : "Tienes un aviso pendiente.";
   const url =
     typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/";
+  if (data.kind === "rest") {
+    event.waitUntil(showRestOver(title, body, url));
+    return;
+  }
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
@@ -107,6 +116,35 @@ self.addEventListener("push", (event) => {
     }),
   );
 });
+
+/*
+ * End of the rest between sets. With the workout on screen the page itself
+ * rings, so the notification is shown silently and closed at once (browsers
+ * require every push to show one). Otherwise: a loud one that buzzes.
+ */
+async function showRestOver(title, body, url) {
+  const windows = await self.clients.matchAll({
+    type: "window",
+    includeUncontrolled: true,
+  });
+  const onScreen = windows.some((c) => c.visibilityState === "visible");
+  const tag = "cattrainer-descanso";
+  await self.registration.showNotification(title, {
+    body,
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    tag,
+    renotify: !onScreen,
+    silent: onScreen,
+    vibrate: onScreen ? undefined : [500, 200, 500, 200, 500],
+    requireInteraction: false,
+    data: { url },
+  });
+  if (onScreen) {
+    const shown = await self.registration.getNotifications({ tag });
+    shown.forEach((n) => n.close());
+  }
+}
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

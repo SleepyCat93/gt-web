@@ -45,7 +45,10 @@ import {
   type Step,
 } from '../lib/workout';
 import Loading from '../components/Loading';
+import DoneSets from '../components/DoneSets';
 import { setsLeftText } from '../lib/setsLeft';
+import { playRestSound, unlockRestSound, useRestSound } from '../lib/restSound';
+import { cancelRestEnd, scheduleRestEnd, type RestAlarm } from '../api/restAlarm';
 
 /** One tap on − or +: the smallest usual plate pair. */
 const WEIGHT_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 };
@@ -85,32 +88,6 @@ function useWakeLock() {
       lock?.release().catch(() => {});
     };
   }, []);
-}
-
-/** A short double beep and a buzz when the rest is over. */
-function signalRestOver() {
-  try {
-    navigator.vibrate?.([200, 100, 200]);
-  } catch {
-    // Not every device vibrates.
-  }
-  try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    [0, 0.25].forEach((at) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = 880;
-      gain.gain.value = 0.15;
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(ctx.currentTime + at);
-      osc.stop(ctx.currentTime + at + 0.15);
-    });
-    setTimeout(() => ctx.close().catch(() => {}), 800);
-  } catch {
-    // Sound is a bonus.
-  }
 }
 
 function Stepper({
@@ -184,7 +161,7 @@ function Stopwatch({ target, onStop }: { target: number | null; onStop: (seconds
   useEffect(() => {
     if (startedAt !== null && target && elapsed >= target && !beeped.current) {
       beeped.current = true;
-      signalRestOver();
+      playRestSound();
     }
   });
   return (
@@ -235,6 +212,7 @@ function SetPanel({
   onDone,
   onSkip,
   onDelete,
+  onUpdated,
 }: {
   step: Step;
   name: string;
@@ -243,9 +221,10 @@ function SetPanel({
   previous: WorkoutLog[];
   saving: boolean;
   unit: WeightUnit;
-  onDone: (reps: number, kg: number | null, timed: boolean) => void;
+  onDone: (reps: number, kg: number | null, timed: boolean, notes: string) => void;
   onSkip: () => void;
   onDelete: (id: string) => void;
+  onUpdated: (log: WorkoutLog) => void;
 }) {
   const timed = timedSet(step.set);
   const before = previous[step.setNo - 1] ?? previous[previous.length - 1];
@@ -264,7 +243,8 @@ function SetPanel({
   const [kg, setKg] = useState(fmt(startWeight));
   // Timed sets (plank…) usually go without weight; show it only when there is one.
   const [withWeight, setWithWeight] = useState(!timed || startWeight !== null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  const [notes, setNotes] = useState('');
+  const [withNotes, setWithNotes] = useState(false);
   const target = targetText(step.set, unit);
 
   function submit(e: FormEvent) {
@@ -272,7 +252,9 @@ function SetPanel({
     const r = Number(reps.replace(',', '.'));
     if (!Number.isFinite(r) || r <= 0) return;
     const w = withWeight && kg.trim() ? Number(kg.replace(',', '.')) : null;
-    onDone(r, w !== null && Number.isFinite(w) && w > 0 ? w : null, timed);
+    // Browsers only play the end-of-rest sound later if it started after a tap.
+    unlockRestSound();
+    onDone(r, w !== null && Number.isFinite(w) && w > 0 ? w : null, timed, withNotes ? notes : '');
   }
 
   return (
@@ -296,10 +278,31 @@ function SetPanel({
           {withWeight && <WeightStepper value={kg} onChange={setKg} unit={unit} />}
           <Stepper label={timed ? 'Segundos' : 'Repeticiones'} value={reps} onChange={setReps} step={timed ? 5 : 1} />
         </div>
-        {!withWeight && (
-          <button type="button" className="ghost small add-weight" onClick={() => setWithWeight(true)}>
-            + Añadir peso
-          </button>
+        {(!withWeight || !withNotes) && (
+          <div className="row center">
+            {!withWeight && (
+              <button type="button" className="ghost small add-weight" onClick={() => setWithWeight(true)}>
+                + Añadir peso
+              </button>
+            )}
+            {!withNotes && (
+              <button type="button" className="ghost small add-weight" onClick={() => setWithNotes(true)}>
+                + Nota
+              </button>
+            )}
+          </div>
+        )}
+        {withNotes && (
+          <label className="set-notes">
+            Nota de esta serie
+            <input
+              value={notes}
+              maxLength={500}
+              autoFocus
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Técnica, sensaciones, molestias…"
+            />
+          </label>
         )}
         <button type="submit" className="done-btn" disabled={saving}>
           {saving ? 'Guardando…' : '✓ Serie hecha'}
@@ -308,36 +311,26 @@ function SetPanel({
       <button className="ghost small skip" onClick={onSkip}>
         Saltar esta serie
       </button>
-      {doneToday.length > 0 && (
-        <ul className="results" aria-label="Series hechas hoy">
-          {doneToday.map((l, i) => (
-            <li key={l.id} className="draft">
-              <span className="small">
-                Serie {i + 1}: {setText(l, unit)}
-              </span>
-              {confirming === l.id ? (
-                <span className="row">
-                  <button className="small danger" onClick={() => onDelete(l.id)}>
-                    Borrar
-                  </button>
-                  <button className="ghost small" onClick={() => setConfirming(null)}>
-                    No
-                  </button>
-                </span>
-              ) : (
-                <button className="ghost small" aria-label={`Quitar serie ${i + 1}`} onClick={() => setConfirming(l.id)}>
-                  ✕
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <DoneSets logs={doneToday} unit={unit} editable onUpdated={onUpdated} onDelete={onDelete} />
     </section>
   );
 }
 
-function RestPanel({ left, total, next, onAdd, onSkip }: { left: number; total: number; next: string | null; onAdd: (s: number) => void; onSkip: () => void }) {
+function RestPanel({
+  left,
+  total,
+  next,
+  alarm,
+  onAdd,
+  onSkip,
+}: {
+  left: number;
+  total: number;
+  next: string | null;
+  alarm: RestAlarm | undefined;
+  onAdd: (s: number) => void;
+  onSkip: () => void;
+}) {
   const r = 54;
   const c = 2 * Math.PI * r;
   const frac = total > 0 ? Math.min(1, Math.max(0, left / total)) : 0;
@@ -371,6 +364,11 @@ function RestPanel({ left, total, next, onAdd, onSkip }: { left: number; total: 
         <button onClick={onSkip}>Saltar descanso</button>
       </div>
       {next && <p className="muted small center-text">Siguiente: {next}</p>}
+      {alarm === 'none' && (
+        <p className="muted small center-text">
+          Con la pantalla bloqueada no sonará: actívalo en <Link to="/ajustes#entrenos">Ajustes → Entrenos</Link>.
+        </p>
+      )}
     </section>
   );
 }
@@ -394,6 +392,7 @@ export default function WorkoutPage() {
   const owner = getActingAs()?.id ?? null;
   const now = useNow();
   const unit = useWeightUnit();
+  const sound = useRestSound();
   useWakeLock();
 
   const routines = useQuery({ queryKey: ['routines'], queryFn: listRoutines });
@@ -472,15 +471,45 @@ export default function WorkoutPage() {
   const resting = !!state?.restUntil && state.restUntil > now;
   const restLeft = state?.restUntil ? (state.restUntil - now) / 1000 : 0;
 
-  // Rest over: signal once and go back to the set.
+  // Rest over: signal once and go back to the set. In the Android app the
+  // notification set for this moment rings instead (it also lowers music).
   const signalled = useRef<number | null>(null);
   useEffect(() => {
     if (state?.restUntil && state.restUntil <= now && signalled.current !== state.restUntil) {
       signalled.current = state.restUntil;
-      signalRestOver();
+      if (state.restAlarm !== 'native') playRestSound(sound);
       update({ restUntil: null });
     }
   });
+
+  // The alarm for the screen locked: set with each rest, moved with ±15 s, cancelled when skipped.
+  const restUntilNow = useRef<number | null>(null);
+  restUntilNow.current = state?.restUntil ?? null;
+  function armRest(until: number) {
+    const seconds = Math.round((until - Date.now()) / 1000);
+    void scheduleRestEnd(seconds, sound).then((alarm) => {
+      // Skipped or moved meanwhile: this one is not wanted any more.
+      if (restUntilNow.current !== until) {
+        if (restUntilNow.current === null) void cancelRestEnd(alarm);
+        return;
+      }
+      update({ restAlarm: alarm });
+    });
+  }
+  function stopRest() {
+    if (state?.restUntil && state.restUntil > Date.now() && state.restAlarm) void cancelRestEnd(state.restAlarm);
+    update({ restUntil: null });
+  }
+  // Leaving the workout in the middle of a rest: nothing should ring later.
+  const restOnLeave = useRef<{ until: number | null; alarm?: RestAlarm }>({ until: null });
+  restOnLeave.current = { until: state?.restUntil ?? null, alarm: state?.restAlarm };
+  useEffect(
+    () => () => {
+      const r = restOnLeave.current;
+      if (r.until && r.until > Date.now() && r.alarm) void cancelRestEnd(r.alarm);
+    },
+    [],
+  );
 
   // Keep the chip of the exercise in progress in view.
   const chips = useRef<HTMLElement>(null);
@@ -500,7 +529,7 @@ export default function WorkoutPage() {
   }, [current, finishing]);
 
   const add = useMutation({
-    mutationFn: async (input: { step: Step; index: number; reps: number; kg: number | null; timed: boolean }) => {
+    mutationFn: async (input: { step: Step; index: number; reps: number; kg: number | null; timed: boolean; notes: string }) => {
       let sessionId = state?.sessionId ?? null;
       if (!sessionId) {
         const s = await startSession({
@@ -522,13 +551,17 @@ export default function WorkoutPage() {
         timed: input.timed,
         day: today,
         session: sessionId,
+        notes: input.notes,
       });
     },
     onSuccess: (log, input) => {
       qc.setQueryData<WorkoutLog[]>(logsKey, (old) => [...(old ?? []), log]);
       const rest = restAfter(steps, input.index);
       setCursor(input.index + 1);
-      update({ restUntil: rest > 0 ? Date.now() + rest * 1000 : null, restTotal: rest });
+      const until = rest > 0 ? Date.now() + rest * 1000 : null;
+      restUntilNow.current = until;
+      update({ restUntil: until, restTotal: rest, restAlarm: undefined });
+      if (until) armRest(until);
       qc.invalidateQueries({ queryKey: ['sessions', routine?.id] });
     },
   });
@@ -628,7 +661,8 @@ export default function WorkoutPage() {
                   setCursor(first[1]);
                   setFinishing(false);
                   setConfirmEnd(false);
-                  update({ restUntil: null, skipped: skipped.filter((i) => steps[i]?.exercise !== id) });
+                  stopRest();
+                  update({ skipped: skipped.filter((i) => steps[i]?.exercise !== id) });
                 }
               }}
             >
@@ -672,8 +706,15 @@ export default function WorkoutPage() {
           left={restLeft}
           total={state!.restTotal}
           next={nextText}
-          onAdd={(s) => update({ restUntil: Math.max(Date.now(), (state!.restUntil ?? Date.now()) + s * 1000) })}
-          onSkip={() => update({ restUntil: null })}
+          alarm={state!.restAlarm}
+          onAdd={(s) => {
+            const until = Math.max(Date.now(), (state!.restUntil ?? Date.now()) + s * 1000);
+            if (until - Date.now() < 1000) return stopRest();
+            restUntilNow.current = until;
+            update({ restUntil: until });
+            armRest(until);
+          }}
+          onSkip={stopRest}
         />
       ) : (
         step &&
@@ -691,12 +732,13 @@ export default function WorkoutPage() {
             }
             saving={add.isPending}
             unit={unit}
-            onDone={(reps, kg, timed) => add.mutate({ step, index: current, reps, kg, timed })}
+            onDone={(reps, kg, timed, notes) => add.mutate({ step, index: current, reps, kg, timed, notes })}
             onSkip={() => {
               update({ skipped: [...skipped, current] });
               setCursor(current + 1);
             }}
             onDelete={(id) => remove.mutate(id)}
+            onUpdated={(log) => qc.setQueryData<WorkoutLog[]>(logsKey, (old) => (old ?? []).map((l) => (l.id === log.id ? log : l)))}
           />
         )
       )}

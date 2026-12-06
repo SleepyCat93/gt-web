@@ -17,11 +17,12 @@ import {
   type WorkoutLog,
 } from '../api/training';
 import { addDays, dayString, formatDay } from '../lib/date';
-import { WARM_UP, entryFor, planText, fmt, loadWorkout, trainingDays, workoutLink, logWeight, num, plannedSeconds, plannedWeight, setText, timedSet } from '../lib/workout';
+import { WARM_UP, entryFor, planText, fmt, loadWorkout, trainingDays, workoutLink, logWeight, num, plannedSeconds, plannedWeight, timedSet } from '../lib/workout';
 import { isTimed, toSeconds, usuallyTimed, useWeightUnit, type WeightUnit } from '../lib/units';
 import { getActingAs } from '../api/acting';
 import { useExercises } from '../hooks';
 import Loading from '../components/Loading';
+import DoneSets from '../components/DoneSets';
 
 const WEEKDAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -51,6 +52,7 @@ function ExerciseCard({
   canLog,
   onLog,
   onDelete,
+  onUpdated,
   saving,
   showForm = true,
 }: {
@@ -62,6 +64,7 @@ function ExerciseCard({
   canLog: boolean;
   onLog: (set: PlannedSet | null, reps: number, kg: number | null, unit: WeightUnit, timed: boolean) => void;
   onDelete: (id: string) => void;
+  onUpdated: () => void;
   saving: boolean;
 }) {
   // Exercises outside the plan have no planned sets.
@@ -79,8 +82,6 @@ function ExerciseCard({
   const [reps, setReps] = useState(fmt(lastAmount ?? (timed ? plannedSeconds(next) : num(next?.repetitions))));
   const [kg, setKg] = useState(fmt((last && logWeight(last, unit)) ?? plannedWeight(next, unit)));
   const done = planned && logs.length >= sets.length;
-  // Two taps to delete, as elsewhere in the app.
-  const [confirming, setConfirming] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -112,30 +113,7 @@ function ExerciseCard({
           </>
         );
       })()}
-      <ul className="results">
-        {logs.map((l, i) => (
-          <li key={l.id} className="draft">
-            <span>
-              Serie {i + 1}: {setText(l, unit)}
-            </span>
-            {canLog &&
-              (confirming === l.id ? (
-                <span className="row">
-                  <button className="small danger" onClick={() => onDelete(l.id)}>
-                    Borrar
-                  </button>
-                  <button className="ghost small" onClick={() => setConfirming(null)}>
-                    No
-                  </button>
-                </span>
-              ) : (
-                <button className="ghost small" aria-label={`Quitar serie ${i + 1} de ${name}`} onClick={() => setConfirming(l.id)}>
-                  ✕
-                </button>
-              ))}
-          </li>
-        ))}
-      </ul>
+      <DoneSets logs={logs} unit={unit} name={name} editable={canLog} onUpdated={onUpdated} onDelete={onDelete} />
       {canLog && showForm && (
         <form className="row" onSubmit={submit}>
           {!planned && (
@@ -440,6 +418,7 @@ export default function ExercisesPage() {
                     })
                   }
                   onDelete={(id) => remove.mutate(id)}
+                  onUpdated={() => void refresh()}
                 />
               ))}
             </>
@@ -467,6 +446,7 @@ export default function ExercisesPage() {
                 })
               }
               onDelete={(logId) => remove.mutate(logId)}
+              onUpdated={() => void refresh()}
             />
           ))}
           {add.isError && (

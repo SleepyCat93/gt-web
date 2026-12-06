@@ -129,6 +129,12 @@ function wger(logs: unknown[] = []) {
       stored.push(log);
       return { status: 201, body: log };
     }
+    const one = url.pathname.match(/^\/api\/v2\/workoutlog\/([^/]+)\/$/);
+    if (one && method === 'PATCH') {
+      const i = stored.findIndex((l) => (l as { id: string }).id === one[1]);
+      stored[i] = { ...(stored[i] as object), ...JSON.parse(String(init.body)) };
+      return { body: stored[i] };
+    }
     if (url.pathname === '/api/v2/workoutlog/') return { body: page(stored) };
   });
 }
@@ -362,4 +368,48 @@ describe('planText', () => {
   it('lists different work sets one after another', () => {
     expect(planText([set(12, 30), set(10, 35)])).toBe('1 serie · 12 rep × 30 kg / 1 serie · 10 rep × 35 kg · descanso 90 s');
   });
+});
+
+it('keeps a note with a set and edits a set already done without deleting it', async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/ejercicios/entreno?rutina=86');
+
+  const panel = await screen.findByRole('region', { name: 'Serie actual' });
+  await user.click(within(panel).getByRole('button', { name: '+ Nota' }));
+  await user.type(within(panel).getByLabelText('Nota de esta serie'), 'Codo derecho molesta');
+  await user.click(within(panel).getByRole('button', { name: '✓ Serie hecha' }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')!.body).toMatchObject({
+      notes: 'Codo derecho molesta',
+      repetitions: 8,
+    }),
+  );
+
+  const rest = await screen.findByRole('region', { name: 'Descanso' });
+  // In a browser without Web Push the page says how to make it ring with the screen locked.
+  expect(within(rest).getByRole('link', { name: 'Ajustes → Entrenos' })).toBeInTheDocument();
+  await user.click(within(rest).getByRole('button', { name: 'Saltar descanso' }));
+
+  const second = await screen.findByRole('region', { name: 'Serie actual' });
+  expect(within(second).getByText('“Codo derecho molesta”')).toBeInTheDocument();
+  await user.click(within(second).getByRole('button', { name: 'Editar serie 1' }));
+  const form = within(second).getByRole('form', { name: 'Editar serie 1' });
+  await user.clear(within(form).getByLabelText('Repeticiones'));
+  await user.type(within(form).getByLabelText('Repeticiones'), '10');
+  await user.clear(within(form).getByLabelText('Nota'));
+  await user.type(within(form).getByLabelText('Nota'), 'Bien');
+  await user.click(within(form).getByRole('button', { name: 'Guardar' }));
+
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === 'PATCH' && c.url === '/api/v2/workoutlog/log1/')!.body).toMatchObject({
+      repetitions: 10,
+      weight: 40,
+      notes: 'Bien',
+    }),
+  );
+  expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+  expect(await within(second).findByText('Serie 1: 10 rep × 40 kg')).toBeInTheDocument();
+  expect(within(second).getByText('“Bien”')).toBeInTheDocument();
 });

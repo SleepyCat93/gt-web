@@ -269,6 +269,8 @@ export interface ActiveWorkout {
   restUntil: number | null;
   restTotal: number;
   skipped: number[];
+  /** Who rings at the end of the rest: the phone's notification, a push, or only the page. */
+  restAlarm?: 'native' | 'push' | 'none';
 }
 
 const KEY = 'gt.workout';
