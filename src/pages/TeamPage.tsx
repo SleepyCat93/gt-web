@@ -62,6 +62,13 @@ function TrainerCard({
           {clients.length} cliente{clients.length === 1 ? '' : 's'}
         </span>
       </div>
+      {trainer.processor_agreement && (
+        <p className={trainer.processor_agreement.accepted ? 'muted small' : 'error small'}>
+          {trainer.processor_agreement.accepted
+            ? `Acuerdo de encargado aceptado el ${new Date(trainer.processor_agreement.accepted).toLocaleDateString('es-ES')} (versión ${trainer.processor_agreement.version}).`
+            : 'Aún no ha aceptado el acuerdo de encargado: no puede trabajar con sus clientes.'}
+        </p>
+      )}
       {clients.length === 0 && <p className="muted small">Aún no tiene clientes.</p>}
       <ul className="results">
         {clients.map((c) => (

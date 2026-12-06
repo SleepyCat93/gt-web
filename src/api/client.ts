@@ -4,7 +4,7 @@ import { getActingAs } from './acting';
 import { netFetch, TIMEOUT_MS, UPLOAD_TIMEOUT_MS } from './net';
 
 /** Requests that are always the trainer's own, never the client's. */
-const OWN_PATHS = ['/api/v2/trainer-client/', '/api/v2/consent/', '/api/v2/account-delete/'];
+const OWN_PATHS = ['/api/v2/trainer-client/', '/api/v2/consent/', '/api/v2/processor-agreement/', '/api/v2/account-delete/'];
 
 /** A non-2xx answer from wger, with its status and JSON body when there is one. */
 export class ApiError extends Error {

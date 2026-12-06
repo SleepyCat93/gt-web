@@ -55,6 +55,8 @@ export interface GymMember {
   is_active: boolean;
   is_trainer: boolean;
   can_be_client: boolean;
+  /** For a trainer asked to accept the processing agreement: its version and when they did (null: not yet). */
+  processor_agreement?: { version: string; accepted: string | null } | null;
 }
 
 export const memberName = (m: Pick<GymMember, 'first_name' | 'last_name' | 'username'>) =>

@@ -7,6 +7,7 @@ import HealthConnectCard from '../components/HealthConnect';
 import PasskeysCard from '../components/PasskeysCard';
 import { InstallCard } from '../components/InstallHint';
 import { deleteAccount, WrongPassword } from '../api/consent';
+import { getAgreement, getMyTrainers, trainerName } from '../api/agreement';
 import { collectMyData, downloadJson } from '../api/export';
 import { ApiError } from '../api/client';
 import { OfflineError } from '../api/net';
@@ -412,6 +413,51 @@ function PasswordCard({ username }: { username: string }) {
   );
 }
 
+function longDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/**
+ * Who answers for the user's data: their trainers, the controllers (GDPR
+ * art. 13), and for a trainer, the processing agreement they accepted.
+ */
+function DataRoles() {
+  const trainers = useQuery({ queryKey: ['my-trainers'], queryFn: getMyTrainers });
+  const agreement = useQuery({ queryKey: ['processor-agreement'], queryFn: getAgreement, staleTime: Infinity });
+  const a = agreement.data;
+  return (
+    <>
+      {!!trainers.data?.length && (
+        <p className="small" aria-label="Responsable de tus datos">
+          <strong>Responsable de tus datos:</strong>{' '}
+          {trainers.data.map((t, i) => (
+            <span key={t.username}>
+              {i > 0 && ', '}
+              {trainerName(t)}
+              {t.email && (
+                <>
+                  {' '}
+                  (<a href={`mailto:${t.email}`}>{t.email}</a>)
+                </>
+              )}
+            </span>
+          ))}
+          , tu entrenador. {APP_NAME} trata tus datos por su cuenta.
+        </p>
+      )}
+      {a?.required_version && (
+        <p className="small" aria-label="Acuerdo de encargado">
+          <strong>Acuerdo de encargado:</strong>{' '}
+          {a.accepted && a.accepted_version === a.required_version
+            ? `aceptado el ${longDate(a.accepted)} (versión ${a.accepted_version}).`
+            : 'pendiente de aceptar.'}{' '}
+          <Link to="/acuerdo-encargado">Leer el acuerdo</Link>
+        </p>
+      )}
+    </>
+  );
+}
+
 /** Rights of access and erasure: download everything, or delete the account. */
 function MyDataCard({ username }: { username: string }) {
   const qc = useQueryClient();
@@ -436,6 +482,7 @@ function MyDataCard({ username }: { username: string }) {
         Puedes descargar todo lo que guardamos de ti o borrar tu cuenta. Borrarla retira tu consentimiento y elimina tus datos; no
         se puede deshacer. Más en la <Link to="/privacidad">política de privacidad</Link>.
       </p>
+      <DataRoles />
       <div className="row">
         <button type="button" className="ghost" onClick={() => download.mutate()} disabled={download.isPending}>
           {download.isPending ? 'Preparando…' : 'Descargar mis datos'}

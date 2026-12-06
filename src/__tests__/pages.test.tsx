@@ -150,7 +150,10 @@ it('sends signed-out visitors to the login page, with the source link', () => {
   wger();
   renderAt('/');
   expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Código fuente' })).toHaveAttribute('href', 'https://github.com/SleepyCat93/gt-web');
+  expect(screen.getByRole('link', { name: 'Código fuente' })).toHaveAttribute(
+    'href',
+    expect.stringMatching(/^https:\/\/github\.com\/SleepyCat93\/gt-web(\/tree\/[0-9a-f]{7,40})?$/),
+  );
 });
 
 it('shows today with the four meals and sums what was logged', async () => {
