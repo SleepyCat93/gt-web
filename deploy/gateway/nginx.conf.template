@@ -277,7 +277,7 @@ server {
 
     # Only the web app's own files; anything with a dot that is not one of
     # them (/.env, /wp-login.php, /config.json...) is a scanner: 404.
-    location ~ "^/(sw\.js|manifest\.webmanifest|icons/[a-z0-9-]+\.png)$" {
+    location ~ "^/(sw\.js|manifest\.webmanifest|icons/[a-z0-9-]+\.png|sounds/descanso-[a-z]+\.wav)$" {
         if ($gt_web_off) { return 404; }
         limit_req zone=gt_api burst=60 nodelay;
         include /etc/nginx/web-headers.conf;
