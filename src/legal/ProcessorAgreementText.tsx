@@ -39,15 +39,19 @@ export default function ProcessorAgreementText() {
           con deber de confidencialidad que sigue después de terminar este acuerdo.
         </li>
         <li>
-          <strong>Seguridad.</strong> Servidor en España con el disco cifrado; conexiones cifradas; contraseñas guardadas cifradas;
-          verificación adicional al entrar para entrenadores; administración accesible solo desde una red privada; copias de
-          seguridad; y registros de acceso que se guardan 30 días como máximo.
+          <strong>Seguridad.</strong> Servidor en España; base de datos en un disco cifrado; copias de seguridad cifradas;
+          conexiones cifradas; contraseñas guardadas cifradas; código por correo al entrar para entrenadores; administración
+          accesible solo desde una red privada; y registros de intentos de acceso que se borran a los 30 días. Las fotos de
+          progreso se guardan, por ahora, en otro disco del mismo servidor sin cifrar y con acceso solo del titular.
         </li>
         <li>
           <strong>Subencargados.</strong> El responsable autoriza a usar: Google (Gmail), solo para enviar correos de la app como
-          los códigos de acceso, que trata la dirección de correo; y Tailscale, que da la red privada y la dirección pública del
-          servidor, por la que el tráfico va cifrado hasta el servidor sin que Tailscale pueda leerlo. El encargado avisará de
-          cualquier cambio de subencargados para que el responsable pueda oponerse. Al buscar alimentos se consulta Open Food Facts
+          los códigos de acceso, que trata la dirección de correo y el mensaje (Google se acoge al Marco de Privacidad de Datos
+          UE-EE. UU.); Tailscale, que da la red privada y la dirección pública del servidor, por la que el tráfico va cifrado hasta
+          el servidor sin que Tailscale pueda leerlo; y los servicios de notificaciones del navegador o del móvil (Google, Apple o
+          Mozilla), que solo reciben un aviso genérico cifrado. Los subencargados tratan los datos con sus propias condiciones de
+          protección de datos, con garantías equivalentes a las de este acuerdo, y el encargado responde ante el responsable de lo
+          que hagan. El encargado avisará de cualquier cambio de subencargados para que el responsable pueda oponerse. Al buscar alimentos se consulta Open Food Facts
           y USDA solo con el código de barras, sin datos personales.
         </li>
         <li>
@@ -66,7 +70,7 @@ export default function ProcessorAgreementText() {
         </li>
         <li>
           <strong>Al terminar.</strong> El encargado deja de dar acceso al responsable a los datos de sus clientes. El responsable
-          puede pedir antes una copia. Los datos tratados solo por su cuenta se borran, y las copias de seguridad caducan en un
+          elige si se le devuelven (una copia en formato abierto) o se suprimen. Los datos tratados solo por su cuenta se borran, y las copias de seguridad caducan en un
           máximo de 30 días. El cliente conserva su propia cuenta y sus datos si sigue usando {APP_NAME}.
         </li>
         <li>

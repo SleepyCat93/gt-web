@@ -120,7 +120,7 @@ it('shows the agreement as a public page', () => {
   wger();
   renderAt('/acuerdo-encargado');
   expect(screen.getByRole('heading', { name: 'Acuerdo de encargado del tratamiento' })).toBeInTheDocument();
-  expect(screen.getByText(`Versión ${AGREEMENT_VERSION}, 5 de diciembre de 2026.`)).toBeInTheDocument();
+  expect(screen.getByText(`Versión ${AGREEMENT_VERSION}, 6 de diciembre de 2026.`)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Acuerdo de encargado' })).toHaveAttribute('href', '/acuerdo-encargado');
 });
 

@@ -16,12 +16,12 @@ export const HOLDER = {
 };
 
 /** Version of the texts below; it must match CONSENT_VERSION on the server. */
-export const TERMS_VERSION = '2026-12';
-export const TERMS_DATE = '1 de diciembre de 2026';
+export const TERMS_VERSION = '2026-12-06';
+export const TERMS_DATE = '6 de diciembre de 2026';
 
 /** Version of the data processing agreement; it must match PROCESSOR_AGREEMENT_VERSION on the server. */
 export const AGREEMENT_VERSION = '2026-12';
-export const AGREEMENT_DATE = '5 de diciembre de 2026';
+export const AGREEMENT_DATE = '6 de diciembre de 2026';
 
 /** The holder as a party to the agreement with the trainers. */
 export const agreementHolder = () => HOLDER.legalName || HOLDER.name;

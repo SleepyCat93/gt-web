@@ -20,7 +20,7 @@ function Privacy() {
         usan dentro del seguimiento que te ofrece. {APP_NAME} es la plataforma que usa para ese seguimiento; la gestiona{' '}
         {HOLDER.name}
         {HOLDER.id ? ` (${HOLDER.id})` : ''}, que actúa como encargado del tratamiento por cuenta de tu entrenador. Contacto de privacidad:{' '}
-        {HOLDER.email}.
+        {HOLDER.email}. El nombre y el correo de tu entrenador los tienes en Ajustes → Tus datos.
       </p>
       <p>
         <strong>Qué datos tratamos.</strong>
@@ -42,7 +42,11 @@ function Privacy() {
           Health Connect, solo si lo activas: la app lee (no escribe) tus pasos, peso, sueño y entrenamientos de los últimos 14
           días y los añade a tu cuenta.
         </li>
-        <li>Datos técnicos: registros de acceso del servidor (IP, fecha y página pedida), por seguridad, durante 30 días como máximo.</li>
+        <li>
+          Datos técnicos: registros de acceso del servidor (IP, fecha y página pedida) y de los intentos de entrar, por seguridad.
+          Los del servidor web tienen un espacio limitado y se sobrescriben solos al llenarlo (normalmente en pocos días) o al
+          actualizar el servidor; los intentos de entrar se borran a los 30 días.
+        </li>
       </ul>
       <p>
         <strong>Para qué.</strong> Solo para que tú y tu entrenador hagáis el seguimiento de tu alimentación y tu entrenamiento. No
@@ -66,9 +70,15 @@ function Privacy() {
         FoodData Central enviando solo el código, nunca datos tuyos.
       </p>
       <p>
+        <strong>Proveedores.</strong> Los correos de la app (como los códigos para entrar) se envían con Gmail, de Google, que ve tu
+        dirección y el mensaje; Google se acoge al Marco de Privacidad de Datos UE-EE. UU. La dirección pública del servidor la da
+        Tailscale, por la que todo va cifrado hasta el servidor sin que Tailscale pueda leerlo. Si activas los recordatorios, el
+        servicio de notificaciones de tu navegador o móvil (Google, Apple o Mozilla) recibe solo un aviso genérico cifrado.
+      </p>
+      <p>
         <strong>Cuánto tiempo.</strong> Mientras tengas cuenta. Si la borras, tus datos se eliminan al momento del servidor y de las
-        copias de seguridad cuando caduquen, en un máximo de 30 días. Las cuentas sin actividad durante 12 meses se borran tras
-        avisarte.
+        copias de seguridad cuando caduquen, en un máximo de 30 días. Si una cuenta lleva 12 meses sin actividad, podemos borrarla
+        avisándote antes.
       </p>
       <p>
         <strong>Tus derechos.</strong> Acceder, rectificar, borrar, oponerte, limitar el tratamiento y llevarte tus datos. Puedes
@@ -79,8 +89,9 @@ function Privacy() {
         <strong>Edad.</strong> {APP_NAME} es solo para mayores de 18 años.
       </p>
       <p>
-        <strong>Seguridad.</strong> Conexión cifrada, contraseñas cifradas, acceso de administración restringido y copias de
-        seguridad cifradas. Si hubiera una brecha que afecte a tus datos, te avisaremos como marca la ley.
+        <strong>Seguridad.</strong> Conexión cifrada, contraseñas cifradas y acceso de administración restringido. La base de
+        datos está en un disco cifrado y las copias de seguridad se guardan cifradas. Las fotos de progreso están en otro disco
+        del mismo servidor, sin cifrar por ahora, al que solo accede el titular. Si hubiera una brecha que afecte a tus datos, te avisaremos como marca la ley.
       </p>
       <p>
         <strong>Cambios.</strong> Si cambia esta política te lo diremos en la app y, si afecta al consentimiento, te lo pediremos de
