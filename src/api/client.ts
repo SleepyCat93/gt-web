@@ -1,7 +1,7 @@
 import { appHeaders, serverPath, serverUrl } from './server';
 import { AuthError, getAccess, refreshAccess } from './auth';
 import { getActingAs } from './acting';
-import { netFetch, TIMEOUT_MS, UPLOAD_TIMEOUT_MS } from './net';
+import { netFetch, TIMEOUT_MS, UPLOAD_TIMEOUT_MS, VIDEO_UPLOAD_TIMEOUT_MS } from './net';
 
 /** Requests that are always the trainer's own, never the client's. */
 const OWN_PATHS = ['/api/v2/trainer-client/', '/api/v2/consent/', '/api/v2/processor-agreement/', '/api/v2/account-delete/'];
@@ -37,7 +37,12 @@ async function tokenRejected(res: Response): Promise<boolean> {
 /** A request to wger with the user's token, retrying once after a token refresh. */
 async function send(path: string, init: RequestInit, own: boolean, json: boolean): Promise<Response> {
   const acting = own || OWN_PATHS.some((p) => path.startsWith(p)) ? null : getActingAs();
-  const ms = init.body instanceof FormData ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS;
+  const ms =
+    init.body instanceof FormData
+      ? init.body.has('video')
+        ? VIDEO_UPLOAD_TIMEOUT_MS
+        : UPLOAD_TIMEOUT_MS
+      : TIMEOUT_MS;
   const go = (token: string | null) =>
     netFetch(serverUrl(path), {
       ...init,

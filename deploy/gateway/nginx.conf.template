@@ -131,7 +131,8 @@ server {
     access_log /dev/stdout gt_json;
     resolver 127.0.0.11 valid=10s ipv6=off;
 
-    # 1 MB is plenty for JSON; photos get 25 MB in their own location.
+    # 1 MB is plenty for JSON; photos get 25 MB and new exercises (video) 105 MB
+    # in their own locations.
     client_max_body_size 1m;
     limit_conn gt_conn 40;
 
@@ -240,6 +241,14 @@ server {
         if ($gt_key_refuse) { return 404; }
         if ($gt_no_token) { return 401; }
         client_max_body_size 25m;
+        limit_req zone=gt_api burst=60 nodelay;
+        proxy_pass $wger_app;
+    }
+    # A trainer's own exercise can carry a video of up to 100 MB (plus the form).
+    location = /api/v2/my-exercise/new/ {
+        if ($gt_key_refuse) { return 404; }
+        if ($gt_no_token) { return 401; }
+        client_max_body_size 105m;
         limit_req zone=gt_api burst=60 nodelay;
         proxy_pass $wger_app;
     }

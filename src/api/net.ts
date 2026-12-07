@@ -10,6 +10,8 @@ export class OfflineError extends Error {
 export const TIMEOUT_MS = 15_000;
 /** Uploads (photos, files) get longer: the body itself can take a while on mobile data. */
 export const UPLOAD_TIMEOUT_MS = 60_000;
+/** A video of up to 100 MB on a slow uplink: up to ten minutes. */
+export const VIDEO_UPLOAD_TIMEOUT_MS = 600_000;
 
 /**
  * fetch that gives up when the server has not answered within `ms`, and turns
