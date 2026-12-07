@@ -8,7 +8,7 @@ import { loadSession } from './api/auth';
 import './styles.css';
 import { listenBackButton } from './lib/backButton';
 import { listenErrors, logError } from './lib/errorLog';
-import { registerServiceWorker } from './lib/pwa';
+import { listenInstallPrompt, registerServiceWorker } from './lib/pwa';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: retryUnlessOffline, staleTime: 30_000 } },
@@ -20,6 +20,7 @@ const queryClient = new QueryClient({
 listenBackButton();
 listenErrors();
 registerServiceWorker();
+listenInstallPrompt();
 
 // The app reads the session token from the Android Keystore before the first
 // screen, so it knows whether to show the login.
