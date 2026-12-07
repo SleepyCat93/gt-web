@@ -9,7 +9,7 @@ ARG GIT_COMMIT=""
 ENV GIT_COMMIT=${GIT_COMMIT}
 RUN npm run build
 
-FROM nginx:1.28-alpine
+FROM nginx:1.30-alpine
 # nginx's image fills ${VARS} in /etc/nginx/templates/*.template at start-up.
 COPY deploy/nginx.conf /etc/nginx/templates/default.conf.template
 COPY deploy/security-headers.conf /etc/nginx/snippets/security-headers.conf
