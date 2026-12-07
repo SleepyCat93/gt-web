@@ -1,4 +1,4 @@
-import { api, ApiError, type Page } from './client';
+import { api, apiForm, ApiError, type Page } from './client';
 import { CATEGORY_ES } from './training';
 
 /** How an exercise got into someone's library. */
@@ -78,6 +78,66 @@ export function getExerciseShares(id: number): Promise<ExerciseShares> {
 
 export function setExerciseShares(id: number, clients: number[]): Promise<ExerciseShares> {
   return api<ExerciseShares>(`/api/v2/my-exercise/${id}/share/`, { method: 'POST', body: JSON.stringify({ clients }) });
+}
+
+export interface NewExercise {
+  name: string;
+  description: string;
+  category: number;
+  muscles: number[];
+  muscles_secondary: number[];
+  equipment: number[];
+  image?: Blob | null;
+  video?: File | null;
+}
+
+/**
+ * A trainer's own exercise: only they, the clients they share it with and
+ * the trainers the administrator gives it to find it.
+ */
+export function createExercise(x: NewExercise): Promise<MyExercise> {
+  const form = new FormData();
+  form.append('name', x.name.trim());
+  form.append('description', x.description.trim());
+  form.append('language', 'es');
+  form.append('category', String(x.category));
+  for (const m of x.muscles) form.append('muscles', String(m));
+  for (const m of x.muscles_secondary) form.append('muscles_secondary', String(m));
+  for (const e of x.equipment) form.append('equipment', String(e));
+  if (x.image) form.append('image', x.image, 'foto.jpg');
+  if (x.video) form.append('video', x.video, x.video.name);
+  return apiForm<MyExercise>('/api/v2/my-exercise/new/', form);
+}
+
+export interface Option {
+  id: number;
+  name: string;
+  name_en?: string;
+}
+
+/** Muscles and equipment to choose from, named in Spanish, alphabetically. */
+export async function listMuscles(): Promise<Option[]> {
+  const page = await api<Page<Option>>('/api/v2/muscle/?limit=100');
+  return page.results.sort((a, b) => muscleName(a).localeCompare(muscleName(b), 'es'));
+}
+
+export async function listEquipment(): Promise<Option[]> {
+  const page = await api<Page<Option>>('/api/v2/equipment/?limit=100');
+  return page.results.sort((a, b) => equipmentName(a).localeCompare(equipmentName(b), 'es'));
+}
+
+export interface TrainerShares {
+  trainers: { id: number; name: string }[];
+  shared: number[];
+}
+
+/** The server administrator giving an exercise to other trainers. */
+export function getTrainerShares(id: number): Promise<TrainerShares> {
+  return api<TrainerShares>(`/api/v2/my-exercise/${id}/share-trainers/`, {}, true);
+}
+
+export function setTrainerShares(id: number, trainers: number[]): Promise<TrainerShares> {
+  return api<TrainerShares>(`/api/v2/my-exercise/${id}/share-trainers/`, { method: 'POST', body: JSON.stringify({ trainers }) }, true);
 }
 
 export interface AssignResult {

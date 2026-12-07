@@ -17,7 +17,9 @@ import {
 import { searchExercises } from '../api/training';
 import { spanishLanguageId } from '../api/language';
 import ShareWithClients from './ShareWithClients';
-import { keys, useActingAs, useMyClients } from '../hooks';
+import ShareWithTrainers from './ShareWithTrainers';
+import NewExercise from './NewExercise';
+import { keys, useActingAs, useGymMembers, useMyClients } from '../hooks';
 
 type Show = ExerciseOrigin | '' | 'shared';
 
@@ -65,12 +67,14 @@ function Row({
   es,
   onRemove,
   onShare,
+  onShareTrainers,
   busy,
 }: {
   item: MyExercise;
   es: number | undefined;
   onRemove: () => void;
   onShare?: () => void;
+  onShareTrainers?: () => void;
   busy: boolean;
 }) {
   const ex = item.exercise_info;
@@ -123,6 +127,18 @@ function Row({
                   }}
                 >
                   Compartir con clientes…
+                </button>
+              )}
+              {onShareTrainers && (
+                <button
+                  role="menuitem"
+                  className="ghost small"
+                  onClick={() => {
+                    setOpen(false);
+                    onShareTrainers();
+                  }}
+                >
+                  Compartir con entrenadores…
                 </button>
               )}
               <button
@@ -221,11 +237,17 @@ export default function MyExercises() {
   const [size, setSize] = useState(PAGE_SIZES[1]);
   const [pageNo, setPageNo] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [toTrainers, setToTrainers] = useState<MyExercise | null>(null);
   const term = useDebounced(search);
   const [sharing, setSharing] = useState<MyExercise | null>(null);
   const myClients = useMyClients();
   const acting = useActingAs();
   const clients = !acting && myClients.data?.length ? myClients.data : null;
+  const members = useGymMembers();
+  // Trainers and gym managers create their own exercises; clients do not.
+  const canCreate = !acting && (myClients.data != null || members.data != null);
+  const isManager = !acting && members.data != null;
 
   useEffect(() => setPageNo(0), [term, origin, category, size]);
 
@@ -281,13 +303,50 @@ export default function MyExercises() {
           ))}
         </select>
         {!acting && (
-          <button className="small" onClick={() => setAdding(!adding)} aria-expanded={adding}>
+          <button
+            className="small"
+            onClick={() => {
+              setAdding(!adding);
+              setCreating(false);
+            }}
+            aria-expanded={adding}
+          >
             + Añadir
+          </button>
+        )}
+        {canCreate && (
+          <button
+            className="small"
+            onClick={() => {
+              setCreating(!creating);
+              setAdding(false);
+            }}
+            aria-expanded={creating}
+          >
+            + Crear ejercicio
           </button>
         )}
       </div>
 
       {adding && <AddFromCatalogue onDone={() => setAdding(false)} />}
+      {creating && (
+        <NewExercise
+          onDone={() => {
+            setCreating(false);
+            setOrigin('');
+            setSearch('');
+            setCategory(null);
+          }}
+        />
+      )}
+      {toTrainers && (
+        <ShareWithTrainers
+          key={toTrainers.id}
+          id={toTrainers.id}
+          name={exerciseName(toTrainers.exercise_info, es)}
+          onClose={() => setToTrainers(null)}
+        />
+      )}
 
       {sharing && clients && (
         <ShareWithClients
@@ -308,7 +367,9 @@ export default function MyExercises() {
         <p className="muted">
           {filtered
             ? 'Ningún ejercicio coincide con la búsqueda.'
-            : 'Tu biblioteca está vacía. Los ejercicios que uses en tus rutinas o añadas del catálogo aparecerán aquí.'}
+            : canCreate
+              ? 'Tu biblioteca está vacía. Los ejercicios que crees, uses en tus rutinas o añadas del catálogo aparecerán aquí.'
+              : 'Tu biblioteca está vacía. Los ejercicios que uses en tus rutinas o añadas del catálogo aparecerán aquí.'}
         </p>
       )}
 
@@ -334,6 +395,7 @@ export default function MyExercises() {
                 busy={remove.isPending}
                 onRemove={() => remove.mutate(x.id)}
                 onShare={clients ? () => setSharing(x) : undefined}
+                onShareTrainers={isManager ? () => setToTrainers(x) : undefined}
               />
             ))}
           </tbody>
