@@ -1,27 +1,27 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { AuthError, CodeRequiredError, login } from '../api/auth';
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { AuthError, CodeRequiredError, login } from "../api/auth";
 import {
   confirmPasswordInBackground,
   loginWithPasskey,
   PasskeyCancelled,
   passkeyAutofillAvailable,
   passkeysOnServer,
-} from '../api/passkeys';
-import { hasPasskeyHere, passkeyOfferDue } from '../lib/passkeyHints';
-import { Wordmark } from '../components/Logo';
-import InstallHint from '../components/InstallHint';
+} from "../api/passkeys";
+import { hasPasskeyHere, passkeyOfferDue } from "../lib/passkeyHints";
+import { Wordmark } from "../components/Logo";
+import InstallHint from "../components/InstallHint";
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [user, setUser] = useState('');
-  const [password, setPassword] = useState('');
+  const [user, setUser] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Trainers: after the password, the code sent to their email.
   const [askCode, setAskCode] = useState(false);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [passkeys, setPasskeys] = useState(false);
   // This browser has a passkey: the passkey button comes first, the password form folds away.
@@ -51,8 +51,13 @@ export default function LoginPage() {
       loginWithPasskey({ autofill: true, signal: ctrl.signal })
         .then(() => live && navigateRef.current())
         .catch((err: unknown) => {
-          if (!live || ctrl.signal.aborted || err instanceof PasskeyCancelled) return;
-          setError(err instanceof Error && err.message ? err.message : 'No hay conexión con el servidor.');
+          if (!live || ctrl.signal.aborted || err instanceof PasskeyCancelled)
+            return;
+          setError(
+            err instanceof Error && err.message
+              ? err.message
+              : "No hay conexión con el servidor.",
+          );
         });
     });
     return () => {
@@ -67,7 +72,7 @@ export default function LoginPage() {
   }
 
   function goOn() {
-    const from = (location.state as { from?: string } | null)?.from ?? '/';
+    const from = (location.state as { from?: string } | null)?.from ?? "/";
     navigate(from, { replace: true });
   }
 
@@ -81,7 +86,11 @@ export default function LoginPage() {
       goOn();
     } catch (err) {
       if (!(err instanceof PasskeyCancelled)) {
-        setError(err instanceof Error && err.message ? err.message : 'No hay conexión con el servidor.');
+        setError(
+          err instanceof Error && err.message
+            ? err.message
+            : "No hay conexión con el servidor.",
+        );
         // The error shows in the password form: unfold it.
         setShowPassword(true);
       }
@@ -105,12 +114,16 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof CodeRequiredError) {
         setAskCode(true);
-        setCode('');
+        setCode("");
         setNotice(err.message);
         return;
       }
       // A failed fetch (no network, server down) is a TypeError, not an AuthError.
-      setError(err instanceof AuthError ? err.message : 'No hay conexión con el servidor.');
+      setError(
+        err instanceof AuthError
+          ? err.message
+          : "No hay conexión con el servidor.",
+      );
     } finally {
       setBusy(false);
     }
@@ -122,7 +135,10 @@ export default function LoginPage() {
         <Wordmark size={56} />
       </h1>
       <p className="muted login-tagline">Tu seguimiento, con tu entrenador.</p>
-      <InstallHint />
+      {/* Fixed sheet; inside the card only so it shares the login screen. */}
+      <div className="install-host">
+        <InstallHint />
+      </div>
       {(location.state as { notice?: string } | null)?.notice && (
         <p className="muted" role="status">
           {(location.state as { notice: string }).notice}
@@ -135,11 +151,20 @@ export default function LoginPage() {
       )}
       {passkeys && passkeyFirst && !askCode && (
         <>
-          <button type="button" className="login-passkey-first" disabled={busy} onClick={onPasskey}>
+          <button
+            type="button"
+            className="login-passkey-first"
+            disabled={busy}
+            onClick={onPasskey}
+          >
             Entrar con huella o cara
           </button>
           {!showPassword && (
-            <button type="button" className="ghost small login-or" onClick={() => setShowPassword(true)}>
+            <button
+              type="button"
+              className="ghost small login-or"
+              onClick={() => setShowPassword(true)}
+            >
               Entrar con contraseña
             </button>
           )}
@@ -152,7 +177,7 @@ export default function LoginPage() {
             <input
               value={user}
               onChange={(e) => setUser(e.target.value)}
-              autoComplete={passkeys ? 'username webauthn' : 'username'}
+              autoComplete={passkeys ? "username webauthn" : "username"}
               required
             />
           </label>
@@ -171,7 +196,9 @@ export default function LoginPage() {
               Código del correo
               <input
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(e) =>
+                  setCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="[0-9]{6}"
@@ -191,7 +218,7 @@ export default function LoginPage() {
             </p>
           )}
           <button type="submit" disabled={busy}>
-            {busy ? 'Entrando…' : 'Entrar'}
+            {busy ? "Entrando…" : "Entrar"}
           </button>
           {askCode && (
             <button
@@ -200,7 +227,7 @@ export default function LoginPage() {
               disabled={busy}
               onClick={() => {
                 setAskCode(false);
-                setCode('');
+                setCode("");
                 setNotice(null);
               }}
             >
@@ -212,7 +239,12 @@ export default function LoginPage() {
       {passkeys && !passkeyFirst && !askCode && (
         <>
           <p className="muted small login-or">o</p>
-          <button type="button" className="ghost" disabled={busy} onClick={onPasskey}>
+          <button
+            type="button"
+            className="ghost"
+            disabled={busy}
+            onClick={onPasskey}
+          >
             Entrar con huella o cara
           </button>
         </>
