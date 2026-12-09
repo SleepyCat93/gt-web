@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
-    "app:sync": "tsc -b && vite build && cap sync android"
+    "app:sync": "tsc -b && vite build && cap sync android",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor/android": "8.6.2",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.2",
+    "@playwright/test": "1.63.0",
     "@testing-library/jest-dom": "6.5.0",
     "@testing-library/react": "16.0.1",
     "@testing-library/user-event": "14.5.2",

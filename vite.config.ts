@@ -46,6 +46,8 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: ['./src/test-setup.ts'],
+      // e2e/ runs in a real browser with Playwright (npm run e2e)
+      include: ['src/**/*.test.{ts,tsx}'],
     },
   };
 });

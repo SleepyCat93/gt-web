@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import Loading from './Loading';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCycleSettings } from '../api/cycle';
 import { getProfile } from '../api/profile';
@@ -64,12 +65,14 @@ export function currentSection(sections: Section[], path: string): Section | und
  * left with who is signed in, every section, and «Ajustes» at the bottom.
  */
 export default function Layout() {
-  const [open, setOpen] = useState(false);
   const location = useLocation();
+  // The menu is open on the page where ☰ was pressed: going anywhere else
+  // closes it, even while the new page is still downloading.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === location.pathname;
   const menuButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    setOpen(false);
     // A new section opens at the top, not at the scroll of the previous one.
     window.scrollTo(0, 0);
   }, [location.pathname]);
@@ -112,7 +115,7 @@ export default function Layout() {
   const email = acting ? 'Trabajando como este cliente' : (profile.data?.email ?? '');
 
   function close() {
-    setOpen(false);
+    setOpenAt(null);
     menuButton.current?.focus();
   }
 
@@ -141,7 +144,7 @@ export default function Layout() {
           aria-label="Abrir menú"
           aria-expanded={open}
           aria-controls="drawer"
-          onClick={() => setOpen(true)}
+          onClick={() => setOpenAt(location.pathname)}
         >
           <Icon name="menu" size={22} />
         </button>
@@ -180,7 +183,10 @@ export default function Layout() {
       <InstallHint />
       <PasskeyOffer />
       <WorkoutBanner owner={acting?.id ?? null} />
-      <Outlet />
+      {/* A page still downloading keeps the menu on screen. */}
+      <Suspense fallback={<Loading />}>
+        <Outlet />
+      </Suspense>
       <MedicationReminders />
       <HealthAutoSync />
     </>

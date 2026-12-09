@@ -19,6 +19,7 @@ cp .env.example .env      # WGER_URL = dirección de tu wger
 npm install
 npm run dev               # http://localhost:5173, con /api y /allauth hacia wger
 npm test                  # vitest
+npm run e2e               # Playwright: la app compilada en Chrome (móvil y escritorio), con un wger simulado
 npm run build             # comprueba tipos y genera dist/
 ```
 
