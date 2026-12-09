@@ -184,6 +184,16 @@ server {
         proxy_pass $wger_app;
     }
 
+    # Signing out: the app deletes its session, so the refresh tokens of that
+    # sign-in stop working on the server too. Only DELETE, with the token.
+    location = /allauth/app/v1/auth/session {
+        if ($gt_key_refuse) { return 404; }
+        if ($gt_no_token) { return 401; }
+        limit_except DELETE OPTIONS { deny all; }
+        limit_req zone=gt_api burst=20 nodelay;
+        proxy_pass $wger_app;
+    }
+
     # allauth's public settings: the web app shows the passkey button only
     # where this answers (here, once the passkey routes below are open).
     location = /allauth/app/v1/config {

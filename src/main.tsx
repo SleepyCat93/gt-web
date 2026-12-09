@@ -2,7 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import App from './App';
+import App, { prefetchPages } from './App';
 import { retryUnlessOffline } from './api/net';
 import { loadSession } from './api/auth';
 import './styles.css';
@@ -24,7 +24,7 @@ listenInstallPrompt();
 
 // The app reads the session token from the Android Keystore before the first
 // screen, so it knows whether to show the login.
-void loadSession().finally(() =>
+void loadSession().finally(() => {
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
@@ -33,5 +33,8 @@ void loadSession().finally(() =>
         </BrowserRouter>
       </QueryClientProvider>
     </React.StrictMode>,
-  ),
-);
+  );
+  // Once the first screen is up, fetch the other pages while idle.
+  const later = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 2000));
+  later(() => prefetchPages());
+});

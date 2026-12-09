@@ -177,7 +177,7 @@ export function subscribeSession(listener: () => void): () => void {
 // Another tab signing out removes the refresh token: follow it.
 if (typeof window !== 'undefined')
   window.addEventListener('storage', (e) => {
-    if (e.key === REFRESH_KEY && !e.newValue && accessToken !== null) logout();
+    if (e.key === REFRESH_KEY && !e.newValue && accessToken !== null) logout({ revoke: false });
   });
 
 /**
@@ -186,7 +186,46 @@ if (typeof window !== 'undefined')
  */
 const PER_ACCOUNT_KEYS = ['gt.healthConnect'];
 
-export function logout() {
+/**
+ * End the session on the server too (allauth deletes it, so every refresh
+ * token of this sign-in stops working at once): a token copied from this
+ * device is useless after «Cerrar sesión». Best effort, in the background:
+ * without network the local sign-out still happens.
+ */
+function revokeOnServer(access: string | null, refresh: string | null): void {
+  if (!access && !refresh) return;
+  void (async () => {
+    try {
+      let token = access;
+      if (!token && refresh) {
+        const res = await netFetch(serverUrl('/allauth/app/v1/tokens/refresh'), {
+          method: 'POST',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'application/json', ...appHeaders() },
+          body: JSON.stringify({ refresh_token: refresh }),
+        });
+        if (!res.ok) return;
+        token = pickTokens(await res.json()).access_token ?? null;
+      }
+      if (!token) return;
+      await netFetch(serverUrl('/allauth/app/v1/auth/session'), {
+        method: 'DELETE',
+        credentials: 'omit',
+        keepalive: true,
+        headers: { Authorization: `Bearer ${token}`, ...appHeaders() },
+      });
+    } catch {
+      // No network or server down: the tokens still expire on their own.
+    }
+  })();
+}
+
+/**
+ * Sign out on this device and, unless the server already ended the session
+ * (`revoke: false`), on the server.
+ */
+export function logout({ revoke = true }: { revoke?: boolean } = {}) {
+  if (revoke) revokeOnServer(accessToken, readRefresh());
   accessToken = null;
   writeRefresh(null);
   try {
@@ -218,7 +257,7 @@ export function refreshAccess(): Promise<string | null> {
   const refresh = readRefresh();
   if (!refresh) {
     // Signed out elsewhere (another tab, cleared site data): end it here too.
-    if (accessToken !== null || sessionListeners.size) logout();
+    if (accessToken !== null || sessionListeners.size) logout({ revoke: false });
     return Promise.resolve(null);
   }
   refreshing = (async () => {
@@ -235,7 +274,7 @@ export function refreshAccess(): Promise<string | null> {
         // (429) or a proxy page is a server that cannot answer right now:
         // keep the token and try again later, as with no network.
         if (refreshRefused(res.status)) {
-          logout();
+          logout({ revoke: false });
           return null;
         }
         throw new OfflineError();

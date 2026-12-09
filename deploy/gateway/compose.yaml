@@ -1,9 +1,16 @@
 # Public gateway of the pilot (see nginx.conf.template). On luigi it lives in
 # /opt/docker/gt-public-dev with this file, the template and a .env (600) with
 # GT_APP_KEY (and the switches GT_PUBLIC_WEB, GT_GEO_FILTER). Funnel publishes 127.0.0.1:3206 on https://luigi.tailddf2b1.ts.net:10000
+#
+# Network: the gateway is the only container Internet reaches, so it joins a
+# network of its own with just the three it forwards to (web, nginx, gtweb),
+# never wger's default network, where Postgres and Redis are. Once, on luigi:
+#   docker network create gtgateway
+# and in wger's compose (web, nginx) and gt-web's (gtweb) add the network:
+#   networks: [default, gtgateway]   +   networks: {gtgateway: {external: true}}
 name: gtpublicdev
 services:
-  gateway:  # never "web" or "nginx": it joins wger's network, where those names exist
+  gateway:  # never "web" or "nginx": those names exist on the network it joins
     image: nginx:1.30-alpine
     restart: unless-stopped
     environment:
@@ -18,16 +25,37 @@ services:
       - ./web-headers.conf:/etc/nginx/web-headers.conf:ro
       - ./geo:/etc/nginx/geo:ro
       - ./deny:/etc/nginx/deny:ro
+    # Hardening: nothing in the image can be changed, no privilege escalation,
+    # and only the capabilities nginx's master needs to bind port 80 and hand
+    # the work to its unprivileged workers. The start-up script writes the
+    # filled-in template to conf.d, so that one is a tmpfs too.
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+      - /etc/nginx/conf.d
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+    mem_limit: 256m
+    pids_limit: 200
     ports:
       - "127.0.0.1:3206:80"
     networks:
-      - wgerdev
+      - gtgateway
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "5"
 networks:
-  wgerdev:
-    name: wgerdev_default
+  gtgateway:
+    name: ${GT_GATEWAY_NETWORK:-gtgateway}
     external: true
