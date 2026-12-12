@@ -6,6 +6,7 @@ import DiaryPage from './pages/DiaryPage';
 // The legal pages are public (Google Play reads them): no extra download.
 import LegalPage from './pages/LegalPage';
 import Layout from './components/Layout';
+import { AppLockGate } from './components/AppLock';
 import Footer from './components/Footer';
 import ConsentGate from './components/ConsentGate';
 import AgreementGate from './components/AgreementGate';
@@ -111,13 +112,15 @@ export default function App() {
               <Route
                 element={
                   <RequireSession>
-                    <ConsentGate>
-                      <AgreementGate>
-                        <WelcomeGate>
-                          <Layout />
-                        </WelcomeGate>
-                      </AgreementGate>
-                    </ConsentGate>
+                    <AppLockGate>
+                      <ConsentGate>
+                        <AgreementGate>
+                          <WelcomeGate>
+                            <Layout />
+                          </WelcomeGate>
+                        </AgreementGate>
+                      </ConsentGate>
+                    </AppLockGate>
                   </RequireSession>
                 }
               >

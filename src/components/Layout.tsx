@@ -16,6 +16,7 @@ import { Wordmark } from './Logo';
 import Icon, { type IconName } from './Icon';
 import InstallHint from './InstallHint';
 import PasskeyOffer from './PasskeyOffer';
+import { AppLockOffer } from './AppLock';
 
 export const SECTIONS: Section[] = [
   { to: '/', label: 'Diario', icon: 'diary' },
@@ -182,6 +183,7 @@ export default function Layout() {
       </aside>
       <InstallHint />
       <PasskeyOffer />
+      {!acting && <AppLockOffer />}
       <WorkoutBanner owner={acting?.id ?? null} />
       {/* A page still downloading keeps the menu on screen. */}
       <Suspense fallback={<Loading />}>
