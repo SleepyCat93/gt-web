@@ -153,6 +153,8 @@ function renderAt(path: string) {
 beforeEach(() => {
   logout();
   localStorage.clear();
+  // These tests follow the one-set-at-a-time view; the table has its own file.
+  localStorage.setItem('gt.workoutView', 'guiado');
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -164,7 +166,7 @@ it('guides a workout set by set, with rest and a summary', async () => {
   await login('cliente1', '123456');
   const user = userEvent.setup();
   renderAt('/ejercicios');
-  await user.click(await screen.findByRole('link', { name: '▶ Empezar entreno guiado' }));
+  await user.click(await screen.findByRole('link', { name: '▶ Empezar entreno' }));
 
   const panel = await screen.findByRole('region', { name: 'Serie actual' });
   expect(await within(panel).findByRole('heading', { name: 'Press de Banca' })).toBeInTheDocument();
@@ -233,7 +235,7 @@ it('picks up a workout already started today', async () => {
   wger(logs);
   await login('cliente1', '123456');
   renderAt('/ejercicios');
-  const start = await screen.findByRole('link', { name: '▶ Abrir el entreno guiado' });
+  const start = await screen.findByRole('link', { name: '▶ Abrir el entreno' });
   expect(start).toHaveAttribute('href', '/ejercicios/entreno?rutina=86');
   const user = userEvent.setup();
   await user.click(start);
@@ -307,7 +309,7 @@ it('offers to go back to a workout left half done from any section', async () =>
   const user = userEvent.setup();
   renderAt('/ejercicios/entreno');
   await screen.findByRole('region', { name: 'Serie actual' });
-  await user.click(screen.getByRole('link', { name: 'Salir del entreno guiado' }));
+  await user.click(screen.getByRole('link', { name: 'Salir del entreno' }));
   await user.click((await screen.findAllByRole('link', { name: 'Check-In' }))[0]);
   const back = await screen.findByRole('link', { name: '▶ Seguir entrenando' });
   expect(back).toHaveAttribute('href', '/ejercicios/entreno?rutina=86');
@@ -328,7 +330,7 @@ it('does another routine day on a rest day', async () => {
     expect(await screen.findByRole('heading', { name: 'Descanso' })).toBeInTheDocument();
     const pick = screen.getByRole('group', { name: 'Entrenar otro día' });
     await user.selectOptions(within(pick).getByLabelText('Día de la rutina'), 'Torso');
-    await user.click(within(pick).getByRole('link', { name: '▶ Empezar entreno guiado' }));
+    await user.click(within(pick).getByRole('link', { name: '▶ Empezar entreno' }));
     const panel = await screen.findByRole('region', { name: 'Serie actual' });
     expect(await within(panel).findByRole('heading', { name: 'Press de Banca' })).toBeInTheDocument();
     expect(screen.getByText('Torso')).toBeInTheDocument();
@@ -339,8 +341,8 @@ it('does another routine day on a rest day', async () => {
     expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')!.body).toMatchObject({ iteration: 1, slot_entry: 543 });
     expect(JSON.parse(localStorage.getItem('gt.workout')!)).toMatchObject({ dayId: 1 });
     // Leaving and coming back opens the same day.
-    await user.click(screen.getByRole('link', { name: 'Salir del entreno guiado' }));
-    await user.click(await screen.findByRole('link', { name: '▶ Seguir con el entreno guiado' }));
+    await user.click(screen.getByRole('link', { name: 'Salir del entreno' }));
+    await user.click(await screen.findByRole('link', { name: '▶ Seguir con el entreno' }));
     expect(await screen.findByText('1 de 1 series')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Guardar y terminar' }));
     // Back in Ejercicios the day shows as Torso, done instead of the rest.

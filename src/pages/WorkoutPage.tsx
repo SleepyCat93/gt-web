@@ -10,9 +10,11 @@ import {
   getDayWorkoutLogs,
   getRoutineDays,
   listRoutines,
+  heaviestSets,
   logSet,
   recentSessions,
   startSession,
+  updateWorkoutLog,
   type Impression,
   type WorkoutLog,
 } from '../api/training';
@@ -41,18 +43,33 @@ import {
   plannedWeight,
   logWeight,
   totals,
+  SET_TYPES,
   type ActiveWorkout,
   type Step,
 } from '../lib/workout';
+import {
+  addExercise,
+  addSet,
+  applyEdits,
+  blocksOf,
+  editsText,
+  moveBlock,
+  removeAddedSet,
+  removeExercise,
+  savedWeightStep,
+  swapExercise,
+  weightStep,
+  type WorkoutEdits,
+} from '../lib/workoutEdits';
+import { recordOf, recordText } from '../lib/records';
+import ExerciseCard, { type Row, type SetInput } from '../components/workout/ExerciseCard';
+import { ExerciseActions, ExerciseChooser, ExerciseHistorySheet, ExerciseInfoSheet } from '../components/workout/ExerciseSheets';
 import Loading from '../components/Loading';
 import DoneSets from '../components/DoneSets';
 import { RestAlertsAsk } from '../components/LockedAlerts';
 import { setsLeftText } from '../lib/setsLeft';
 import { playRestSound, unlockRestSound, useRestSound } from '../lib/restSound';
 import { cancelRestEnd, scheduleRestEnd, type RestAlarm } from '../api/restAlarm';
-
-/** One tap on − or +: the smallest usual plate pair. */
-const WEIGHT_STEP: Record<WeightUnit, number> = { kg: 2.5, lb: 5 };
 
 /** The current time, ticking every second while mounted. */
 function useNow(): number {
@@ -126,14 +143,25 @@ function Stepper({
 }
 
 /** Weight in the unit chosen, with a switch between kg and lb that converts what is typed. */
-function WeightStepper({ value, onChange, unit }: { value: string; onChange: (v: string) => void; unit: WeightUnit }) {
+function WeightStepper({
+  value,
+  onChange,
+  unit,
+  step,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  unit: WeightUnit;
+  /** One tap on − or +, from the exercise's equipment. */
+  step: number;
+}) {
   const other: WeightUnit = unit === 'kg' ? 'lb' : 'kg';
   return (
     <Stepper
       label={unit === 'kg' ? 'Kg' : 'Lb'}
       value={value}
       onChange={onChange}
-      step={WEIGHT_STEP[unit]}
+      step={step}
       placeholder="sin peso"
       extra={
         <button
@@ -206,24 +234,32 @@ function SetPanel({
   step,
   name,
   category,
+  image,
   doneToday,
   previous,
   saving,
   unit,
+  weightStep,
   onDone,
   onSkip,
+  onInfo,
+  onActions,
   onDelete,
   onUpdated,
 }: {
   step: Step;
   name: string;
   category: string | null;
+  image: string | null;
   doneToday: WorkoutLog[];
   previous: WorkoutLog[];
   saving: boolean;
   unit: WeightUnit;
+  weightStep: number;
   onDone: (reps: number, kg: number | null, timed: boolean, notes: string) => void;
   onSkip: () => void;
+  onInfo: () => void;
+  onActions: () => void;
   onDelete: (id: string) => void;
   onUpdated: (log: WorkoutLog) => void;
 }) {
@@ -260,15 +296,27 @@ function SetPanel({
 
   return (
     <section className="card now" aria-label="Serie actual">
-      <p className="muted small now-kicker">
-        {category ?? 'Ejercicio'}
-        {step.superset && ' · Superserie'}
-        {timed && ' · Por tiempo'}
-      </p>
-      <h2 className="now-title">{name}</h2>
+      <div className="now-head">
+        <button type="button" className="wk-thumb" onClick={onInfo} aria-label={`Cómo se hace: ${name}`}>
+          {image ? <img src={image} alt="" loading="lazy" /> : <span aria-hidden="true">?</span>}
+        </button>
+        <div className="grow">
+          <p className="muted small now-kicker">
+            {category ?? 'Ejercicio'}
+            {step.superset && ' · Superserie'}
+            {timed && ' · Por tiempo'}
+            {step.original && ' · Cambiado hoy'}
+          </p>
+          <h2 className="now-title">{name}</h2>
+        </div>
+        <button type="button" className="iconbtn" aria-label={`Opciones de ${name}`} onClick={onActions}>
+          ⋯
+        </button>
+      </div>
       {/* The set's label (warm-up, back-off…) shares the line, so the buttons below never move */}
       <p className="now-set">
         Serie {step.setNo} de {step.setsOfExercise}
+        {step.type !== 'normal' && !step.set.comment && <span className="pill gap">{SET_TYPES[step.type].label}</span>}
         {step.set.comment && <span className="pill gap">{step.set.comment}</span>}
       </p>
       {target && <p className="now-target">Objetivo: {target}</p>}
@@ -276,7 +324,7 @@ function SetPanel({
       <form onSubmit={submit}>
         {timed && <Stopwatch target={plannedSeconds(step.set)} onStop={(sec) => setReps(String(sec))} />}
         <div className={withWeight ? 'steppers' : 'steppers one'}>
-          {withWeight && <WeightStepper value={kg} onChange={setKg} unit={unit} />}
+          {withWeight && <WeightStepper value={kg} onChange={setKg} unit={unit} step={weightStep} />}
           <Stepper label={timed ? 'Segundos' : 'Repeticiones'} value={reps} onChange={setReps} step={timed ? 5 : 1} />
         </div>
         {(!withWeight || !withNotes) && (
@@ -379,9 +427,29 @@ const IMPRESSIONS: { value: Impression; label: string }[] = [
   { value: '3', label: '💪 Bien' },
 ];
 
+type View = 'lista' | 'guiado';
+const VIEW_KEY = 'gt.workoutView';
+function loadView(): View {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'guiado' ? 'guiado' : 'lista';
+  } catch {
+    return 'lista';
+  }
+}
+
+/** Which panel is open over the workout. */
+type Open =
+  | { kind: 'info'; exercise: number }
+  | { kind: 'history'; exercise: number }
+  | { kind: 'actions'; exercise: number }
+  | { kind: 'swap'; exercise: number }
+  | { kind: 'add' }
+  | null;
+
 /**
- * Guided workout: one set at a time in the gym order, the rest timer between
- * sets, and a summary at the end. Today only; other days use the plain list.
+ * Today's workout: every set of every exercise in a table (or one set at a
+ * time, in the gym order), the rest timer between sets, and a summary at the
+ * end. Exercises can be swapped, added, taken off or moved for today only.
  */
 export default function WorkoutPage() {
   const qc = useQueryClient();
@@ -394,6 +462,17 @@ export default function WorkoutPage() {
   const unit = useWeightUnit();
   const sound = useRestSound();
   useWakeLock();
+  const [view, setViewState] = useState<View>(loadView);
+  const setView = (v: View) => {
+    setViewState(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      // Private mode: the choice lasts until reload.
+    }
+  };
+  const [open, setOpen] = useState<Open>(null);
+  const [stepsVersion, setStepsVersion] = useState(0);
 
   const routines = useQuery({ queryKey: ['routines'], queryFn: listRoutines });
   const routine =
@@ -420,17 +499,8 @@ export default function WorkoutPage() {
   const chosenDay = askedDay ?? (routine ? loadWorkout(owner, routine.id, today)?.dayId ?? null : null);
   const planned = days.data?.find((d) => d.date === today);
   const entry = days.data && chosenDay ? entryFor(days.data, chosenDay, today) : planned;
-  const steps = entry?.day && !entry.day.is_rest ? stepsOf(entry) : [];
+  const plan = entry?.day && !entry.day.is_rest ? stepsOf(entry) : [];
   const logs = dayLogs.data ?? [];
-  const done = matchLogs(steps, logs);
-  const names = useExercises(steps.map((s) => s.exercise));
-  const stepExercises = [...new Set(steps.map((s) => s.exercise))].sort((a, b) => a - b);
-  const pastByExercise = useQuery({
-    queryKey: ['exercise-history', stepExercises, today],
-    queryFn: () => exerciseHistory(stepExercises, dayToInstant(today, '00:00')),
-    enabled: stepExercises.length > 0,
-    staleTime: 5 * 60_000,
-  });
 
   // The workout in progress survives a reload or the app going to the background.
   const [state, setState] = useState<ActiveWorkout | null>(null);
@@ -459,14 +529,43 @@ export default function WorkoutPage() {
     if (state) saveWorkout(state);
   }, [state]);
   const update = (patch: Partial<ActiveWorkout>) => setState((s) => (s ? { ...s, ...patch } : s));
+  const edits = state?.edits ?? {};
+  const edit = (next: WorkoutEdits) => update({ edits: next });
+
+  const steps = applyEdits(plan, state?.edits, logs);
+  const done = matchLogs(steps, logs, state?.placed);
+  const allExercises = [...new Set([...steps.map((s) => s.exercise), ...plan.map((s) => s.exercise)])];
+  const names = useExercises(allExercises);
+  const stepExercises = [...new Set(steps.map((s) => s.exercise))].sort((a, b) => a - b);
+  const startOfToday = dayToInstant(today, '00:00');
+  const pastByExercise = useQuery({
+    queryKey: ['exercise-history', stepExercises, today],
+    queryFn: () => exerciseHistory(stepExercises, startOfToday),
+    enabled: stepExercises.length > 0,
+    staleTime: 5 * 60_000,
+  });
+  const heaviest = useQuery({
+    queryKey: ['exercise-heaviest', stepExercises, today],
+    queryFn: () => heaviestSets(stepExercises, startOfToday),
+    enabled: stepExercises.length > 0,
+    staleTime: 5 * 60_000,
+  });
 
   const [cursor, setCursor] = useState(0);
   const [finishing, setFinishing] = useState(false);
   const [impression, setImpression] = useState<Impression>('2');
   const [notes, setNotes] = useState('');
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [records, setRecords] = useState<{ exercise: number; text: string }[]>([]);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
-  const skipped = state?.skipped ?? [];
+  const skippedKeys = state?.skipped ?? [];
+  const skipped = steps.map((s, i) => (skippedKeys.includes(s.key) ? i : -1)).filter((i) => i >= 0);
   const current = nextPending(done, skipped, cursor);
   const resting = !!state?.restUntil && state.restUntil > now;
   const restLeft = state?.restUntil ? (state.restUntil - now) / 1000 : 0;
@@ -500,6 +599,13 @@ export default function WorkoutPage() {
     if (state?.restUntil && state.restUntil > Date.now() && state.restAlarm) void cancelRestEnd(state.restAlarm);
     update({ restUntil: null });
   }
+  function moveRest(s: number) {
+    const until = Math.max(Date.now(), (state!.restUntil ?? Date.now()) + s * 1000);
+    if (until - Date.now() < 1000) return stopRest();
+    restUntilNow.current = until;
+    update({ restUntil: until });
+    armRest(until);
+  }
   // Leaving the workout in the middle of a rest: nothing should ring later.
   const restOnLeave = useRef<{ until: number | null; alarm?: RestAlarm }>({ until: null });
   restOnLeave.current = { until: state?.restUntil ?? null, alarm: state?.restAlarm };
@@ -526,7 +632,31 @@ export default function WorkoutPage() {
   useEffect(() => {
     chips.current?.querySelector<HTMLElement>('.wk-chip.on')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
     measureChips();
-  }, [current, finishing]);
+  }, [current, finishing, view]);
+
+  const previousOf = (exercise: number): WorkoutLog[] =>
+    pastByExercise.data?.has(exercise)
+      ? lastDay(pastByExercise.data.get(exercise)!)
+      : lastTime(history.data ?? [], exercise, startOfToday);
+
+  /** A set done today that beats every earlier one, if any. */
+  function checkRecord(step: Step, log: WorkoutLog, before: WorkoutLog[]) {
+    if (step.type === 'warmup') return;
+    const earlier = [
+      ...(heaviest.data?.get(step.exercise) ?? []),
+      ...(pastByExercise.data?.get(step.exercise) ?? []),
+      ...before.filter((l) => l.exercise === step.exercise),
+    ];
+    const r = recordOf(log, earlier, unit);
+    if (!r) return;
+    const text = `${names.get(step.exercise)?.name ?? 'Ejercicio'}: ${recordText(r, unit)}`;
+    setRecords((rs) => [...rs.filter((x) => x.exercise !== step.exercise), { exercise: step.exercise, text }]);
+    setToast(`🏆 ${text}`);
+  }
+
+  // Warm-ups are left out of the totals and the records.
+  const warmLogIds = new Set(done.filter((l, i) => l && steps[i].type === 'warmup').map((l) => l!.id));
+  const workLogs = logs.filter((l) => !warmLogIds.has(l.id));
 
   const add = useMutation({
     mutationFn: async (input: { step: Step; index: number; reps: number; kg: number | null; timed: boolean; notes: string }) => {
@@ -544,7 +674,7 @@ export default function WorkoutPage() {
         routineId: routine!.id,
         iteration: entry?.iteration ?? null,
         exercise: input.step.exercise,
-        set: input.step.set,
+        set: input.step.free ? null : input.step.set,
         repetitions: input.reps,
         weight: input.kg,
         weightUnit: unit,
@@ -555,7 +685,10 @@ export default function WorkoutPage() {
       });
     },
     onSuccess: (log, input) => {
+      const before = workLogs;
       qc.setQueryData<WorkoutLog[]>(logsKey, (old) => [...(old ?? []), log]);
+      checkRecord(input.step, log, before);
+      setState((st) => (st ? { ...st, placed: { ...(st.placed ?? {}), [log.id]: input.step.key } } : st));
       const rest = restAfter(steps, input.index);
       setCursor(input.index + 1);
       const until = rest > 0 ? Date.now() + rest * 1000 : null;
@@ -565,6 +698,11 @@ export default function WorkoutPage() {
       qc.invalidateQueries({ queryKey: ['sessions', routine?.id] });
     },
   });
+  const change = useMutation({
+    mutationFn: (input: { log: WorkoutLog; reps: number; kg: number | null; timed: boolean; notes: string }) =>
+      updateWorkoutLog(input.log.id, { repetitions: input.reps, weight: input.kg, weightUnit: unit, notes: input.notes, timed: input.timed }),
+    onSuccess: (log) => qc.setQueryData<WorkoutLog[]>(logsKey, (old) => (old ?? []).map((l) => (l.id === log.id ? log : l))),
+  });
   const remove = useMutation({
     mutationFn: deleteWorkoutLog,
     onSuccess: (_v, id) => {
@@ -572,10 +710,12 @@ export default function WorkoutPage() {
       qc.invalidateQueries({ queryKey: ['workout-logs', routine?.id] });
     },
   });
+  const changes = editsText(plan, steps, (id) => names.get(id)?.name ?? `Ejercicio ${id}`);
   const finish = useMutation({
     mutationFn: async () => {
       const sessionId = state?.sessionId ?? logs[0]?.session ?? null;
-      if (sessionId && logs.length) await finishSession(sessionId, { end: new Date(), impression, notes: notes.trim() });
+      const text = [notes.trim(), changes ? `Cambios de hoy: ${changes}` : ''].filter(Boolean).join('\n');
+      if (sessionId && logs.length) await finishSession(sessionId, { end: new Date(), impression, notes: text });
     },
     onSuccess: () => {
       saveWorkout(null);
@@ -587,7 +727,7 @@ export default function WorkoutPage() {
 
   if (routines.isLoading || days.isLoading || dayLogs.isLoading) return <Loading cards={1} />;
   if (routines.isError || days.isError) return <p className="error">No se pudo cargar la rutina.</p>;
-  if (!routine || !entry?.day || entry.day.is_rest || steps.length === 0)
+  if (!routine || !entry?.day || entry.day.is_rest || plan.length === 0)
     return (
       <section className="card">
         <h2>Hoy no toca entrenar</h2>
@@ -597,6 +737,7 @@ export default function WorkoutPage() {
     );
 
   const doneCount = done.filter(Boolean).length;
+  const countable = steps.filter((_, i) => done[i] || !skipped.includes(i)).length;
   const elapsed = state ? (now - state.startedAt) / 1000 : 0;
   const order = [...new Set(steps.map((s) => s.exercise))];
   const step = current !== null ? steps[current] : null;
@@ -607,12 +748,104 @@ export default function WorkoutPage() {
     const t = targetText(s.set, unit);
     return `${nameOf(s.exercise)} · serie ${s.setNo} de ${s.setsOfExercise}${t ? ` · ${t}` : ''}`;
   })();
-  const showSummary = finishing || current === null;
+  const showSummary = finishing || (view === 'guiado' && current === null);
+  const stepOf = (exercise: number) => {
+    const auto = weightStep(names.get(exercise)?.equipment, nameOf(exercise), unit);
+    return savedWeightStep(exercise, unit) ?? auto;
+  };
+  const rowsOf = (exercise: number): Row[] =>
+    steps
+      .map((s, i) => ({ step: s, index: i, log: done[i], skipped: skipped.includes(i) }))
+      .filter((r) => r.step.exercise === exercise);
+
+  /** Take off one set: the last one added today, else the last planned one not done. */
+  function removeOneSet(exercise: number) {
+    const next = removeAddedSet(edits, exercise);
+    if (next) return edit(next);
+    const last = rowsOf(exercise)
+      .filter((r) => !r.log && !r.skipped)
+      .pop();
+    if (last) update({ skipped: [...skippedKeys, last.step.key] });
+  }
+  function closeAndRefresh() {
+    setOpen(null);
+    setFinishing(false);
+    setConfirmEnd(false);
+  }
+
+  const logRow = (r: Row, input: SetInput) => {
+    unlockRestSound();
+    add.mutate({ step: r.step, index: r.index, ...input });
+  };
+
+  const sheet = (() => {
+    if (!open) return null;
+    if (open.kind === 'add')
+      return (
+        <ExerciseChooser
+          title="Añadir ejercicio"
+          exclude={order}
+          onPick={(ex) => {
+            qc.setQueryData(['exercise', ex.id], ex);
+            edit(addExercise(edits, ex.id));
+            closeAndRefresh();
+          }}
+          onClose={() => setOpen(null)}
+        />
+      );
+    const ex = names.get(open.exercise);
+    const rows = rowsOf(open.exercise);
+    const first = rows[0]?.step;
+    if (open.kind === 'info') return ex ? <ExerciseInfoSheet exercise={ex} onClose={() => setOpen(null)} /> : null;
+    if (open.kind === 'history')
+      return ex ? <ExerciseHistorySheet exercise={ex} before={startOfToday} unit={unit} onClose={() => setOpen(null)} /> : null;
+    if (open.kind === 'swap')
+      return (
+        <ExerciseChooser
+          title={`Cambiar ${ex?.name ?? 'ejercicio'} por…`}
+          like={ex}
+          exclude={order}
+          onPick={(to) => {
+            qc.setQueryData(['exercise', to.id], to);
+            if (first) edit(swapExercise(edits, first, to.id));
+            closeAndRefresh();
+          }}
+          onClose={() => setOpen(null)}
+        />
+      );
+    const blocks = blocksOf(steps);
+    const b = first ? blocks.indexOf(first.slot) : -1;
+    return (
+      <ExerciseActions
+        exercise={ex}
+        unit={unit}
+        autoStep={weightStep(ex?.equipment, ex?.name ?? '', unit)}
+        canMoveUp={b > 0}
+        canMoveDown={b >= 0 && b < blocks.length - 1}
+        canRemoveSet={rows.filter((r) => !r.log && !r.skipped).length > 0}
+        hasDoneSets={rows.some((r) => r.log)}
+        swapped={!!first?.original}
+        onSwap={() => setOpen({ kind: 'swap', exercise: open.exercise })}
+        onUndoSwap={() => {
+          if (first?.original) edit(swapExercise(edits, first, first.original));
+          setOpen(null);
+        }}
+        onRemove={() => {
+          edit(removeExercise(edits, open.exercise));
+          setOpen(null);
+        }}
+        onMove={(dir) => first && edit(moveBlock(steps, edits, first.slot, dir))}
+        onRemoveSet={() => removeOneSet(open.exercise)}
+        onStepChanged={() => setStepsVersion((v) => v + 1)}
+        onClose={() => setOpen(null)}
+      />
+    );
+  })();
 
   return (
-    <div className="workout">
+    <div className={`workout${resting && view === 'lista' ? ' with-restbar' : ''}`} data-steps={stepsVersion}>
       <header className="wk-top">
-        <Link to="/ejercicios" className="ghost-link" aria-label="Salir del entreno guiado">
+        <Link to="/ejercicios" className="ghost-link" aria-label="Salir del entreno">
           ‹ Salir
         </Link>
         <div className="wk-title">
@@ -630,57 +863,72 @@ export default function WorkoutPage() {
         )}
       </header>
 
-      <div className="wk-progress" aria-label={`${doneCount} de ${steps.length} series`}>
+      <div className="wk-progress" aria-label={`${doneCount} de ${countable} series`}>
         <div className="bar">
-          <div className="bar-fill ok-fill" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+          <div className="bar-fill ok-fill" style={{ width: `${countable ? (doneCount / countable) * 100 : 0}%` }} />
         </div>
         <span className="muted small">
-          {doneCount} de {steps.length} series
+          {doneCount} de {countable} series
         </span>
       </div>
 
-      <nav
-        className={`wk-chips${chipsMore.left ? ' more-left' : ''}${chipsMore.right ? ' more-right' : ''}`}
-        ref={chips}
-        onScroll={measureChips}
-        aria-label="Ejercicios del día"
-      >
-        {order.map((id) => {
-          const idx = steps.map((s, i) => [s, i] as const).filter(([s]) => s.exercise === id);
-          const n = idx.filter(([, i]) => done[i]).length;
-          const on = step?.exercise === id && !showSummary;
-          return (
-            <button
-              key={id}
-              className={`wk-chip${on ? ' on' : ''}${n === idx.length ? ' full' : ''}`}
-              aria-current={on ? 'step' : undefined}
-              onClick={() => {
-                // Jump to its first set not done; sets skipped earlier come back.
-                const first = idx.find(([, i]) => !done[i]);
-                if (first) {
-                  setCursor(first[1]);
-                  setFinishing(false);
-                  setConfirmEnd(false);
-                  stopRest();
-                  update({ skipped: skipped.filter((i) => steps[i]?.exercise !== id) });
-                }
-              }}
-            >
-              {nameOf(id)} <span className="small">{n}/{idx.length}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {!showSummary && (
+        <div className="tabs wk-view" role="group" aria-label="Cómo ver el entreno">
+          <button className={`tab${view === 'lista' ? ' on' : ''}`} aria-pressed={view === 'lista'} onClick={() => setView('lista')}>
+            Lista
+          </button>
+          <button className={`tab${view === 'guiado' ? ' on' : ''}`} aria-pressed={view === 'guiado'} onClick={() => setView('guiado')}>
+            Paso a paso
+          </button>
+        </div>
+      )}
+
+      {view === 'guiado' && !showSummary && (
+        <nav
+          className={`wk-chips${chipsMore.left ? ' more-left' : ''}${chipsMore.right ? ' more-right' : ''}`}
+          ref={chips}
+          onScroll={measureChips}
+          aria-label="Ejercicios del día"
+        >
+          {order.map((id) => {
+            const idx = steps.map((s, i) => [s, i] as const).filter(([s]) => s.exercise === id);
+            const n = idx.filter(([, i]) => done[i]).length;
+            const on = step?.exercise === id && !showSummary;
+            return (
+              <button
+                key={id}
+                className={`wk-chip${on ? ' on' : ''}${n === idx.length ? ' full' : ''}`}
+                aria-current={on ? 'step' : undefined}
+                onClick={() => {
+                  // Jump to its first set not done; sets skipped earlier come back.
+                  const first = idx.find(([, i]) => !done[i]);
+                  if (first) {
+                    setCursor(first[1]);
+                    setFinishing(false);
+                    setConfirmEnd(false);
+                    stopRest();
+                    update({ skipped: skippedKeys.filter((k) => !idx.some(([s]) => s.key === k)) });
+                  }
+                }}
+              >
+                {nameOf(id)} <span className="small">{n}/{idx.length}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {showSummary ? (
         <Summary
-          logs={logs}
+          logs={workLogs}
           unit={unit}
           elapsed={elapsed}
           pending={current !== null}
           previous={(history.data ?? []).find(
-            (s) => s.day === entry.day!.id && s.datetime_start < dayToInstant(today, '00:00') && s.logs.length > 0,
+            (s) => s.day === entry.day!.id && s.datetime_start < startOfToday && s.logs.length > 0,
           )?.logs}
+          records={records.map((r) => r.text)}
+          changes={changes}
           impression={impression}
           setImpression={setImpression}
           notes={notes}
@@ -701,19 +949,45 @@ export default function WorkoutPage() {
             navigate('/ejercicios');
           }}
         />
+      ) : view === 'lista' ? (
+        <>
+          {blocksOf(steps).map((slot) =>
+            [...new Set(steps.filter((s) => s.slot === slot).map((s) => s.exercise))].map((id) => (
+              <ExerciseCard
+                key={`${slot}:${id}`}
+                exercise={names.get(id)}
+                rows={rowsOf(id)}
+                previous={previousOf(id)}
+                unit={unit}
+                weightStep={stepOf(id)}
+                current={current}
+                savingIndex={add.isPending ? add.variables?.index ?? null : null}
+                onLog={logRow}
+                onUpdate={(log, input) => change.mutate({ log, ...input })}
+                onDelete={(log) => remove.mutate(log.id)}
+                onRestore={(r) => update({ skipped: skippedKeys.filter((k) => k !== r.step.key) })}
+                onActions={() => setOpen({ kind: 'actions', exercise: id })}
+                onInfo={() => setOpen({ kind: 'info', exercise: id })}
+                onHistory={() => setOpen({ kind: 'history', exercise: id })}
+                onAddSet={() => edit(addSet(edits, id))}
+              />
+            )),
+          )}
+          <button className="add" onClick={() => setOpen({ kind: 'add' })}>
+            + Añadir ejercicio
+          </button>
+          <button className="done-btn" onClick={() => setFinishing(true)}>
+            Terminar entreno
+          </button>
+          {resting && <RestBar left={restLeft} next={nextText} alarm={state!.restAlarm} onAdd={moveRest} onSkip={stopRest} onAlertsOn={() => state?.restUntil && armRest(state.restUntil)} />}
+        </>
       ) : resting ? (
         <RestPanel
           left={restLeft}
           total={state!.restTotal}
           next={nextText}
           alarm={state!.restAlarm}
-          onAdd={(s) => {
-            const until = Math.max(Date.now(), (state!.restUntil ?? Date.now()) + s * 1000);
-            if (until - Date.now() < 1000) return stopRest();
-            restUntilNow.current = until;
-            update({ restUntil: until });
-            armRest(until);
-          }}
+          onAdd={moveRest}
           onSkip={stopRest}
           onAlertsOn={() => state?.restUntil && armRest(state.restUntil)}
         />
@@ -721,35 +995,86 @@ export default function WorkoutPage() {
         step &&
         current !== null && (
           <SetPanel
-            key={current}
+            key={`${current}:${step.key}:${step.exercise}`}
             step={step}
             name={nameOf(step.exercise)}
             category={names.get(step.exercise)?.category ?? null}
+            image={names.get(step.exercise)?.images?.[0] ?? null}
             doneToday={logs.filter((l) => l.exercise === step.exercise)}
-            previous={
-              pastByExercise.data?.has(step.exercise)
-                ? lastDay(pastByExercise.data.get(step.exercise)!)
-                : lastTime(history.data ?? [], step.exercise, dayToInstant(today, '00:00'))
-            }
+            previous={previousOf(step.exercise)}
             saving={add.isPending}
             unit={unit}
+            weightStep={stepOf(step.exercise)}
             onDone={(reps, kg, timed, notes) => add.mutate({ step, index: current, reps, kg, timed, notes })}
             onSkip={() => {
-              update({ skipped: [...skipped, current] });
+              update({ skipped: [...skippedKeys, step.key] });
               setCursor(current + 1);
             }}
+            onInfo={() => setOpen({ kind: 'info', exercise: step.exercise })}
+            onActions={() => setOpen({ kind: 'actions', exercise: step.exercise })}
             onDelete={(id) => remove.mutate(id)}
             onUpdated={(log) => qc.setQueryData<WorkoutLog[]>(logsKey, (old) => (old ?? []).map((l) => (l.id === log.id ? log : l)))}
           />
         )
       )}
-      {!showSummary && step && <UpNext order={order} steps={steps} done={done} current={step.exercise} nameOf={nameOf} unit={unit} />}
-      {add.isError && (
+      {view === 'guiado' && !showSummary && step && (
+        <UpNext order={order} steps={steps} done={done} current={step.exercise} nameOf={nameOf} unit={unit} />
+      )}
+      {view === 'guiado' && !showSummary && (
+        <button className="add" onClick={() => setOpen({ kind: 'add' })}>
+          + Añadir ejercicio
+        </button>
+      )}
+      {(add.isError || change.isError || remove.isError) && (
         <p className="error" role="alert">
           No se pudo guardar la serie. Revisa la conexión y vuelve a pulsar.
         </p>
       )}
+      {toast && (
+        <div className="toast wk-record" role="status">
+          {toast}
+        </div>
+      )}
+      {sheet}
     </div>
+  );
+}
+
+/** The rest timer as a bar at the bottom, so the list stays in view. */
+function RestBar({
+  left,
+  next,
+  alarm,
+  onAdd,
+  onSkip,
+  onAlertsOn,
+}: {
+  left: number;
+  next: string | null;
+  alarm: RestAlarm | undefined;
+  onAdd: (s: number) => void;
+  onSkip: () => void;
+  onAlertsOn: () => void;
+}) {
+  return (
+    <section className="card wk-restbar" aria-label="Descanso">
+      <div className="row">
+        <strong className="rest-clock-small" role="timer" aria-live="off">
+          {clock(left)}
+        </strong>
+        <button className="ghost small" onClick={() => onAdd(-15)}>
+          −15 s
+        </button>
+        <button className="ghost small" onClick={() => onAdd(15)}>
+          +15 s
+        </button>
+        <button className="small" onClick={onSkip}>
+          Saltar descanso
+        </button>
+      </div>
+      {next && <p className="muted small">Siguiente: {next}</p>}
+      {alarm === 'none' && <RestAlertsAsk onEnabled={onAlertsOn} />}
+    </section>
   );
 }
 
@@ -801,6 +1126,8 @@ function Summary({
   elapsed,
   pending,
   previous,
+  records,
+  changes,
   impression,
   setImpression,
   notes,
@@ -817,6 +1144,10 @@ function Summary({
   elapsed: number;
   pending: boolean;
   previous: WorkoutLog[] | undefined;
+  /** New records of today, one line each. */
+  records: string[];
+  /** Exercises swapped, added or taken off today. */
+  changes: string;
   impression: Impression;
   setImpression: (i: Impression) => void;
   notes: string;
@@ -875,6 +1206,19 @@ function Summary({
           )}
         </div>
       </div>
+      {records.length > 0 && (
+        <div className="wk-records" aria-label="Récords de hoy">
+          <h3 className="small">🏆 Récords de hoy</h3>
+          <ul>
+            {records.map((r) => (
+              <li key={r} className="small">
+                {r}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {changes && <p className="muted small">Cambios de hoy (los verá tu entrenador): {changes}</p>}
       <fieldset className="plain">
         <legend className="small muted">¿Qué tal ha ido?</legend>
         <div className="tabs">

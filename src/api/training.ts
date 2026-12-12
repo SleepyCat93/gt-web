@@ -39,6 +39,8 @@ export interface PlannedSet {
   rest: string | number | null;
   text_repr_short: string;
   comment: string;
+  /** wger's set type: normal, warmup, dropset, myo, partial, forced, tut, iso, jump. */
+  type?: string | null;
 }
 
 export interface Slot {
@@ -85,13 +87,44 @@ export interface Exercise {
   id: number;
   name: string;
   category: string | null;
+  /** wger's category id, to suggest exercises of the same group. */
+  categoryId?: number | null;
+  /** wger's equipment names (English), e.g. "Dumbbell". */
+  equipment?: string[];
+  /** Pictures, the main one first. */
+  images?: string[];
+  video?: string | null;
+  /** How it is done, as plain text. */
+  description?: string;
+  muscles?: string[];
+  musclesSecondary?: string[];
+  /** Who made the pictures and text (CC BY-SA asks to name them). */
+  author?: string | null;
 }
 
 interface ExerciseInfo {
   id: number;
-  category: { name: string } | null;
-  translations: { language: number; name: string }[];
+  category: { id?: number; name: string } | null;
+  translations: { language: number; name: string; description?: string }[];
+  equipment?: { name: string }[];
+  images?: { image: string; is_main: boolean }[];
+  videos?: { video: string; is_main: boolean }[];
+  muscles?: { name: string; name_en?: string }[];
+  muscles_secondary?: { name: string; name_en?: string }[];
+  license_author?: string | null;
 }
+
+/** wger keeps descriptions as HTML; only their text is shown. */
+function plainText(html: string | undefined): string {
+  if (!html) return '';
+  const text =
+    typeof DOMParser !== 'undefined'
+      ? (new DOMParser().parseFromString(html.replace(/<\/(p|li|h\d)>/gi, '$&\n'), 'text/html').body.textContent ?? '')
+      : html.replace(/<[^>]+>/g, ' ');
+  return text.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+}
+
+const muscleName = (m: { name: string; name_en?: string }) => m.name_en || m.name;
 
 /** All the user's routines, templates included (the library). */
 export async function listRoutineLibrary(): Promise<Routine[]> {
@@ -168,7 +201,21 @@ function toExercise(info: ExerciseInfo, es: number | undefined): Exercise {
     info.translations.find((t) => t.language === 2) ??
     info.translations[0];
   const category = info.category?.name ?? null;
-  return { id: info.id, name: tr?.name ?? `Ejercicio ${info.id}`, category: category && (CATEGORY_ES[category] ?? category) };
+  const images = [...(info.images ?? [])].sort((a, b) => Number(b.is_main) - Number(a.is_main)).map((i) => i.image);
+  const video = (info.videos ?? []).find((v) => v.is_main) ?? info.videos?.[0];
+  return {
+    id: info.id,
+    name: tr?.name ?? `Ejercicio ${info.id}`,
+    category: category && (CATEGORY_ES[category] ?? category),
+    categoryId: info.category?.id ?? null,
+    equipment: (info.equipment ?? []).map((e) => e.name),
+    images,
+    video: video?.video ?? null,
+    description: plainText(tr?.description),
+    muscles: (info.muscles ?? []).map(muscleName),
+    musclesSecondary: (info.muscles_secondary ?? []).map(muscleName),
+    author: info.license_author ?? null,
+  };
 }
 
 export async function getExercise(id: number): Promise<Exercise> {
@@ -478,6 +525,31 @@ export async function addExerciseToDay(
 
 export function deleteSlot(id: number): Promise<void> {
   return api<void>(`/api/v2/slot/${id}/`, { method: 'DELETE' });
+}
+
+/** Exercises of a wger category, to offer one of the same group instead of another. */
+export async function exercisesOfCategory(category: number, limit = 15): Promise<Exercise[]> {
+  const [page, es] = await Promise.all([
+    api<Page<ExerciseInfo>>(`/api/v2/exerciseinfo/?category=${category}&limit=${limit}`),
+    spanishLanguageId(),
+  ]);
+  return page.results.map((info) => toExercise(info, es));
+}
+
+/**
+ * The heaviest sets of each exercise before an instant, to tell a new record
+ * from an old one (recent history alone misses records of months ago).
+ */
+export async function heaviestSets(exercises: number[], before: string): Promise<Map<number, WorkoutLog[]>> {
+  const ids = [...new Set(exercises)];
+  const pages = await Promise.all(
+    ids.map((id) =>
+      api<Page<WorkoutLog>>(
+        `/api/v2/workoutlog/?exercise=${id}&date__lt=${encodeURIComponent(before)}&ordering=-weight&limit=20`,
+      ),
+    ),
+  );
+  return new Map(ids.map((id, i) => [id, pages[i].results]));
 }
 
 /** Search the exercise catalogue by name, in Spanish (falls back to English names). */

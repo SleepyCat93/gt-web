@@ -165,7 +165,7 @@ function OtherDay({ days, routineId, open = false }: { days: { id: number; name:
           ))}
         </select>
         <Link className="start grow" to={workoutLink(routineId, pick)}>
-          ▶ Empezar entreno guiado
+          ▶ Empezar entreno
         </Link>
       </div>
     </div>
@@ -358,7 +358,7 @@ export default function ExercisesPage() {
                 days.data &&
                 (inProgress ? (
                   <Link className="start" to={workoutLink(routine.id, inProgress.dayId)}>
-                    ▶ Seguir con el entreno guiado
+                    ▶ Seguir con el entreno
                   </Link>
                 ) : (
                   <OtherDay days={trainingDays(days.data)} routineId={routine.id} open />
@@ -379,10 +379,10 @@ export default function ExercisesPage() {
                 <>
                   <Link className="start" to={workoutLink(routine.id, inProgress?.dayId ?? (swapped ? entry.day.id : null))}>
                     {inProgress
-                      ? '▶ Seguir con el entreno guiado'
+                      ? '▶ Seguir con el entreno'
                       : (dayLogs.data ?? []).length > 0
-                        ? '▶ Abrir el entreno guiado'
-                        : '▶ Empezar entreno guiado'}
+                        ? '▶ Abrir el entreno'
+                        : '▶ Empezar entreno'}
                   </Link>
                   <div className="row quick-row">
                     {!inProgress && !swapped && (dayLogs.data ?? []).length === 0 && days.data && (

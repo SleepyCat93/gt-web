@@ -679,3 +679,61 @@ fieldset.choices .check { margin-bottom: 4px; font-size: 0.9rem; }
 main.content:focus {
   outline: none;
 }
+
+/* Workout as a table of sets (Lista): every set in view, filled in, one tap each. */
+.wk-view { margin: 0; }
+.wk-card { padding: 12px; }
+.wk-card-head, .now-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.wk-card-title { flex: 1; min-width: 0; }
+.wk-card-title h2 { margin: 0; font-size: 1.1rem; }
+.wk-card-title p { margin: 2px 0 0; }
+.link-button { background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+.link-button:hover { text-decoration: underline; }
+.wk-thumb { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 10px; overflow: hidden; background: var(--bg); color: var(--muted); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; }
+.wk-thumb img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
+.wk-sets { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.wk-sets th, .wk-sets td { padding: 4px 3px; text-align: center; }
+.wk-sets thead th { font-size: 0.75rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .03em; }
+.wk-sets td:nth-child(2) { width: 28%; }
+.wk-sets td:last-child { width: 48px; }
+.wk-sets input { width: 100%; min-width: 0; height: 44px; padding: 4px; text-align: center; font-size: 1.1rem; font-weight: 600; }
+.wk-row.done td, .wk-row.done th { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.wk-row.done input { border-color: transparent; background: transparent; }
+.wk-row.current th { box-shadow: inset 3px 0 0 var(--accent); }
+.wk-row.skipped td { text-align: left; }
+.wk-setno { font-weight: 700; width: 36px; }
+.wk-setno.t-warmup { color: var(--c); }
+.wk-setno.t-dropset, .wk-setno.t-failure { color: var(--error); }
+.wk-prev { background: none; border: 0; padding: 4px 2px; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.wk-sets button.check { width: 44px; height: 44px; padding: 0; font-size: 1.15rem; }
+.wk-steps-row td, .wk-note-row td { padding-top: 0; }
+.wk-note-row td { text-align: left; }
+.wk-card-foot { margin-top: 8px; flex-wrap: wrap; align-items: flex-end; }
+.wk-restbar { position: fixed; left: 8px; right: 8px; margin: 0 auto; max-width: 560px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 24px rgba(0,0,0,.18); border-color: var(--accent); }
+.wk-restbar .row { align-items: center; flex-wrap: wrap; }
+.rest-clock-small { font-size: 1.6rem; margin-right: auto; font-variant-numeric: tabular-nums; }
+.wk-restbar p { margin: 6px 0 0; }
+.wk-record { z-index: 25; bottom: calc(96px + env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); }
+.wk-records ul { margin: 4px 0 8px; padding-left: 18px; }
+.wk-records h3 { margin: 8px 0 0; }
+
+/* Panels over the workout (how it's done, history, swap, options). */
+.sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 23; }
+.sheet { position: fixed; z-index: 24; left: 0; right: 0; bottom: 0; margin: 0 auto; width: min(560px, 100vw); max-height: 85vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 32px rgba(0,0,0,.25); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.sheet-head h2 { margin: 0; font-size: 1.1rem; }
+.wk-media { width: 100%; max-height: 300px; object-fit: contain; background: #fff; border-radius: 10px; }
+.wk-media-more { display: flex; gap: 6px; margin-top: 6px; }
+.wk-media-more img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: #fff; }
+.wk-desc { white-space: pre-line; }
+.wk-actions { display: flex; flex-direction: column; gap: 8px; }
+.wk-actions > button { text-align: left; }
+.wk-result { flex-direction: row; align-items: center; gap: 10px; }
+.wk-result img, .wk-noimg { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: #fff; flex: none; }
+.wk-noimg { background: var(--border); }
+.wk-history li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+@media (min-width: 1024px) {
+  .sheet { bottom: auto; top: 50%; transform: translateY(-50%); border-radius: 16px; }
+}
+.wk-record { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+.workout.with-restbar { padding-bottom: 170px; }
