@@ -1,6 +1,7 @@
 import type { PastSession, PlannedSet, RoutineDay, WorkoutLog } from '../api/training';
 import { convertWeight, duration, isTimed, toSeconds, weightUnitOf, type WeightUnit } from './units';
 import { dayString } from './date';
+import type { WorkoutEdits } from './workoutEdits';
 
 /** One set to do, in the order it is done in the gym (supersets already interleaved by wger). */
 export interface Step {
@@ -12,6 +13,39 @@ export interface Step {
   /** Position among the sets of the same exercise, from 1. */
   setNo: number;
   setsOfExercise: number;
+  /** Stable name of the set, so skipping or removing it survives edits to the day. */
+  key: string;
+  /** The set's type (warm-up, drop set…), from wger or from the old "calentamiento" label. */
+  type: SetType;
+  /** The exercise in the plan, when another is done instead today. */
+  original?: number;
+  /** Not tied to the plan: an exercise added today. Its sets are logged without a slot entry. */
+  free?: boolean;
+  /** A set added today to a planned exercise. */
+  extra?: boolean;
+}
+
+/** wger's set types (SlotEntry.type). */
+export type SetType = 'normal' | 'warmup' | 'dropset' | 'myo' | 'partial' | 'forced' | 'tut' | 'iso' | 'jump' | 'failure';
+
+/** One letter for the set column and a word for screen readers and the legend. */
+export const SET_TYPES: Record<SetType, { short: string; label: string }> = {
+  normal: { short: '', label: 'Serie' },
+  warmup: { short: 'C', label: 'Calentamiento' },
+  dropset: { short: 'D', label: 'Drop set' },
+  myo: { short: 'M', label: 'Myo-reps' },
+  partial: { short: 'P', label: 'Parciales' },
+  forced: { short: 'F', label: 'Forzadas' },
+  tut: { short: 'T', label: 'Tiempo bajo tensión' },
+  iso: { short: 'I', label: 'Isométrica' },
+  jump: { short: 'S', label: 'Salto' },
+  failure: { short: 'X', label: 'Al fallo' },
+};
+
+export function setTypeOf(set: PlannedSet | undefined): SetType {
+  const t = (set?.type ?? 'normal') as SetType;
+  if (t !== 'normal' && t in SET_TYPES) return t;
+  return isWarmUp(set) ? 'warmup' : /fallo|failure/i.test(set?.comment ?? '') ? 'failure' : 'normal';
 }
 
 /** Seconds of rest when the plan gives none. */
@@ -44,7 +78,8 @@ export function targetText(set: PlannedSet | undefined, unit: WeightUnit = 'kg')
 }
 
 export const WARM_UP = /calentamiento|warm.?up/i;
-export const isWarmUp = (set: PlannedSet | undefined) => !!set && WARM_UP.test(set.comment ?? '');
+export const isWarmUp = (set: PlannedSet | undefined) =>
+  !!set && (set.type === 'warmup' || WARM_UP.test(set.comment ?? ''));
 
 /**
  * "3 series · 10 rep × 40 kg · descanso 90 s", with warm-up sets apart
@@ -113,6 +148,8 @@ export function stepsOf(day: RoutineDay): Step[] {
         superset: slot.is_superset || slot.exercises.length > 1,
         setNo: n,
         setsOfExercise: total.get(set.exercise) ?? n,
+        key: `${set.slot_entry_id}:${n}`,
+        type: setTypeOf(set),
       });
     }),
   );
@@ -123,15 +160,38 @@ export function stepsOf(day: RoutineDay): Step[] {
  * The log that fills each step, or null. Logs of a slot entry fill its steps in
  * order, so sets saved from the plain list count here as well.
  */
-export function matchLogs(steps: Step[], logs: WorkoutLog[]): (WorkoutLog | null)[] {
-  const pool = new Map<number, WorkoutLog[]>();
+export function matchLogs(
+  steps: Step[],
+  logs: WorkoutLog[],
+  /** Log id → Step.key of sets saved from a given row (the table lets any set go first). */
+  placed: Record<string, string> = {},
+): (WorkoutLog | null)[] {
+  const out: (WorkoutLog | null)[] = steps.map(() => null);
+  const used = new Set<string>();
+  const keyIndex = new Map(steps.map((s, i) => [s.key, i]));
   for (const l of logs) {
-    if (l.slot_entry === null) continue;
-    const list = pool.get(l.slot_entry) ?? [];
-    list.push(l);
-    pool.set(l.slot_entry, list);
+    const i = keyIndex.get(placed[l.id] ?? '');
+    if (i === undefined || out[i]) continue;
+    const s = steps[i];
+    const fits = s.free ? l.slot_entry === null || l.slot_entry === undefined : l.slot_entry === s.set.slot_entry_id;
+    if (!fits) continue;
+    out[i] = l;
+    used.add(l.id);
   }
-  return steps.map((s) => pool.get(s.set.slot_entry_id)?.shift() ?? null);
+  const pool = new Map<number, WorkoutLog[]>();
+  // Sets of exercises added today have no slot entry: they fill by exercise.
+  const free = new Map<number, WorkoutLog[]>();
+  for (const l of logs) {
+    if (used.has(l.id)) continue;
+    const map = l.slot_entry === null || l.slot_entry === undefined ? free : pool;
+    const k = l.slot_entry ?? l.exercise;
+    const list = map.get(k) ?? [];
+    list.push(l);
+    map.set(k, list);
+  }
+  return steps.map(
+    (s, i) => out[i] ?? (s.free ? free.get(s.exercise)?.shift() : pool.get(s.set.slot_entry_id)?.shift()) ?? null,
+  );
 }
 
 /** The first step that is neither done nor skipped, after `from` if possible. */
@@ -268,7 +328,12 @@ export interface ActiveWorkout {
   startedAt: number;
   restUntil: number | null;
   restTotal: number;
-  skipped: number[];
+  /** Keys of the sets skipped or taken off today (Step.key). */
+  skipped: string[];
+  /** Changes to today's workout: exercises swapped, added, taken off or moved. */
+  edits?: WorkoutEdits;
+  /** Which row each set saved today came from (log id → Step.key). */
+  placed?: Record<string, string>;
   /** Who rings at the end of the rest: the phone's notification, a push, or only the page. */
   restAlarm?: 'native' | 'push' | 'none';
 }
@@ -279,11 +344,17 @@ export function loadWorkout(owner: number | null, routineId: number, day: string
   try {
     const raw = localStorage.getItem(KEY);
     const w = raw ? (JSON.parse(raw) as ActiveWorkout) : null;
-    return w && w.owner === owner && w.routineId === routineId && w.day === day ? w : null;
+    return w && w.owner === owner && w.routineId === routineId && w.day === day ? withKeys(w) : null;
   } catch {
     return null;
   }
 }
+
+/** Workouts saved before sets had keys skipped them by position: that list is dropped. */
+const withKeys = (w: ActiveWorkout): ActiveWorkout => ({
+  ...w,
+  skipped: (w.skipped ?? []).filter((k): k is string => typeof k === 'string'),
+});
 
 /** The workout in progress today for this account, whatever the routine. */
 export function workoutInProgress(owner: number | null, day: string): ActiveWorkout | null {
