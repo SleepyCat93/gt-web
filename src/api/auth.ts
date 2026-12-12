@@ -184,7 +184,7 @@ if (typeof window !== 'undefined')
  * Phone-wide settings that belong to whoever is signed in: Health Connect sync
  * would otherwise send this phone's steps and sleep to the next account.
  */
-const PER_ACCOUNT_KEYS = ['gt.healthConnect'];
+const PER_ACCOUNT_KEYS = ['gt.healthConnect', 'gt.appLock', 'gt.appLockOffered'];
 
 /**
  * End the session on the server too (allauth deletes it, so every refresh

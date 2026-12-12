@@ -5,6 +5,7 @@ import { logout } from '../api/auth';
 import CycleSettingsCard from '../components/CycleSettingsCard';
 import HealthConnectCard from '../components/HealthConnect';
 import PasskeysCard from '../components/PasskeysCard';
+import { AppLockCard } from '../components/AppLock';
 import { InstallCard } from '../components/InstallHint';
 import { deleteAccount, WrongPassword } from '../api/consent';
 import { getAgreement, getMyTrainers, trainerName } from '../api/agreement';
@@ -581,6 +582,7 @@ export default function SettingsPage() {
         <CycleSettingsCard key={`c${key}`} readOnly={!!acting} owner={acting?.id ?? 'me'} />
         {!acting && profile.data && <PasswordCard username={profile.data.username} />}
         {!acting && <PasskeysCard />}
+        {!acting && <AppLockCard />}
         {!acting && <InstallCard />}
         {!acting && profile.data && <MyDataCard username={profile.data.username} />}
         {!acting && (
