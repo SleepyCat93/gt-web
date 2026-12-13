@@ -5,6 +5,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import App, { prefetchPages } from './App';
 import { retryUnlessOffline } from './api/net';
 import { loadSession } from './api/auth';
+import { startOutboxSync } from './api/client';
 import './styles.css';
 import { listenBackButton } from './lib/backButton';
 import { listenErrors, logError } from './lib/errorLog';
@@ -34,6 +35,8 @@ void loadSession().finally(() => {
       </QueryClientProvider>
     </React.StrictMode>,
   );
+  // Sets and meals saved without a connection go out when it comes back.
+  startOutboxSync(() => void queryClient.invalidateQueries());
   // Once the first screen is up, fetch the other pages while idle.
   const later = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 2000));
   later(() => prefetchPages());

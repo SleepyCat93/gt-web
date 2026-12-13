@@ -85,3 +85,64 @@ test('the workout is a table of sets that can be changed for today', async ({ pa
   await expect(page.getByRole('region', { name: 'Serie actual' })).toBeVisible();
   await page.screenshot({ path: `test-results/entreno-guiado-${info_.project.name}.png` });
 });
+
+test('without signal the workout opens from the copy and sets wait to be sent', async ({ page }, info_) => {
+  const logs: Record<string, unknown>[] = [];
+  await fakeWger(page, {
+    extra: (path, req) => {
+      const url = new URL(req.url());
+      const method = req.method();
+      if (path === '/api/v2/routine/') return { body: list([routine]) };
+      if (path === '/api/v2/routine/86/date-sequence-gym/') return { body: sequence };
+      if (path === '/api/v2/exerciseinfo/73/') return { body: info(73, 'Press de banca', 'Barbell') };
+      if (path === '/api/v2/exerciseinfo/81/') return { body: info(81, 'Jalón al pecho', 'Cable machine') };
+      if (path === '/api/v2/workoutsession/' && method === 'POST') return { status: 201, body: { datetime_end: null, ...req.postDataJSON() } };
+      if (path === '/api/v2/workoutlog/' && method === 'POST') {
+        const l = { date: new Date().toISOString(), ...req.postDataJSON() };
+        logs.push(l);
+        return { status: 201, body: l };
+      }
+      if (path === '/api/v2/workoutlog/') {
+        const ex = url.searchParams.get('exercise');
+        return { body: list(ex ? history.filter((h) => h.exercise === Number(ex)) : logs) };
+      }
+    },
+  });
+  await signIn(page);
+  await page.goto('/ejercicios/entreno');
+  await expect(page.getByRole('region', { name: 'Press de banca' }).getByLabel('Kg serie 2 de Press de banca')).toHaveValue('60');
+
+  // In the gym: the server cannot be reached. The page is opened again from scratch.
+  await page.route('**/api/**', (r) => r.abort('internetdisconnected'));
+  await page.route('**/allauth/**', (r) => r.abort('internetdisconnected'));
+  await page.reload();
+  const bench = page.getByRole('region', { name: 'Press de banca' });
+  await expect(bench.getByLabel('Kg serie 2 de Press de banca')).toHaveValue('60');
+  await bench.getByRole('button', { name: 'Hecha serie 2 de Press de banca' }).click();
+  await expect(page.getByText(/Sin señal/)).toContainText('1 serie pendiente de enviar');
+  await expect(bench.getByRole('button', { name: 'Desmarcar serie 2 de Press de banca' })).toBeVisible();
+  await page.screenshot({ path: `test-results/entreno-sin-senal-${info_.project.name}.png`, fullPage: true });
+  expect(logs).toHaveLength(0);
+
+  // Signal again.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await fakeWger(page, {
+    extra: (path, req) => {
+      if (path === '/api/v2/workoutsession/' && req.method() === 'POST') return { status: 201, body: { datetime_end: null, ...req.postDataJSON() } };
+      if (path === '/api/v2/workoutlog/' && req.method() === 'POST') {
+        const l = { date: new Date().toISOString(), ...req.postDataJSON() };
+        logs.push(l);
+        return { status: 201, body: l };
+      }
+      if (path === '/api/v2/routine/') return { body: list([routine]) };
+      if (path === '/api/v2/routine/86/date-sequence-gym/') return { body: sequence };
+      if (path === '/api/v2/exerciseinfo/73/') return { body: info(73, 'Press de banca', 'Barbell') };
+      if (path === '/api/v2/exerciseinfo/81/') return { body: info(81, 'Jalón al pecho', 'Cable machine') };
+      if (path === '/api/v2/workoutlog/') return { body: list(logs) };
+    },
+  });
+  await page.getByRole('button', { name: 'Enviar ahora' }).click();
+  await expect.poll(() => logs.length).toBe(1);
+  expect(logs[0]).toMatchObject({ exercise: 73, slot_entry: 543, weight: 60 });
+  await expect(page.getByText(/pendiente de enviar/)).toHaveCount(0);
+});

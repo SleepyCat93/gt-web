@@ -17,6 +17,7 @@ import Icon, { type IconName } from './Icon';
 import InstallHint from './InstallHint';
 import PasskeyOffer from './PasskeyOffer';
 import { AppLockOffer } from './AppLock';
+import OfflineNotice from './OfflineNotice';
 
 export const SECTIONS: Section[] = [
   { to: '/', label: 'Diario', icon: 'diary' },
@@ -181,6 +182,7 @@ export default function Layout() {
           </div>
         </nav>
       </aside>
+      <OfflineNotice />
       <InstallHint />
       <PasskeyOffer />
       {!acting && <AppLockOffer />}

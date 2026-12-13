@@ -130,6 +130,8 @@ body.drawer-open { overflow: hidden; }
 .ok { color: var(--ok); }
 .acting { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--accent); color: var(--accent-text); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; }
 .acting button { background: var(--accent-text); color: var(--accent); }
+.offline-strip { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--border); background: color-mix(in srgb, var(--warn, #c77700) 14%, var(--bg)); border-radius: 10px; padding: 6px 12px; margin-bottom: 12px; font-size: 0.85rem; }
+.offline-strip.syncing { background: color-mix(in srgb, var(--ok) 12%, var(--bg)); }
 .entry { list-style: none; padding: 10px 0; border-bottom: 1px solid var(--border); }
 .plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 0 8px; align-items: end; margin-top: 6px; }
 .plan label { margin-bottom: 6px; }

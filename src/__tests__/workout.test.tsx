@@ -118,14 +118,14 @@ function wger(logs: unknown[] = []) {
     if (url.pathname === '/api/v2/exerciseinfo/90/')
       return { body: { id: 90, category: { name: 'Abs' }, translations: [{ language: 4, name: 'Plancha' }] } };
     if (url.pathname === '/api/v2/workoutsession/' && method === 'POST') {
-      const s = { id: 'live', datetime_end: null, ...JSON.parse(String(init.body)) };
+      const s = { datetime_end: null, ...JSON.parse(String(init.body)), id: 'live' };
       sessions.push(s);
       return { status: 201, body: s };
     }
     if (url.pathname === '/api/v2/workoutsession/live/' && method === 'PATCH') return { body: { id: 'live' } };
     if (url.pathname === '/api/v2/workoutsession/') return { body: page(sessions) };
     if (url.pathname === '/api/v2/workoutlog/' && method === 'POST') {
-      const log = { id: `log${stored.length + 1}`, ...JSON.parse(String(init.body)) };
+      const log = { ...JSON.parse(String(init.body)), id: `log${stored.length + 1}` };
       stored.push(log);
       return { status: 201, body: log };
     }

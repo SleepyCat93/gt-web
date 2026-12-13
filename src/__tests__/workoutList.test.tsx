@@ -149,14 +149,14 @@ function wger(history: WorkoutLog[] = []) {
       if (url.pathname === '/api/v2/exerciseinfo/' && url.searchParams.get('category') === '11')
         return { body: page([info(73, 'Press de Banca', ['Barbell']), info(74, 'Press con mancuernas', ['Dumbbell'])]) };
       if (url.pathname === '/api/v2/workoutsession/' && method === 'POST') {
-        const s = { id: 'live', datetime_end: null, ...JSON.parse(String(init.body)) };
+        const s = { datetime_end: null, ...JSON.parse(String(init.body)), id: 'live' };
         sessions.push(s);
         return { status: 201, body: s };
       }
       if (url.pathname === '/api/v2/workoutsession/live/' && method === 'PATCH') return { body: { id: 'live' } };
       if (url.pathname === '/api/v2/workoutsession/') return { body: page(sessions) };
       if (url.pathname === '/api/v2/workoutlog/' && method === 'POST') {
-        const l = { id: `log${stored.length + 1}`, ...JSON.parse(String(init.body)) };
+        const l = { ...JSON.parse(String(init.body)), id: `log${stored.length + 1}` };
         stored.push(l);
         return { status: 201, body: l };
       }

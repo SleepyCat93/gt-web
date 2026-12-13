@@ -12,6 +12,7 @@ import { getAgreement, getMyTrainers, trainerName } from '../api/agreement';
 import { collectMyData, downloadJson } from '../api/export';
 import { ApiError } from '../api/client';
 import { OfflineError } from '../api/net';
+import { confirmSignOut } from '../api/offline';
 import { updateGoals, type Goals } from '../api/nutrition';
 import {
   changePassword,
@@ -590,6 +591,7 @@ export default function SettingsPage() {
             <button
               className="ghost"
               onClick={() => {
+                if (!confirmSignOut()) return;
                 logout();
                 qc.clear();
                 navigate('/login');

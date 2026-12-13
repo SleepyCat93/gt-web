@@ -7,6 +7,8 @@ import { login, logout } from '../api/auth';
 import { MEAL_NAMES } from '../api/nutrition';
 import { addDays, dayString } from '../lib/date';
 import { isoWeekday, joinDescription, splitDescription, weekdaysText } from '../api/diets';
+import { flushOutbox } from '../api/client';
+import { outbox } from '../api/offline';
 import { fakeFetch, page } from './fakeWger';
 
 const today = dayString();
@@ -22,9 +24,13 @@ interface Opts {
   ticked?: boolean;
 }
 
+/** Without signal: every request fails as on a phone with no connection. */
+let down = false;
+
 function wger({ coach = false, library = false, assigned = null, ticked = false }: Opts = {}) {
   let next = 500;
   return fakeFetch((url, init) => {
+    if (down) throw new TypeError('Failed to fetch');
     const body = init.body ? JSON.parse(String(init.body)) : {};
     const p = url.pathname;
     if (p === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
@@ -71,6 +77,7 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
+  down = false;
   logout();
   localStorage.clear();
 });
@@ -260,4 +267,34 @@ it('lists the weekdays of an assigned diet in Alimentos', async () => {
   expect(within(row).getByText('1/12 – 31/12')).toBeInTheDocument();
   expect(within(row).getByText('L, X, V')).toBeInTheDocument();
   expect(within(row).getByRole('cell', { name: '1' })).toBeInTheDocument();
+});
+
+it('ticks a diet meal without signal and sends it when the signal is back', async () => {
+  const calls = wger({ assigned: { start: addDays(today, -3), end: addDays(today, 3) } });
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  // Seen once with signal.
+  const first = renderAt('/');
+  await within(await screen.findByRole('region', { name: 'Dieta Definición' })).findByText(/Copos de avena/);
+  first.unmount();
+
+  down = true;
+  renderAt('/');
+  const diet = await screen.findByRole('region', { name: 'Dieta Definición' });
+  await user.click(await within(diet).findByRole('button', { name: 'Marcar Desayuno como hecha' }));
+  await waitFor(() => expect(screen.getByTestId('day-kcal')).toHaveTextContent('278'));
+  expect(screen.getByText(/Sin señal/)).toHaveTextContent('1 comida pendiente de enviar');
+  expect(outbox()).toHaveLength(1);
+  // Tried once, with no answer.
+  const tried = posts(calls, '/api/v2/nutritiondiary/');
+  expect(tried).toHaveLength(1);
+
+  down = false;
+  await flushOutbox();
+  const sent = posts(calls, '/api/v2/nutritiondiary/');
+  expect(sent).toHaveLength(2);
+  expect(sent[1].body).toMatchObject({ plan: 'asg1', meal: 'desayuno', ingredient: 60, amount: 75 });
+  // The same id both times, so the server can never store it twice.
+  expect((sent[1].body as { id: string }).id).toBe((tried[0].body as { id: string }).id);
+  expect(outbox()).toEqual([]);
 });
