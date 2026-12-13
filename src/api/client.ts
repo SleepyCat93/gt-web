@@ -1,7 +1,24 @@
+import { logError } from '../lib/errorLog';
 import { appHeaders, serverPath, serverUrl } from './server';
 import { AuthError, getAccess, refreshAccess } from './auth';
 import { getActingAs } from './acting';
-import { netFetch, TIMEOUT_MS, UPLOAD_TIMEOUT_MS, VIDEO_UPLOAD_TIMEOUT_MS } from './net';
+import { netFetch, OfflineError, TIMEOUT_MS, UPLOAD_TIMEOUT_MS, VIDEO_UPLOAD_TIMEOUT_MS } from './net';
+import {
+  dropFirst,
+  enqueue,
+  isNotFound,
+  NOT_FOUND,
+  isKept,
+  isQueued,
+  markTried,
+  outbox,
+  overlay,
+  recall,
+  remember,
+  withId,
+  type QueuedChange,
+} from './offline';
+import { setConnection } from './connection';
 
 /** Requests that are always the trainer's own, never the client's. */
 const OWN_PATHS = ['/api/v2/trainer-client/', '/api/v2/consent/', '/api/v2/processor-agreement/', '/api/v2/account-delete/'];
@@ -34,15 +51,30 @@ async function tokenRejected(res: Response): Promise<boolean> {
   return body?.code === 'token_not_valid';
 }
 
+/** Who a request is made as: the client a trainer works as, or null for oneself. */
+const actingFor = (path: string, own: boolean): number | null =>
+  own || OWN_PATHS.some((p) => path.startsWith(p)) ? null : (getActingAs()?.id ?? null);
+
+/** With a copy to fall back on, a weak signal is given up on sooner. */
+const KEPT_TIMEOUT_MS = 6_000;
+
 /** A request to wger with the user's token, retrying once after a token refresh. */
-async function send(path: string, init: RequestInit, own: boolean, json: boolean): Promise<Response> {
-  const acting = own || OWN_PATHS.some((p) => path.startsWith(p)) ? null : getActingAs();
+async function send(
+  path: string,
+  init: RequestInit,
+  own: boolean,
+  json: boolean,
+  opts: { acting?: number | null; ms?: number } = {},
+): Promise<Response> {
+  const actingId = opts.acting !== undefined ? opts.acting : actingFor(path, own);
+  const acting = actingId === null ? null : { id: actingId };
   const ms =
-    init.body instanceof FormData
+    opts.ms ??
+    (init.body instanceof FormData
       ? init.body.has('video')
         ? VIDEO_UPLOAD_TIMEOUT_MS
         : UPLOAD_TIMEOUT_MS
-      : TIMEOUT_MS;
+      : TIMEOUT_MS);
   const go = (token: string | null) =>
     netFetch(serverUrl(path), {
       ...init,
@@ -74,9 +106,137 @@ async function send(path: string, init: RequestInit, own: boolean, json: boolean
  * `own` sends it as the signed-in user even while working as a client.
  */
 export async function api<T>(path: string, init: RequestInit = {}, own = false): Promise<T> {
+  const method = (init.method ?? 'GET').toUpperCase();
+  const acting = actingFor(path, own);
+  if (method === 'GET' && isKept(path)) return keptGet<T>(path, init, own, acting);
+  if ((method === 'POST' || method === 'PATCH' || method === 'DELETE') && isQueued(path, method) && typeof init.body !== 'object')
+    return queuedWrite<T>(path, init, own, acting, method);
   const res = await send(path, init, own, true);
+  setConnection(true);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** A GET whose answer is kept: without a connection, the kept copy answers. */
+async function keptGet<T>(path: string, init: RequestInit, own: boolean, acting: number | null): Promise<T> {
+  const copy = recall(acting, path);
+  try {
+    const res = await send(path, init, own, true, copy === undefined ? {} : { ms: KEPT_TIMEOUT_MS });
+    const data = res.status === 204 ? undefined : await res.json();
+    remember(acting, path, data);
+    setConnection(true);
+    return overlay(acting, path, data) as T;
+  } catch (e) {
+    // A module this server lacks (404) is remembered as missing too.
+    if (e instanceof ApiError && e.status === 404) remember(acting, path, NOT_FOUND);
+    if (!(e instanceof OfflineError)) throw e;
+    setConnection(false);
+    if (copy === undefined) throw e;
+    if (isNotFound(copy)) throw new ApiError(404, path, null);
+    const data = overlay(acting, path, copy);
+    if (data === undefined) throw new ApiError(404, path, null);
+    return data as T;
+  }
+}
+
+/**
+ * Saving a set, a session or a diary entry. Without a connection (or while
+ * earlier changes still wait) it joins the queue and answers as if saved.
+ */
+async function queuedWrite<T>(
+  path: string,
+  init: RequestInit,
+  own: boolean,
+  acting: number | null,
+  method: 'POST' | 'PATCH' | 'DELETE',
+): Promise<T> {
+  let body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+  if (method === 'POST') body = withId(body);
+  if (outbox().length) {
+    const result = enqueue(acting, path, method, body);
+    void flushOutbox();
+    return result as T;
+  }
+  try {
+    const res = await send(path, { ...init, body: method === 'DELETE' ? undefined : JSON.stringify(body) }, own, true);
+    setConnection(true);
+    return (res.status === 204 ? undefined : await res.json()) as T;
+  } catch (e) {
+    if (!(e instanceof OfflineError)) throw e;
+    setConnection(false);
+    const result = enqueue(acting, path, method, body);
+    // It may have reached the server before the connection dropped.
+    const last = outbox().at(-1);
+    if (last && method === 'POST') markTried(last.n);
+    return result as T;
+  }
+}
+
+const pathOf = (c: QueuedChange) =>
+  c.method === 'POST' ? `/api/v2/${c.collection}/` : `/api/v2/${c.collection}/${encodeURIComponent(c.id)}/`;
+
+let flushing: Promise<number> | null = null;
+let afterSend: (() => void) | null = null;
+
+/**
+ * Send the queue whenever there may be a connection again: when the phone
+ * says so, when the app comes back to the screen, and every 20 seconds while
+ * something waits. `onSent` refreshes what is on screen.
+ */
+export function startOutboxSync(onSent: () => void): void {
+  afterSend = onSent;
+  const run = () => {
+    if (outbox().length) void flushOutbox();
+  };
+  window.addEventListener('online', run);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') run();
+  });
+  window.setInterval(run, 20_000);
+  run();
+}
+
+/**
+ * Send the queue, oldest first. Stops at the first change the server cannot
+ * take now (no connection, the server down); a change it refuses for good
+ * is dropped. Returns how many went out.
+ */
+export function flushOutbox(): Promise<number> {
+  if (flushing) return flushing;
+  flushing = (async () => {
+    let sent = 0;
+    try {
+      for (let c = outbox()[0]; c; c = outbox()[0]) {
+        markTried(c.n);
+        try {
+          await send(
+            pathOf(c),
+            { method: c.method, body: c.method === 'DELETE' ? undefined : JSON.stringify(c.body) },
+            false,
+            true,
+            { acting: c.acting },
+          );
+          setConnection(true);
+        } catch (e) {
+          if (e instanceof OfflineError) {
+            setConnection(false);
+            break;
+          }
+          if (!(e instanceof ApiError) || e.status >= 500 || e.status === 429) break;
+          const already = c.method === 'POST' && e.status === 400 && !!e.body && typeof e.body === 'object' && 'id' in e.body;
+          const gone = c.method !== 'POST' && e.status === 404;
+          if (!already && !gone) logError(new Error(`No se pudo enviar un cambio guardado sin conexión (${e.status} en ${c.collection})`));
+        }
+        dropFirst(c.n);
+        sent++;
+      }
+    } finally {
+      flushing = null;
+    }
+    if (sent) afterSend?.();
+    return sent;
+  })();
+  return flushing;
 }
 
 /** A form upload (files): the browser sets its own Content-Type. */

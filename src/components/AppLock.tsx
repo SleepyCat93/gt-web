@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { useNavigate } from 'react-router-dom';
 import { logout } from '../api/auth';
+import { confirmSignOut } from '../api/offline';
 import {
   LOCK_AFTER_MS,
   appLockOffered,
@@ -80,6 +81,7 @@ export function AppLockGate({ children }: { children: ReactNode }) {
           <button
             className="ghost"
             onClick={() => {
+              if (!confirmSignOut()) return;
               logout();
               setLocked(false);
               navigate('/login', { replace: true });

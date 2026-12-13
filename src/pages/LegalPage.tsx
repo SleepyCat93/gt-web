@@ -174,6 +174,12 @@ function Notice() {
         iniciada, necesaria para que funcione.
       </p>
       <p>
+        <strong>Sin señal:</strong> para que puedas entrenar y apuntar comidas sin cobertura, la app guarda en tu móvil (o en tu
+        navegador) una copia de tu rutina, tus series, tus dietas y tu diario de comidas, y las series y comidas que apuntes sin
+        señal hasta enviarlas. No guarda medicación, analíticas, fotos, medidas ni check-in. Todo se borra al cerrar la sesión. Si
+        usas la web en un ordenador compartido, cierra la sesión al terminar.
+      </p>
+      <p>
         <strong>Créditos:</strong> alimentos de Open Food Facts (ODbL) y USDA FoodData Central (dominio público); ejercicios de
         wger.de (CC-BY-SA 4.0).
       </p>

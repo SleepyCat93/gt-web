@@ -7,6 +7,7 @@ import { netFetch, OfflineError } from './net';
  * Tokens rotate on every refresh.
  */
 import { setActingAs } from './acting';
+import { forgetOffline } from './offline';
 import { isChallenge, solveChallenge } from '../lib/altcha';
 import { secureToken, secureStoreAvailable } from '../lib/secureToken';
 
@@ -234,6 +235,8 @@ export function logout({ revoke = true }: { revoke?: boolean } = {}) {
     // Private mode: nothing was stored.
   }
   setActingAs(null);
+  // The copy for use without a connection holds workouts and diet: it goes too.
+  forgetOffline();
   // Medication reminders name the account's medicines and doses: none stay
   // scheduled for whoever picks up the phone next. Loaded lazily, it pulls in
   // the native plugin.
