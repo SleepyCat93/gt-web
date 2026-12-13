@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Exercise, WorkoutLog } from '../../api/training';
-import { isTimed, toSeconds, type WeightUnit } from '../../lib/units';
+import { convertWeight, isTimed, setWeightUnit, toSeconds, type WeightUnit } from '../../lib/units';
 import {
   SET_TYPES,
   bump,
@@ -133,7 +133,16 @@ export default function ExerciseCard({
           <tr>
             <th scope="col">Serie</th>
             <th scope="col">Anterior</th>
-            <th scope="col">{unit}</th>
+            <th scope="col">
+              <button
+                type="button"
+                className="unit-toggle"
+                aria-label={`Cambiar a ${unit === 'kg' ? 'libras' : 'kilos'}`}
+                onClick={() => setWeightUnit(unit === 'kg' ? 'lb' : 'kg')}
+              >
+                {unit} ⇄
+              </button>
+            </th>
             <th scope="col">{timed ? 'Seg' : 'Reps'}</th>
             <th scope="col">
               <span className="sr-only">Hecha</span>
@@ -229,6 +238,18 @@ function SetRow({
   const [v, setV] = useState(log ? fromLog() : fromSuggestion());
   const touched = useRef(false);
   const [focus, setFocus] = useState(false);
+  const shownIn = useRef(unit);
+
+  // A weight typed before switching kg ⇄ lb is converted, so it is not saved in the wrong unit.
+  useEffect(() => {
+    const from = shownIn.current;
+    shownIn.current = unit;
+    if (from === unit || log || !touched.current) return;
+    setV((x) => {
+      const n = parse(x.kg);
+      return n === null ? x : { ...x, kg: fmt(convertWeight(n, from, unit)) };
+    });
+  }, [unit, log]);
 
   // Until the person types here, the row follows the set before it (the same as the last one).
   useEffect(() => {

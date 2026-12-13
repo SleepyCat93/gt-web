@@ -13,7 +13,7 @@ export default function RestAlarmCard() {
         <legend className="small muted">Sonido</legend>
         <ul className="results">
           {REST_SOUNDS.map((s) => (
-            <li key={s.value} className="draft">
+            <li key={s.value} className="draft sound-pick">
               <label className="check inline-check">
                 <input type="radio" name="rest-sound" checked={sound === s.value} onChange={() => setRestSound(s.value)} />
                 {s.label}

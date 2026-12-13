@@ -296,3 +296,28 @@ it('opens the history of an exercise from the workout', async () => {
   expect(await within(sheet).findByText('50 kg × 5')).toBeInTheDocument();
   expect(within(sheet).getByText('5 rep × 50 kg')).toBeInTheDocument();
 });
+
+it('switches the table between kg and lb, converting what was typed, and saves in lb', async () => {
+  const { calls } = wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/ejercicios/entreno');
+
+  const card = await screen.findByRole('region', { name: 'Press de Banca' });
+  // Set 2 is typed by hand; set 1 follows the plan.
+  await user.clear(within(card).getByLabelText('Kg serie 2 de Press de Banca'));
+  await user.type(within(card).getByLabelText('Kg serie 2 de Press de Banca'), '50');
+  await user.click(within(card).getByRole('button', { name: 'Cambiar a libras' }));
+
+  expect(await within(card).findByLabelText('Lb serie 1 de Press de Banca')).toHaveValue('88');
+  expect(within(card).getByLabelText('Lb serie 2 de Press de Banca')).toHaveValue('110');
+  expect(localStorage.getItem('gt.weightUnit')).toBe('lb');
+
+  await user.click(within(card).getByRole('button', { name: 'Hecha serie 2 de Press de Banca' }));
+  await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')).toBe(true));
+  expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/workoutlog/')!.body).toMatchObject({ weight: 110, weight_unit: 2 });
+
+  // And back.
+  await user.click(within(card).getByRole('button', { name: 'Cambiar a kilos' }));
+  expect(await within(card).findByLabelText('Kg serie 1 de Press de Banca')).toHaveValue('40');
+});
