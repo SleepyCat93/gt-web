@@ -25,6 +25,12 @@ describe('login challenge', () => {
     expect(await solveChallenge(challengeFor(400, 100))).toBeNull();
   });
 
+  it('gives up on a challenge that takes too long, instead of hashing for ever', async () => {
+    // Unsolvable (the number is out of range) over a huge range: the deadline
+    // stops the search instead of walking every number.
+    expect(await solveChallenge(challengeFor(9999, 1_000_000), 0)).toBeNull();
+  });
+
   it('only accepts well-formed SHA-256 challenges', () => {
     expect(isChallenge(challengeFor(1))).toBe(true);
     expect(isChallenge({})).toBe(false);

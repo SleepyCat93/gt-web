@@ -454,6 +454,11 @@ export default function ExercisesPage() {
               No se pudo guardar la serie.
             </p>
           )}
+          {remove.isError && (
+            <p className="error" role="alert">
+              No se pudo borrar la serie.
+            </p>
+          )}
           {selected <= today &&
             (picking ? (
               <section className="card" aria-label="Añadir ejercicio">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   canInstallOnIos,
   dismissInstallHint,
@@ -238,18 +238,18 @@ export default function InstallHint() {
   const androidOpen =
     !closed && !iosOpen && androidReady && shouldOfferAndroidInstall();
 
+  const close = useCallback(() => {
+    dismissInstallHint();
+    setIosOpen(false);
+    setClosed(true);
+  }, []);
+
   useEffect(() => {
     if (!iosOpen && !androidOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
-
-  function close() {
-    dismissInstallHint();
-    setIosOpen(false);
-    setClosed(true);
-  }
+  }, [iosOpen, androidOpen, close]);
 
   if (iosOpen) {
     const safari = iosBrowser() === "safari";

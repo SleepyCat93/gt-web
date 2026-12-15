@@ -18,7 +18,7 @@ import {
   withId,
   type QueuedChange,
 } from './offline';
-import { setConnection } from './connection';
+import { setConnection, setRefused } from './connection';
 
 /** Requests that are always the trainer's own, never the client's. */
 const OWN_PATHS = ['/api/v2/trainer-client/', '/api/v2/consent/', '/api/v2/processor-agreement/', '/api/v2/account-delete/'];
@@ -54,6 +54,18 @@ async function tokenRejected(res: Response): Promise<boolean> {
 /** Who a request is made as: the client a trainer works as, or null for oneself. */
 const actingFor = (path: string, own: boolean): number | null =>
   own || OWN_PATHS.some((p) => path.startsWith(p)) ? null : (getActingAs()?.id ?? null);
+
+/**
+ * The client a request names in its own `X-Act-As-User` header. The offline
+ * copy is kept under it, not under whoever the app works as: the two answers
+ * to the same path differ, and mixing them shows one account's data in the
+ * other's screens.
+ */
+const headerActing = (init: RequestInit): number | null => {
+  const h = init.headers as Record<string, string> | undefined;
+  const n = h && typeof h === 'object' && !Array.isArray(h) ? Number(h['X-Act-As-User']) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
 
 /** With a copy to fall back on, a weak signal is given up on sooner. */
 const KEPT_TIMEOUT_MS = 6_000;
@@ -107,7 +119,7 @@ async function send(
  */
 export async function api<T>(path: string, init: RequestInit = {}, own = false): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase();
-  const acting = actingFor(path, own);
+  const acting = headerActing(init) ?? actingFor(path, own);
   if (method === 'GET' && isKept(path)) return keptGet<T>(path, init, own, acting);
   if ((method === 'POST' || method === 'PATCH' || method === 'DELETE') && isQueued(path, method) && typeof init.body !== 'object')
     return queuedWrite<T>(path, init, own, acting, method);
@@ -225,7 +237,11 @@ export function flushOutbox(): Promise<number> {
           if (!(e instanceof ApiError) || e.status >= 500 || e.status === 429) break;
           const already = c.method === 'POST' && e.status === 400 && !!e.body && typeof e.body === 'object' && 'id' in e.body;
           const gone = c.method !== 'POST' && e.status === 404;
-          if (!already && !gone) logError(new Error(`No se pudo enviar un cambio guardado sin conexión (${e.status} en ${c.collection})`));
+          if (!already && !gone) {
+            logError(new Error(`No se pudo enviar un cambio guardado sin conexión (${e.status} en ${c.collection})`));
+            // It will never go out: say so instead of letting it vanish.
+            setRefused('El servidor rechazó un cambio guardado sin conexión y no se ha guardado.');
+          }
         }
         dropFirst(c.n);
         sent++;
@@ -241,12 +257,16 @@ export function flushOutbox(): Promise<number> {
 
 /** A form upload (files): the browser sets its own Content-Type. */
 export async function apiForm<T>(path: string, form: FormData, method = 'POST'): Promise<T> {
-  return (await (await send(path, { method, body: form }, false, false)).json()) as T;
+  const res = await send(path, { method, body: form }, false, false);
+  setConnection(true);
+  return (await res.json()) as T;
 }
 
 /** A file behind the user's token, such as a private photo. */
 export async function apiBlob(path: string): Promise<Blob> {
-  return (await send(path, {}, false, false)).blob();
+  const res = await send(path, {}, false, false);
+  setConnection(true);
+  return await res.blob();
 }
 
 /** GET every page of a list, following wger's `next` links (at most `max` pages). */

@@ -26,8 +26,26 @@ export function useDailyChecks(day: string) {
 
 function useSaveDay(day: string, row: DailyCheck | undefined) {
   const qc = useQueryClient();
+  const key = ['daily-checks', addDays(day, -7)];
   return useMutation({
-    mutationFn: (changes: DailyCheckChanges) => saveDailyCheck(day, row, changes),
+    mutationFn: (changes: DailyCheckChanges) => {
+      // The row as the cache has it *now*, not as this render saw it: the
+      // wellbeing and water cards save the same day, and one whose POST just
+      // created the row must be seen, or the day is posted a second time.
+      const list = qc.getQueryData<DailyCheck[] | null>(key);
+      return saveDailyCheck(day, list?.find((c) => c.date === day) ?? row, changes);
+    },
+    onSuccess: (saved) => {
+      // In the cache at once, so the next save of the day patches it even
+      // before the refetch below lands.
+      qc.setQueryData<DailyCheck[] | null>(key, (list) =>
+        !list
+          ? list
+          : list.some((c) => c.date === day)
+            ? list.map((c) => (c.date === day ? saved : c))
+            : [...list, saved],
+      );
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: ['daily-checks'] }),
   });
 }

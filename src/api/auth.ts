@@ -15,6 +15,8 @@ const REFRESH_KEY = 'gt.refresh';
 
 let accessToken: string | null = null;
 let refreshing: Promise<string | null> | null = null;
+/** Bumped on every logout, so a refresh in flight knows it lost the race. */
+let sessionEpoch = 0;
 
 export class AuthError extends Error {}
 
@@ -238,6 +240,8 @@ function revokeOnServer(access: string | null, refresh: string | null): void {
  */
 export function logout({ revoke = true }: { revoke?: boolean } = {}) {
   if (revoke) revokeOnServer(accessToken, readRefresh());
+  // Any refresh still in flight must not bring the session back to life.
+  sessionEpoch++;
   accessToken = null;
   writeRefresh(null);
   try {
@@ -274,6 +278,7 @@ export function refreshAccess(): Promise<string | null> {
     if (accessToken !== null || sessionListeners.size) logout({ revoke: false });
     return Promise.resolve(null);
   }
+  const epoch = sessionEpoch;
   refreshing = (async () => {
     try {
       const res = await netFetch(serverUrl('/allauth/app/v1/tokens/refresh'), {
@@ -293,6 +298,9 @@ export function refreshAccess(): Promise<string | null> {
         }
         throw new OfflineError();
       }
+      // Signed out while the request was in flight: the new tokens belong to
+      // nobody here, and assigning them would keep the app «signed in».
+      if (epoch !== sessionEpoch) return null;
       const tokens = pickTokens(await res.json());
       accessToken = tokens.access_token ?? null;
       if (tokens.refresh_token) writeRefresh(tokens.refresh_token);

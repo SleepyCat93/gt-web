@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { activitySince, setActivity, type ActivityKind } from '../api/activity';
 import { useClientGoal } from '../hooks';
@@ -27,11 +27,21 @@ export default function ActivityCard({ initialDay, hideDay = false }: { initialD
   const [f, setF] = useState({ steps: '', cardio: '' });
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Values typed but not saved yet: a refetch (after saving another day, or a
+  // background refresh) must not replace them with what the server has.
+  const edited = useRef(false);
 
   // Show what the chosen day already has, so saving replaces it knowingly.
+  // Only when the day changes: later data arriving is handled below, and
+  // only while nothing has been typed.
   useEffect(() => {
+    edited.current = false;
     setF({ steps: daySteps ? String(daySteps.value) : '', cardio: dayCardio ? String(dayCardio.value) : '' });
-  }, [day, daySteps?.value, dayCardio?.value]);
+  }, [day]);
+  useEffect(() => {
+    if (edited.current) return;
+    setF({ steps: daySteps ? String(daySteps.value) : '', cardio: dayCardio ? String(dayCardio.value) : '' });
+  }, [daySteps?.value, dayCardio?.value]);
   // A new day starts unsaved; new values after a save keep the «Guardado ✓».
   useEffect(() => setSaved(false), [day]);
 
@@ -41,6 +51,9 @@ export default function ActivityCard({ initialDay, hideDay = false }: { initialD
       if (v.cardio !== (dayCardio?.value ?? null)) await setActivity('cardio', day, v.cardio, dayCardio);
     },
     onSuccess: async () => {
+      // The refetch below brings the saved values back into the fields: the
+      // edit is no longer «in progress».
+      edited.current = false;
       setSaved(true);
       await qc.invalidateQueries({ queryKey: ['activity'] });
     },
@@ -84,6 +97,7 @@ export default function ActivityCard({ initialDay, hideDay = false }: { initialD
             inputMode="numeric"
             value={f.steps}
             onChange={(e) => {
+              edited.current = true;
               setSaved(false);
               setF((x) => ({ ...x, steps: e.target.value }));
             }}
@@ -96,6 +110,7 @@ export default function ActivityCard({ initialDay, hideDay = false }: { initialD
             inputMode="numeric"
             value={f.cardio}
             onChange={(e) => {
+              edited.current = true;
               setSaved(false);
               setF((x) => ({ ...x, cardio: e.target.value }));
             }}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -77,6 +77,11 @@ function MealCard({
           );
         })}
       </ul>
+      {(removeMeal.isError || removeFood.isError) && (
+        <p className="error small" role="alert">
+          No se pudo cambiar la comida.
+        </p>
+      )}
       <button className="add" onClick={onAddFood}>
         + Añadir alimento
       </button>
@@ -93,9 +98,15 @@ export default function DietEditorPage() {
   const ingredients = useIngredients((diet.data?.meals ?? []).flatMap((m) => m.items.map((i) => i.ingredient)));
 
   const [name, setName] = useState('');
+  // Only the first load of a diet fills the field: a background refetch (or
+  // the refresh after adding a meal) must not erase the name being edited.
+  const filledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (diet.data) setName(diet.data.name);
-  }, [diet.data]);
+    if (diet.data && filledFor.current !== id) {
+      filledFor.current = id;
+      setName(diet.data.name);
+    }
+  }, [diet.data, id]);
   const [mealName, setMealName] = useState('');
   const [mealTime, setMealTime] = useState('08:00');
   const [target, setTarget] = useState<DietMeal | null>(null);
@@ -130,6 +141,7 @@ export default function DietEditorPage() {
         ingredient={picked}
         submitLabel={`Añadir a ${target.name}`}
         busy={addFood.isPending}
+        error={addFood.isError ? 'No se pudo añadir el alimento.' : null}
         onBack={() => setPicked(null)}
         onSubmit={(p) => addFood.mutate(p)}
       />
@@ -172,6 +184,11 @@ export default function DietEditorPage() {
               Nombre
               <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== diet.data.name && rename.mutate()} />
             </label>
+            {rename.isError && (
+              <p className="error small" role="alert">
+                No se pudo cambiar el nombre.
+              </p>
+            )}
             <p className="muted" data-testid="diet-total">
               Total del día: {r(total.energy)} kcal · P {r(total.protein)} g · H {r(total.carbohydrates)} g · G {r(total.fat)} g
             </p>
@@ -191,6 +208,11 @@ export default function DietEditorPage() {
             <button type="submit" disabled={!mealName.trim() || addMeal.isPending}>
               + Añadir comida
             </button>
+            {addMeal.isError && (
+              <p className="error small" role="alert">
+                No se pudo añadir la comida.
+              </p>
+            )}
           </form>
         </>
       )}

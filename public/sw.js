@@ -5,16 +5,20 @@
  * icons and the manifest. It never stores answers from the API, the login or
  * /media/: personal and health data stay off the device's cache.
  *
- *  - Page loads: network first; without a network, the cached page (the app
- *    then shows its own «Sin conexión» screen).
- *  - /assets/ and /sounds/: cache first (asset names change with every build).
+ *  - Page loads, the manifest and the icons: network first; without a
+ *    network, the cached copy (the app then shows its own «Sin conexión»
+ *    screen). The cache is named after the build's entry bundle, so a new
+ *    deploy rotates it and the old build's assets are deleted.
+ *  - /assets/ and /sounds/: cache first (their names carry the build's
+ *    hash, so their content never changes under the same address).
  *  - Everything else: straight to the network, untouched.
  *
  * It also shows the medication reminders and the end of the rest between sets
  * that wger sends by Web Push. Their text is generic on purpose: the medicine
  * is only visible inside the app.
  */
-const CACHE = "cattrainer-shell-v1";
+// Reassigned when a new build's entry bundle shows up (see rotateToBuild).
+let CACHE = "cattrainer-shell-v2";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -28,7 +32,11 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((c) => c.addAll(SHELL))
+      .then((c) =>
+        // Each file on its own: one missing (a renamed icon, a blip) must
+        // not cancel the whole install, which addAll would do.
+        Promise.all(SHELL.map((u) => c.add(u).catch(() => undefined))),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -46,6 +54,36 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/*
+ * The cache is named after the entry bundle the page loads: a new deploy
+ * (new file hashes) rotates it, and the old build's assets — which no page
+ * of the new build can use — are deleted instead of piling up forever.
+ */
+async function rotateToBuild(html) {
+  const entry = html.match(/\/assets\/[A-Za-z0-9_-]+\.js/);
+  if (!entry) return;
+  const name = `cattrainer-shell-${entry[0].slice("/assets/".length)}`;
+  if (name === CACHE) return;
+  const old = CACHE;
+  CACHE = name;
+  // The shell and the assets the new build needs are cached as they are
+  // used; the old build's copy goes now.
+  await caches.delete(old);
+}
+
+/*
+ * Only paths of this app: «//otro.org» or «/\otro.org» in a push would
+ * send the notification's tap to another site (a protocol-relative URL).
+ */
+function appUrl(u) {
+  try {
+    const parsed = new URL(u, self.location.origin);
+    return parsed.origin === self.location.origin ? parsed.pathname + parsed.search + parsed.hash : "/";
+  } catch {
+    return "/";
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -56,10 +94,12 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req)
-        .then((res) => {
+        .then(async (res) => {
           if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put("/", copy));
+            const html = await res.clone().text();
+            await rotateToBuild(html);
+            const c = await caches.open(CACHE);
+            await c.put("/", new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } }));
           }
           return res;
         })
@@ -68,11 +108,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (
-    url.pathname.startsWith("/assets/") ||
-    url.pathname.startsWith("/sounds/") ||
-    SHELL.includes(url.pathname)
-  ) {
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/sounds/")) {
+    // Cache first: their names carry the build's hash, so their content
+    // never changes under the same address.
     event.respondWith(
       caches.match(req).then(
         (hit) =>
@@ -85,6 +123,23 @@ self.addEventListener("fetch", (event) => {
             return res;
           }),
       ),
+    );
+    return;
+  }
+
+  if (SHELL.includes(url.pathname)) {
+    // Network first: the manifest and the icons change between versions,
+    // and a stale copy would keep offering the old app.
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r || Response.error())),
     );
   }
 });
@@ -99,8 +154,7 @@ self.addEventListener("push", (event) => {
   const title = typeof data.title === "string" ? data.title : "CatTrainer";
   const body =
     typeof data.body === "string" ? data.body : "Tienes un aviso pendiente.";
-  const url =
-    typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/";
+  const url = typeof data.url === "string" ? appUrl(data.url) : "/";
   if (data.kind === "rest") {
     event.waitUntil(showRestOver(title, body, url));
     return;

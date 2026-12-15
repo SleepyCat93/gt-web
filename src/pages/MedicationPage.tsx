@@ -27,7 +27,7 @@ import {
 import { disableWebPush, enableWebPush, webPushState, webPushSupported } from '../api/webPush';
 import { isIos } from '../lib/pwa';
 import { useActingAs } from '../hooks';
-import { WEEKDAY_SHORT, doseInstant, dosesOf, nextDue, scheduleText, type Dose } from '../lib/clinical';
+import { WEEKDAY_SHORT, decimalOrNull, doseInstant, dosesOf, nextDue, scheduleText, type Dose } from '../lib/clinical';
 import Loading from '../components/Loading';
 
 const KIND: Record<MedicationKind, string> = { medication: 'Medicamento', supplement: 'Suplemento', glp1: 'GLP-1' };
@@ -80,6 +80,11 @@ function DoseRow({ dose, day, onDone, readOnly }: { dose: Dose; day: string; onD
           <button className="ghost small" aria-label={`Saltar ${m.name}`} disabled={save.isPending} onClick={() => save.mutate(false)}>
             Saltar
           </button>
+        </span>
+      )}
+      {(save.isError || undo.isError) && (
+        <span className="error small" role="alert">
+          No se pudo registrar la toma.
         </span>
       )}
     </li>
@@ -201,8 +206,15 @@ function MedicationForm({ initial, onClose }: { initial: Medication | null; onCl
   const qc = useQueryClient();
   const [f, setF] = useState<MedicationInput>(initial ?? EMPTY);
   const set = <K extends keyof MedicationInput>(k: K, v: MedicationInput[K]) => setF({ ...f, [k]: v });
+  // The dose is stored as text: block anything that is not a number before
+  // it becomes «NaN mg» in the reminders.
+  const doseBad = f.dose !== null && f.dose.trim() !== '' && decimalOrNull(f.dose) === null;
   const save = useMutation({
-    mutationFn: () => saveMedication({ ...f, name: f.name.trim(), dose: f.dose === '' ? null : f.dose, times: f.times.filter(Boolean) }, initial?.id),
+    mutationFn: () =>
+      saveMedication(
+        { ...f, name: f.name.trim(), dose: f.dose == null ? null : decimalOrNull(f.dose), times: f.times.filter(Boolean) },
+        initial?.id,
+      ),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['medications'] });
       onClose();
@@ -215,7 +227,7 @@ function MedicationForm({ initial, onClose }: { initial: Medication | null; onCl
       aria-label={initial ? `Editar ${initial.name}` : 'Nuevo medicamento'}
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate();
+        if (!doseBad) save.mutate();
       }}
     >
       <div className="tabs">
@@ -284,9 +296,18 @@ function MedicationForm({ initial, onClose }: { initial: Medication | null; onCl
         Notas
         <input value={f.notes} onChange={(e) => set('notes', e.target.value)} maxLength={1000} placeholder="Con comida, en ayunas…" />
       </label>
-      {save.isError && <p className="error small">No se pudo guardar. Revisa la dosis y las fechas.</p>}
+      {doseBad && (
+        <p className="error small" role="alert">
+          La dosis debe ser un número, por ejemplo 500 o 1,5.
+        </p>
+      )}
+      {save.isError && (
+        <p className="error small" role="alert">
+          No se pudo guardar. Revisa la dosis y las fechas.
+        </p>
+      )}
       <div className="row">
-        <button type="submit" disabled={save.isPending || !f.name.trim()}>
+        <button type="submit" disabled={save.isPending || !f.name.trim() || doseBad}>
           Guardar
         </button>
         <button type="button" className="ghost" onClick={onClose}>

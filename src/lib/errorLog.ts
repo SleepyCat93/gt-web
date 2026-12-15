@@ -14,7 +14,10 @@ export interface LoggedError {
 
 export function recentErrors(): LoggedError[] {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as LoggedError[];
+    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? '[]');
+    // Corrupted or foreign content: an error list that is not a list must not
+    // break the handler that records errors.
+    return Array.isArray(v) ? (v as LoggedError[]) : [];
   } catch {
     return [];
   }

@@ -13,6 +13,8 @@ it('asks for tape measures and body fat, folds the rest, hides device metrics', 
   expect(checkinGroup(c('Agua corporal', '%'))).toBe('more');
   expect(checkinGroup(c('Masa magra', 'kg'))).toBe('more');
   expect(checkinGroup(c('Metabolismo basal', 'kcal'))).toBe('more');
+  // A bare lowercase word in a normal unit is a typed category, not an import.
+  expect(checkinGroup(c('peso', 'kg'))).toBe('more');
   for (const [name, unit] of [
     ['blood_oxygen_saturation_max', 'percent'],
     ['HRV_avg', 'ms'],

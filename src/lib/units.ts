@@ -72,6 +72,15 @@ export function subscribeWeightUnit(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+// Another tab changing the unit updates this one too. The storage event only
+// fires in the other tabs, never in the one that made the change.
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY) return;
+    cached = e.newValue === 'lb' ? 'lb' : 'kg';
+    listeners.forEach((l) => l());
+  });
+
 /** Forget the cached choice (tests clear localStorage between runs). */
 export function resetWeightUnitCache(): void {
   cached = undefined;

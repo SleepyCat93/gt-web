@@ -38,6 +38,13 @@ export default function DiaryPage() {
   const [params, setParams] = useSearchParams();
   const day = params.get('day') ?? dayString();
   const [month, setMonth] = useState(day.slice(0, 7));
+  // Back/forward changes `day` in the URL without passing the navigation
+  // buttons: the calendar follows the URL again instead of staying put.
+  const [monthForDay, setMonthForDay] = useState(day);
+  if (monthForDay !== day) {
+    setMonthForDay(day);
+    setMonth(day.slice(0, 7));
+  }
   const qc = useQueryClient();
 
   const diary = useDiary();
@@ -327,24 +334,31 @@ function MealCard({
         })}
       </ul>
       {naming ? (
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-        >
-          <label className="grow">
-            Nombre de la comida
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <button type="submit" disabled={!name.trim() || save.isPending}>
-            Guardar
-          </button>
-          <button type="button" className="ghost" onClick={() => setNaming(false)}>
-            Cancelar
-          </button>
-        </form>
+        <>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save.mutate();
+            }}
+          >
+            <label className="grow">
+              Nombre de la comida
+              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <button type="submit" disabled={!name.trim() || save.isPending}>
+              Guardar
+            </button>
+            <button type="button" className="ghost" onClick={() => setNaming(false)}>
+              Cancelar
+            </button>
+          </form>
+          {save.isError && (
+            <p className="error small" role="alert">
+              No se pudo guardar la comida. Inténtalo otra vez.
+            </p>
+          )}
+        </>
       ) : (
         <div className="meal-actions">
           <Link className="add" to={`/add/${day}/${meal.id}`}>

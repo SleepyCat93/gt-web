@@ -83,7 +83,11 @@ export function isAndroidBrowser(ua = navigator.userAgent): boolean {
 }
 
 function dismissed(): boolean {
-  return localStorage.getItem(DISMISSED) === "1";
+  try {
+    return localStorage.getItem(DISMISSED) === "1";
+  } catch {
+    return false;
+  }
 }
 
 /** Show «Add to Home Screen» help: iPhone/iPad in the browser, not yet installed, not dismissed. */
@@ -99,7 +103,11 @@ export function shouldOfferAndroidInstall(): boolean {
 }
 
 export function dismissInstallHint() {
-  localStorage.setItem(DISMISSED, "1");
+  try {
+    localStorage.setItem(DISMISSED, "1");
+  } catch {
+    // Storage blocked: the hint may show again, nothing breaks.
+  }
 }
 
 /**
@@ -146,10 +154,15 @@ export async function promptInstall(): Promise<
   if (!e) return "unavailable";
   deferredPrompt = null;
   notifyInstall();
-  await e.prompt();
-  const { outcome } = await e.userChoice;
-  if (outcome === "accepted") dismissInstallHint();
-  return outcome;
+  try {
+    await e.prompt();
+    const { outcome } = await e.userChoice;
+    if (outcome === "accepted") dismissInstallHint();
+    return outcome;
+  } catch {
+    // The browser refused the prompt: the sheet stays as it is.
+    return "unavailable";
+  }
 }
 
 /** True while the browser offers a real install (re-renders when that changes). */

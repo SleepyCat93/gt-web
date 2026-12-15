@@ -77,6 +77,8 @@ function Frame({
   // Until a point is picked, show the latest one with something in it.
   const latest = data.reduce((best, d, i) => (d.value ? i : best), data.length - 1);
   const shown = Math.min(picked ?? latest, data.length - 1);
+  // A point picked before the data shrank would index past the end: clamp it.
+  const safePicked = picked === null ? null : Math.min(picked, data.length - 1);
 
   return (
     <section className="card chart" aria-label={title}>
@@ -103,7 +105,7 @@ function Frame({
             )}
           </p>
           <div ref={ref} className="chart-box">
-            {children(width, setPicked, picked)}
+            {children(width, setPicked, safePicked)}
           </div>
           <details className="small">
             <summary>Ver tabla</summary>

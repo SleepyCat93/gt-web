@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addLabResult, deleteLabResult, listLabResults, type LabResult } from '../api/clinical';
 import { dayString, shortDay } from '../lib/date';
-import { LAB_TESTS, flagOf, type Flag } from '../lib/clinical';
+import { LAB_TESTS, decimalOrNull, flagOf, type Flag } from '../lib/clinical';
 import { readLabReport, reportDate } from '../lib/labReport';
 import { pdfLines } from '../lib/pdfText';
 import { useActingAs } from '../hooks';
@@ -59,23 +59,40 @@ function AddResults({ onClose }: { onClose: () => void }) {
   }
   const setRow = (i: number, r: Partial<Row>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...r } : x)));
   const filled = rows.filter((r) => r.value.trim() && r.name.trim());
+  // Values, minimums and maximums are stored as text: only send real numbers.
+  const badNum = rows.some(
+    (r) =>
+      (r.value.trim() !== '' && decimalOrNull(r.value) === null) ||
+      (r.low.trim() !== '' && decimalOrNull(r.low) === null) ||
+      (r.high.trim() !== '' && decimalOrNull(r.high) === null),
+  );
+  // Rows a failed attempt already sent: «Guardar» then sends only the rest
+  // instead of duplicating them on the server.
+  const sent = useRef(new Set<string>());
   const save = useMutation({
     mutationFn: async () => {
-      for (const r of filled)
+      for (const r of filled) {
+        const key = `${date}|${r.test}|${r.name.trim()}|${r.value}|${r.low}|${r.high}|${lab.trim()}`;
+        if (sent.current.has(key)) continue;
         await addLabResult({
           date,
           test: r.test,
           name: r.name.trim(),
-          value: r.value.replace(',', '.'),
+          value: decimalOrNull(r.value)!,
           unit: r.unit,
-          reference_low: r.low.trim() ? r.low.replace(',', '.') : null,
-          reference_high: r.high.trim() ? r.high.replace(',', '.') : null,
+          reference_low: r.low.trim() ? decimalOrNull(r.low) : null,
+          reference_high: r.high.trim() ? decimalOrNull(r.high) : null,
           laboratory: lab.trim(),
           notes: '',
         });
+        sent.current.add(key);
+      }
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['lab-results'] }),
-    onSuccess: onClose,
+    onSuccess: () => {
+      sent.current.clear();
+      onClose();
+    },
   });
   return (
     <form
@@ -175,9 +192,18 @@ function AddResults({ onClose }: { onClose: () => void }) {
         + Otra prueba
       </button>
       <p className="muted sub">Los rangos que salen son orientativos: si tu informe trae otros, escribe los suyos.</p>
-      {save.isError && <p className="error small">No se pudo guardar todo. Revisa los números.</p>}
+      {save.isError && (
+        <p className="error small" role="alert">
+          No se pudo guardar todo. Revisa los números.
+        </p>
+      )}
+      {badNum && (
+        <p className="error small" role="alert">
+          Hay un valor que no es un número: revisa el resultado, el mínimo y el máximo.
+        </p>
+      )}
       <div className="row">
-        <button type="submit" disabled={save.isPending || filled.length === 0}>
+        <button type="submit" disabled={save.isPending || filled.length === 0 || badNum}>
           Guardar {filled.length > 1 ? `${filled.length} resultados` : 'resultado'}
         </button>
         <button type="button" className="ghost" onClick={onClose}>

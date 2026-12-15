@@ -69,6 +69,8 @@ export interface DayKcal {
   protein: number;
   carbohydrates: number;
   fat: number;
+  /** False when some food of the day had no data loaded: its kcal count too low. */
+  complete?: boolean;
 }
 
 /** Kcal and macros of each day with food logged, oldest first. */
@@ -76,12 +78,16 @@ export function kcalByDay(logs: LogItem[], ingredients: Map<number, Ingredient>)
   const byDay = new Map<string, DayKcal>();
   for (const l of logs) {
     const day = localDay(l.datetime);
-    const t = itemTotals(l, ingredients.get(l.ingredient));
-    const cur = byDay.get(day) ?? { day, energy: 0, protein: 0, carbohydrates: 0, fat: 0 };
+    const ing = ingredients.get(l.ingredient);
+    const t = itemTotals(l, ing);
+    const cur = byDay.get(day) ?? { day, energy: 0, protein: 0, carbohydrates: 0, fat: 0, complete: true };
     cur.energy += t.energy;
     cur.protein += t.protein;
     cur.carbohydrates += t.carbohydrates;
     cur.fat += t.fat;
+    // An ingredient not (yet) loaded counts 0 kcal: the day is kept, but
+    // marked so averages leave it out instead of pulling them down.
+    if (!ing) cur.complete = false;
     byDay.set(day, cur);
   }
   return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day));
@@ -91,6 +97,7 @@ export function kcalByDay(logs: LogItem[], ingredients: Map<number, Ingredient>)
 export function weeklyAverage(days: DayKcal[]): Point[] {
   const weeks = new Map<string, { total: number; n: number }>();
   for (const d of days) {
+    if (d.complete === false) continue;
     const w = weekOf(d.day);
     const cur = weeks.get(w) ?? { total: 0, n: 0 };
     cur.total += d.energy;

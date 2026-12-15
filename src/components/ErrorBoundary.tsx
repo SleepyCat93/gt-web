@@ -3,6 +3,22 @@ import { logError } from '../lib/errorLog';
 
 const RELOADED_KEY = 'gt.chunkReload';
 
+/** sessionStorage of private mode can throw; a blocked flag only costs a re-check. */
+function readFlag(key: string): boolean {
+  try {
+    return sessionStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+}
+function writeFlag(key: string): void {
+  try {
+    sessionStorage.setItem(key, '1');
+  } catch {
+    // Nothing to do: the reload below still happens.
+  }
+}
+
 /**
  * A page's code that cannot be downloaded: usually the app was updated while
  * this tab still runs the old version, whose files no longer exist.
@@ -39,9 +55,10 @@ export default class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown) {
     logError(error);
     // An old version asking for files a new one replaced: load the new one,
-    // once (a second failure is shown, never a reload loop).
-    if (isChunkLoadError(error) && !sessionStorage.getItem(RELOADED_KEY)) {
-      sessionStorage.setItem(RELOADED_KEY, '1');
+    // once (a second failure is shown, never a reload loop). Private mode can
+    // refuse storage: then the check reads as «not yet» and the reload happens.
+    if (isChunkLoadError(error) && !readFlag(RELOADED_KEY)) {
+      writeFlag(RELOADED_KEY);
       window.location.reload();
     }
   }
@@ -64,7 +81,11 @@ export default class ErrorBoundary extends Component<Props, State> {
         <button
           type="button"
           onClick={() => {
-            sessionStorage.removeItem(RELOADED_KEY);
+            try {
+              sessionStorage.removeItem(RELOADED_KEY);
+            } catch {
+              // Already unreadable: the reload below is what matters.
+            }
             window.location.reload();
           }}
         >
