@@ -9,6 +9,19 @@ it("forgets this phone's Health Connect sync on sign-out, so the next account do
   expect(localStorage.getItem('gt.weightUnit')).toBe('kg');
 });
 
+it('forgets the workout in progress, the picked routines and the error log on sign-out', () => {
+  localStorage.setItem('gt.workout', JSON.stringify({ owner: null, routineId: 3, day: '2026-12-15' }));
+  localStorage.setItem('gt.routine', JSON.stringify({ '': 3 }));
+  localStorage.setItem('gt:errors', JSON.stringify([{ at: 'x', page: '/clientes/7', message: 'm' }]));
+  localStorage.setItem('gt.restSound', 'on');
+  logout();
+  expect(localStorage.getItem('gt.workout')).toBeNull();
+  expect(localStorage.getItem('gt.routine')).toBeNull();
+  expect(localStorage.getItem('gt:errors')).toBeNull();
+  // Settings of the device stay
+  expect(localStorage.getItem('gt.restSound')).toBe('on');
+});
+
 describe('signing out ends the session on the server', () => {
   afterEach(() => vi.unstubAllGlobals());
 
