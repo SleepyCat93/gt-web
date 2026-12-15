@@ -68,9 +68,13 @@ export default function DiaryPage() {
     setAdded(text);
     // Forget it, so going back and forth does not show it again.
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-    const t = setTimeout(() => setAdded((a) => (a === text ? null : a)), 4000);
-    return () => clearTimeout(t);
   }, [location.state, location.pathname, location.search, navigate]);
+  // Its own timer: clearing the router state above must not cancel it.
+  useEffect(() => {
+    if (!added) return;
+    const t = setTimeout(() => setAdded((a) => (a === added ? null : a)), 4000);
+    return () => clearTimeout(t);
+  }, [added]);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: keys.day(diary.data!.planId, day) });
@@ -128,7 +132,7 @@ export default function DiaryPage() {
   }
 
   // Wait for the day and its foods instead of flashing 0 kcal and «…» first.
-  if (diary.isPending || log.isPending || (ingredientsPending && items.length > 0)) return <Loading cards={3} />;
+  if (diary.isPending || log.isPending || (ingredientsPending && items.length + dietItems.length > 0)) return <Loading cards={3} />;
 
   return (
     <>

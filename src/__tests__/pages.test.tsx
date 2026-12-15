@@ -738,7 +738,9 @@ it('says on the diary that the food was added', async () => {
   await screen.findByRole('heading', { name: 'Tortilla de patatas' });
   await user.click(screen.getByRole('button', { name: 'Añadir a Merienda' }));
   expect(await screen.findByRole('status')).toHaveTextContent('Tortilla de patatas añadido a Merienda');
-});
+  // …and goes away by itself.
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), { timeout: 6000 });
+}, 15000);
 
 it('says so when the food could not be saved, instead of going back as if it was', async () => {
   wger();
