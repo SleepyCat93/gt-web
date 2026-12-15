@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { addLogItem, logSavedMeal, type FoodPortion, type Ingredient, type SavedMeal } from '../api/nutrition';
 import { rememberFood } from '../api/library';
+import { outbox } from '../api/offline';
 import { keys, useDiary, useIngredients, useSavedMeals, useSharedMeals } from '../hooks';
 import FoodPicker from '../components/FoodPicker';
 import AmountForm from '../components/AmountForm';
@@ -23,10 +24,15 @@ export default function AddFoodPage() {
   const meals: (SavedMeal & { owner_name?: string })[] = [...(own.data ?? []), ...(shared.data ?? [])];
   const savedIngredients = useIngredients(meals.flatMap((m) => m.items.map((i) => i.ingredient)));
 
-  const done = () => {
+  const done = (what: string) => {
     qc.invalidateQueries({ queryKey: keys.day(diary.data!.planId, day) });
     qc.invalidateQueries({ queryKey: ['month'] });
-    navigate(`/?day=${day}`);
+    // Say what happened on the diary, so nobody adds it twice wondering.
+    const where = meal?.name ?? 'la comida';
+    const added = outbox().length
+      ? `${what} guardado en ${where}. Se enviará cuando haya señal.`
+      : `${what} añadido a ${where}`;
+    navigate(`/?day=${day}`, { state: { added } });
   };
   const target = () => ({ planId: diary.data!.planId, mealId, mealTime: meal?.time ?? null, day });
 
@@ -37,11 +43,11 @@ export default function AddFoodPage() {
       void qc.invalidateQueries({ queryKey: keys.myFoods });
       return item;
     },
-    onSuccess: done,
+    onSuccess: () => done(picked?.name ?? 'Alimento'),
   });
   const addSaved = useMutation({
     mutationFn: (s: SavedMeal) => logSavedMeal(s, target()),
-    onSuccess: done,
+    onSuccess: (_, s) => done(s.name),
   });
 
   if (picked) {
@@ -50,6 +56,7 @@ export default function AddFoodPage() {
         ingredient={picked}
         submitLabel={`Añadir a ${meal?.name ?? 'la comida'}`}
         busy={addFood.isPending || !diary.data}
+        error={addFood.isError ? 'No se pudo guardar. Revisa la conexión e inténtalo otra vez.' : null}
         onBack={() => setPicked(null)}
         onSubmit={(p) => addFood.mutate(p)}
       />

@@ -1,4 +1,4 @@
-import { api, apiAll, instantRange, type Page } from './client';
+import { api, apiAll, dayInstantRange, instantRange, type Page } from './client';
 import { dayString, logInstant } from '../lib/date';
 import { spanishLanguageId } from './language';
 
@@ -121,7 +121,7 @@ export async function ensureDiary(): Promise<Diary> {
 
 export async function getDayLog(planId: string, day: string): Promise<LogItem[]> {
   const page = await api<Page<LogItem>>(
-    `/api/v2/nutritiondiary/?plan=${planId}&datetime__date=${day}&limit=200`,
+    `/api/v2/nutritiondiary/?plan=${planId}&${dayInstantRange(day)}&limit=200`,
   );
   return page.results;
 }

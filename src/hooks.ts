@@ -33,6 +33,11 @@ export function useDayLog(planId: string | undefined, day: string) {
 
 /** Ingredient details for a set of ids, cached across days. */
 export function useIngredients(ids: number[]): Map<number, Ingredient> {
+  return useIngredientsState(ids).map;
+}
+
+/** Like useIngredients, and whether some are still on their first load. */
+export function useIngredientsState(ids: number[]): { map: Map<number, Ingredient>; pending: boolean } {
   const unique = [...new Set(ids)];
   const results = useQueries({
     queries: unique.map((id) => ({
@@ -45,7 +50,7 @@ export function useIngredients(ids: number[]): Map<number, Ingredient> {
   results.forEach((r) => {
     if (r.data) map.set(r.data.id, r.data);
   });
-  return map;
+  return { map, pending: results.some((r) => r.isPending) };
 }
 
 /** Days of a month (YYYY-MM) that have at least one log entry. */

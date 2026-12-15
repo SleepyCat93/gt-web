@@ -1,4 +1,4 @@
-import { api, type Page } from './client';
+import { api, dayInstantRange, type Page } from './client';
 import { spanishLanguageId } from './language';
 import { logInstant } from '../lib/date';
 import { REP_UNIT, WEIGHT_UNIT_ID, convertWeight, isTimed, toSeconds, weightUnitOf, type WeightUnit } from '../lib/units';
@@ -242,7 +242,7 @@ export async function exerciseHistory(exercises: number[], before: string): Prom
 /** Sets logged in a routine on one day, oldest first. */
 export async function getDayWorkoutLogs(routineId: number, day: string): Promise<WorkoutLog[]> {
   const page = await api<Page<WorkoutLog>>(
-    `/api/v2/workoutlog/?routine=${routineId}&date__date=${day}&ordering=date&limit=300`,
+    `/api/v2/workoutlog/?routine=${routineId}&${dayInstantRange(day, 'date')}&ordering=date&limit=300`,
   );
   return page.results;
 }
