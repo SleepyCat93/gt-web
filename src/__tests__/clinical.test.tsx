@@ -27,6 +27,9 @@ const med = (extra: Partial<Medication> = {}): Medication => ({
 
 let meds: Medication[] = [];
 let labs: Record<string, unknown>[] = [];
+let doseLogs: Record<string, unknown>[] = [];
+/** Deleting a dose log (undo) fails on the server. */
+let undoFails = false;
 /** The lab result POST that fails (1 = the first), or null. */
 let failLabPost: number | null = null;
 let labPosts = 0;
@@ -39,7 +42,8 @@ function wger(missing = false) {
     if (p === '/api/v2/medication/' && init.method === 'POST') return { status: 201, body: { id: 9, ...JSON.parse(String(init.body)) } };
     if (p === '/api/v2/medication/') return { body: page(meds) };
     if (p === '/api/v2/medication-log/' && init.method === 'POST') return { status: 201, body: { id: 70, ...JSON.parse(String(init.body)) } };
-    if (p === '/api/v2/medication-log/') return { body: page([]) };
+    if (p.startsWith('/api/v2/medication-log/') && init.method === 'DELETE' && undoFails) return { status: 500, body: {} };
+    if (p === '/api/v2/medication-log/') return { body: page(doseLogs) };
     if (p === '/api/v2/lab-result/' && init.method === 'POST' && ++labPosts === failLabPost) return { status: 500, body: {} };
     if (p === '/api/v2/lab-result/' && init.method === 'POST') return { status: 201, body: { id: 80, ...JSON.parse(String(init.body)) } };
     if (p === '/api/v2/lab-result/') return { body: page(labs) };
@@ -62,6 +66,8 @@ beforeEach(() => {
   meds = [];
   labs = [];
   failLabPost = null;
+  doseLogs = [];
+  undoFails = false;
   labPosts = 0;
   logout();
   localStorage.clear();
@@ -121,6 +127,22 @@ it('marks a dose as taken today', async () => {
     expect(body).toMatchObject({ medication: 1, dose: '1000', unit: 'UI', taken: true });
     expect(new Date(String(body.datetime)).getHours()).toBe(9);
   });
+});
+
+it('says that undoing failed, not that the dose could not be recorded', async () => {
+  meds = [med()];
+  const nine = new Date();
+  nine.setHours(9, 0, 0, 0);
+  doseLogs = [{ id: 70, medication: 1, datetime: nine.toISOString(), dose: '1000', unit: 'UI', taken: true, site: '', notes: '' }];
+  undoFails = true;
+  wger();
+  await login('cliente1', 'x');
+  const user = userEvent.setup();
+  renderAt('/medicacion');
+  const today = await screen.findByRole('region', { name: 'Tomas del día' });
+  await user.click(await within(today).findByRole('button', { name: 'Deshacer Vitamina D' }));
+  expect(await within(today).findByText('No se pudo deshacer la toma.')).toBeInTheDocument();
+  expect(within(today).queryByText('No se pudo registrar la toma.')).not.toBeInTheDocument();
 });
 
 it('adds a GLP-1 taken on Sundays', async () => {

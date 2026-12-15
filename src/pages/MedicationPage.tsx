@@ -82,9 +82,14 @@ function DoseRow({ dose, day, onDone, readOnly }: { dose: Dose; day: string; onD
           </button>
         </span>
       )}
-      {(save.isError || undo.isError) && (
+      {save.isError && (
         <span className="error small" role="alert">
           No se pudo registrar la toma.
+        </span>
+      )}
+      {undo.isError && (
+        <span className="error small" role="alert">
+          No se pudo deshacer la toma.
         </span>
       )}
     </li>
