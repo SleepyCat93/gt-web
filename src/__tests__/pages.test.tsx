@@ -711,3 +711,56 @@ it('logs a saved meal the trainer shared', async () => {
   await user.click(screen.getByRole('button', { name: /Añadir Batido del coach/ }));
   await waitFor(() => expect(calls.find((c) => c.method === 'POST' && c.url === '/api/v2/nutritiondiary/')?.body).toMatchObject({ ingredient: 50, amount: 100 }));
 });
+
+it("asks for the diary day from the phone's own midnight, not the server's date", async () => {
+  const calls = wger();
+  await login('cliente1', '123456');
+  const today = dayString();
+  renderAt('/');
+  await screen.findByRole('region', { name: 'Desayuno' });
+  const dayCall = calls.find((c) => c.url.startsWith('/api/v2/nutritiondiary/?plan=') && c.url.includes('datetime__gte'))!;
+  const q = new URL(dayCall.url, 'http://x').searchParams;
+  const [y, m, d] = today.split('-').map(Number);
+  expect(q.get('datetime__gte')).toBe(new Date(y, m - 1, d).toISOString());
+  expect(q.get('datetime__lt')).toBe(new Date(y, m - 1, d + 1).toISOString());
+  // wger answers __date in the profile's zone: a snack at 21:00 in Caracas fell on the next day in Madrid.
+  expect(calls.some((c) => c.url.includes('datetime__date='))).toBe(false);
+});
+
+it('says on the diary that the food was added', async () => {
+  wger();
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt(`/add/${dayString()}/${mealId(2)}`);
+  await screen.findByRole('heading', { name: 'Añadir a Merienda' });
+  await user.type(screen.getByLabelText('Código de barras'), '8480000107206');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  await screen.findByRole('heading', { name: 'Tortilla de patatas' });
+  await user.click(screen.getByRole('button', { name: 'Añadir a Merienda' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Tortilla de patatas añadido a Merienda');
+  // …and goes away by itself.
+  await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument(), { timeout: 6000 });
+}, 15000);
+
+it('says so when the food could not be saved, instead of going back as if it was', async () => {
+  wger();
+  const ok = fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init: RequestInit = {}) =>
+      String(input).includes('/api/v2/nutritiondiary/') && init.method === 'POST'
+        ? new Response(JSON.stringify({ meal: ['No válido'] }), { status: 400, headers: { 'Content-Type': 'application/json' } })
+        : ok(input, init),
+    ),
+  );
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt(`/add/${dayString()}/${mealId(2)}`);
+  await screen.findByRole('heading', { name: 'Añadir a Merienda' });
+  await user.type(screen.getByLabelText('Código de barras'), '8480000107206');
+  await user.click(screen.getByRole('button', { name: 'Buscar' }));
+  await screen.findByRole('heading', { name: 'Tortilla de patatas' });
+  await user.click(screen.getByRole('button', { name: 'Añadir a Merienda' }));
+  expect(await screen.findByText(/No se pudo guardar/)).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Tortilla de patatas' })).toBeInTheDocument();
+});

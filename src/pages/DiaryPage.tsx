@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { activeOn, dietLogs, listAssigned } from '../api/diets';
 import ActivitySummary from '../components/ActivitySummary';
 import DietOfDay from '../components/DietOfDay';
 import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
-import { keys, useDayLog, useDiary, useGoals, useIngredients, useLoggedDays } from '../hooks';
+import { keys, useDayLog, useDiary, useGoals, useIngredientsState, useLoggedDays } from '../hooks';
+import Loading from '../components/Loading';
 import { addDays, dayString, formatDay } from '../lib/date';
 import Icon from '../components/Icon';
 import { grams, itemTotals, sum } from '../lib/nutrients';
@@ -52,10 +53,28 @@ export default function DiaryPage() {
     enabled: todays.length > 0,
   });
   const dietItems = todays.length > 0 ? (ticked.data ?? []) : [];
-  const ingredients = useIngredients([
+  const { map: ingredients, pending: ingredientsPending } = useIngredientsState([
     ...items.map((i) => i.ingredient),
     ...todays.flatMap((d) => d.meals.flatMap((m) => m.items.map((i) => i.ingredient))),
   ]);
+
+  // «Añadido a Merienda» after coming back from adding a food, for a few seconds.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [added, setAdded] = useState<string | null>(() => (location.state as { added?: string } | null)?.added ?? null);
+  useEffect(() => {
+    const text = (location.state as { added?: string } | null)?.added;
+    if (!text) return;
+    setAdded(text);
+    // Forget it, so going back and forth does not show it again.
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.state, location.pathname, location.search, navigate]);
+  // Its own timer: clearing the router state above must not cancel it.
+  useEffect(() => {
+    if (!added) return;
+    const t = setTimeout(() => setAdded((a) => (a === added ? null : a)), 4000);
+    return () => clearTimeout(t);
+  }, [added]);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: keys.day(diary.data!.planId, day) });
@@ -111,6 +130,9 @@ export default function DiaryPage() {
       </section>
     );
   }
+
+  // Wait for the day and its foods instead of flashing 0 kcal and «…» first.
+  if (diary.isPending || log.isPending || assigned.isPending || (todays.length > 0 && ticked.isPending) || (ingredientsPending && items.length + dietItems.length > 0)) return <Loading cards={3} />;
 
   return (
     <>
@@ -179,6 +201,11 @@ export default function DiaryPage() {
         </div>
       </div>
 
+      {added && !removed && (
+        <div className="toast" role="status">
+          {added}
+        </div>
+      )}
       {removed && (
         <div className="toast" role="status">
           Eliminado

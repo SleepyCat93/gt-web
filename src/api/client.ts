@@ -266,10 +266,23 @@ export async function apiAll<T>(path: string, max = 20): Promise<T[]> {
  * (exclusive). wger's nutrition diary accepts datetime__gte/__lt but silently
  * ignores datetime__date__gte/__lt, so the bounds are local midnights as instants.
  */
-export function instantRange(from: string, to: string): string {
+export function instantRange(from: string, to: string, field = 'datetime'): string {
   const at = (day: string) => {
     const [y, m, d] = day.split('-').map(Number);
     return encodeURIComponent(new Date(y, m - 1, d).toISOString());
   };
-  return `datetime__gte=${at(from)}&datetime__lt=${at(to)}`;
+  return `${field}__gte=${at(from)}&${field}__lt=${at(to)}`;
+}
+
+/**
+ * Query string for one local day of log entries. Never `__date=<day>`: wger
+ * resolves that in the zone of the user's profile (the server's when none was
+ * set), so food logged at 21:00 in Caracas counted for the next day in Madrid
+ * and vanished from the day it was added to.
+ */
+export function dayInstantRange(day: string, field = 'datetime'): string {
+  const [y, m, d] = day.split('-').map(Number);
+  const next = new Date(y, m - 1, d + 1);
+  const to = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`;
+  return instantRange(day, to, field);
 }

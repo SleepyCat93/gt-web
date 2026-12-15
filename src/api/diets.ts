@@ -1,4 +1,4 @@
-import { api, type Page } from './client';
+import { api, dayInstantRange, type Page } from './client';
 import { addDays } from '../lib/date';
 import {
   DIARY_PLAN_NAME,
@@ -214,7 +214,7 @@ export function assignedDays(start: string, end: string, weekdays: number[] | nu
 /** What was ticked from these diets on a day. */
 export async function dietLogs(diets: Diet[], day: string): Promise<LogItem[]> {
   const pages = await Promise.all(
-    diets.map((d) => api<Page<LogItem>>(`/api/v2/nutritiondiary/?plan=${d.id}&datetime__date=${day}&limit=200`)),
+    diets.map((d) => api<Page<LogItem>>(`/api/v2/nutritiondiary/?plan=${d.id}&${dayInstantRange(day)}&limit=200`)),
   );
   return pages.flatMap((p) => p.results);
 }

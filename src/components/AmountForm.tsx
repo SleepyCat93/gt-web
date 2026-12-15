@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FoodPortion, Ingredient } from '../api/nutrition';
 import { itemTotals } from '../lib/nutrients';
 
@@ -7,12 +7,15 @@ export default function AmountForm({
   ingredient,
   submitLabel,
   busy,
+  error,
   onBack,
   onSubmit,
 }: {
   ingredient: Ingredient;
   submitLabel: string;
   busy?: boolean;
+  /** Shown above the button when saving failed. */
+  error?: string | null;
   onBack: () => void;
   onSubmit: (portion: FoodPortion) => void;
 }) {
@@ -21,6 +24,9 @@ export default function AmountForm({
   const [unitId, setUnitId] = useState<number | null>(firstUnit ? firstUnit.id : null);
   const value = Number(amount.replace(',', '.')) || 0;
   const preview = itemTotals({ amount: value, weight_unit: unitId }, ingredient);
+  const submit = useRef<HTMLButtonElement>(null);
+  // On a phone the number keyboard covers the button: bring it into view once the keyboard is up.
+  const showButton = () => setTimeout(() => submit.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 350);
 
   return (
     <section className="card">
@@ -38,7 +44,14 @@ export default function AmountForm({
         <div className="row">
           <label>
             Cantidad
-            <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+            <input
+              inputMode="decimal"
+              enterKeyHint="done"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              onFocus={showButton}
+              required
+            />
           </label>
           <label>
             Unidad
@@ -56,7 +69,12 @@ export default function AmountForm({
           {Math.round(preview.energy)} kcal · P {Math.round(preview.protein)} g · H {Math.round(preview.carbohydrates)} g · G{' '}
           {Math.round(preview.fat)} g
         </p>
-        <button type="submit" disabled={busy || value <= 0}>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button ref={submit} type="submit" disabled={busy || value <= 0}>
           {submitLabel}
         </button>
       </form>
