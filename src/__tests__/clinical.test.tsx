@@ -6,7 +6,7 @@ import App from '../App';
 import { login, logout } from '../api/auth';
 import { setActingAs } from '../api/acting';
 import { addDays, dayString } from '../lib/date';
-import { dosesOf, dueOn, flagOf, scheduleText, weekdayOf } from '../lib/clinical';
+import { decimalOrNull, dosesOf, dueOn, flagOf, scheduleText, weekdayOf } from '../lib/clinical';
 import type { Medication } from '../api/clinical';
 import { fakeFetch, page } from './fakeWger';
 
@@ -88,6 +88,17 @@ describe('schedule', () => {
     expect(flagOf(35, 40, null)).toBe('low');
     expect(flagOf(90, 70, 100)).toBe('ok');
     expect(flagOf(90, null, null)).toBeNull();
+  });
+});
+
+describe('decimalOrNull', () => {
+  it('normalizes commas and rejects text that overflows to Infinity', () => {
+    expect(decimalOrNull('  2,5 ')).toBe('2.5');
+    expect(decimalOrNull('1000')).toBe('1000');
+    expect(decimalOrNull('abc')).toBeNull();
+    expect(decimalOrNull('')).toBeNull();
+    // Enough digits pass the regex but overflow to Infinity as a number.
+    expect(decimalOrNull('9'.repeat(400))).toBeNull();
   });
 });
 

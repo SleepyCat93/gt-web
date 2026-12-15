@@ -3,12 +3,12 @@ import { logError } from '../lib/errorLog';
 
 const RELOADED_KEY = 'gt.chunkReload';
 
-/** sessionStorage of private mode can throw; a blocked flag only costs a re-check. */
-function readFlag(key: string): boolean {
+/** null when storage is blocked (private mode): the flag's state is unknown. */
+function readFlag(key: string): boolean | null {
   try {
     return sessionStorage.getItem(key) !== null;
   } catch {
-    return false;
+    return null;
   }
 }
 function writeFlag(key: string): void {
@@ -34,6 +34,8 @@ interface Props {
   children: ReactNode;
   /** Changing it (the page's path) clears the error: the menu still works. */
   resetKey: string;
+  /** Test seam: defaults to reloading the page once. */
+  onReload?: () => void;
 }
 
 interface State {
@@ -55,11 +57,12 @@ export default class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown) {
     logError(error);
     // An old version asking for files a new one replaced: load the new one,
-    // once (a second failure is shown, never a reload loop). Private mode can
-    // refuse storage: then the check reads as «not yet» and the reload happens.
-    if (isChunkLoadError(error) && !readFlag(RELOADED_KEY)) {
+    // once (a second failure is shown, never a reload loop). When storage is
+    // blocked the flag cannot be read: show the error instead of reloading,
+    // since an unmarkable reload would loop.
+    if (isChunkLoadError(error) && readFlag(RELOADED_KEY) === false) {
       writeFlag(RELOADED_KEY);
-      window.location.reload();
+      (this.props.onReload ?? (() => window.location.reload()))();
     }
   }
 

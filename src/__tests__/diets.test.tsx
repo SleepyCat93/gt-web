@@ -26,6 +26,10 @@ interface Opts {
 
 /** Without signal: every request fails as on a phone with no connection. */
 let down = false;
+/** The library diet's name on the server (another device can rename it). */
+let libName = 'Definición';
+/** Adding a food to a diet fails on the server. */
+let foodFails = false;
 
 function wger({ coach = false, library = false, assigned = null, ticked = false }: Opts = {}) {
   let next = 500;
@@ -44,12 +48,13 @@ function wger({ coach = false, library = false, assigned = null, ticked = false 
           ...(assigned ? [{ id: 'asg1', description: 'Definición', only_logging: false, ...assigned }] : []),
         ]),
       };
-    if (p === '/api/v2/nutritionplan/lib1/') return { body: { id: 'lib1', description: 'Definición', only_logging: false, start: '2026-11-01', end: null } };
+    if (p === '/api/v2/nutritionplan/lib1/') return { body: { id: 'lib1', description: libName, only_logging: false, start: '2026-11-01', end: null } };
     if (p === '/api/v2/meal/' && init.method === 'POST') return { status: 201, body: { id: `meal-${next++}`, ...body } };
     if (p === '/api/v2/meal/' && url.searchParams.get('plan') === DIARY) return { body: page(diaryMeals) };
     if (p === '/api/v2/meal/' && ['lib1', 'asg1'].includes(url.searchParams.get('plan')!))
       return { body: page([{ id: 'desayuno', plan: url.searchParams.get('plan'), name: 'Desayuno', time: '08:00:00' }]) };
     if (p === '/api/v2/meal/') return { body: page([]) };
+    if (p === '/api/v2/mealitem/' && init.method === 'POST' && foodFails) return { status: 500, body: {} };
     if (p === '/api/v2/mealitem/' && init.method === 'POST') return { status: 201, body: { id: next++, ...body } };
     if (p === '/api/v2/mealitem/' && url.searchParams.get('meal') === 'desayuno')
       return { body: page([{ id: 7, meal: 'desayuno', ingredient: 60, weight_unit: null, amount: '75', order: 1 }]) };
@@ -78,6 +83,8 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   down = false;
+  libName = 'Definición';
+  foodFails = false;
   logout();
   localStorage.clear();
 });
@@ -119,6 +126,40 @@ it('edits a library diet: adds a meal and a food to it', async () => {
   await user.click(screen.getByRole('button', { name: 'Añadir a Desayuno' }));
   await waitFor(() => expect(posts(calls, '/api/v2/mealitem/')).toHaveLength(1));
   expect(posts(calls, '/api/v2/mealitem/')[0].body).toMatchObject({ meal: 'desayuno', ingredient: 60, amount: 100, order: 2 });
+});
+
+it('shows the new name of a diet renamed elsewhere when it reloads, so a blur does not save the old one back', async () => {
+  wger({ coach: true, library: true });
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue('Definición'));
+
+  // Another device renames it; adding a meal here reloads the diet.
+  libName = 'Definición verano';
+  await user.type(screen.getByLabelText('Nueva comida'), 'Cena');
+  await user.click(screen.getByRole('button', { name: '+ Añadir comida' }));
+  await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue('Definición verano'));
+});
+
+it('does not show the error of a failed food on the next food picked', async () => {
+  wger({ coach: true, library: true });
+  foodFails = true;
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  await user.click(within(await screen.findByRole('region', { name: 'Desayuno' })).getByRole('button', { name: '+ Añadir alimento' }));
+  await user.type(await screen.findByLabelText('Buscar alimento'), 'avena');
+  await user.click(await screen.findByRole('button', { name: /Copos de avena/ }));
+  await user.click(screen.getByRole('button', { name: 'Añadir a Desayuno' }));
+  expect(await screen.findByText('No se pudo añadir el alimento.')).toBeInTheDocument();
+
+  // Back to the list and the same food again: the form opens clean.
+  await user.click(screen.getByRole('button', { name: '‹ Volver' }));
+  await user.type(await screen.findByLabelText('Buscar alimento'), 'avena');
+  await user.click(await screen.findByRole('button', { name: /Copos de avena/ }));
+  expect(await screen.findByRole('button', { name: 'Añadir a Desayuno' })).toBeInTheDocument();
+  expect(screen.queryByText('No se pudo añadir el alimento.')).not.toBeInTheDocument();
 });
 
 it("assigns a library diet to a client: copies it into the client's account with the dates", async () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { acceptTokens, hasSession, logout } from '../api/auth';
+import { acceptTokens, hasSession, logout, refreshAccess } from '../api/auth';
 
 it("forgets this phone's Health Connect sync on sign-out, so the next account does not get its data", () => {
   localStorage.setItem('gt.healthConnect', JSON.stringify({ on: true, last: null }));
@@ -57,6 +57,32 @@ describe('signing out ends the session on the server', () => {
     acceptTokens({ meta: { access_token: 'acc', refresh_token: 'ref' } });
     logout();
     expect(hasSession()).toBe(false);
+  });
+
+  it('signing out while a token refresh is in flight also ends the session the refresh rotated', async () => {
+    let answer!: (r: Response) => void;
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) =>
+      /\/tokens\/refresh$/.test(url) ? new Promise<Response>((r) => (answer = r)) : Promise.resolve(new Response(null, { status: 401 })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    acceptTokens({ meta: { access_token: 'acc', refresh_token: 'ref' } });
+    const refreshed = refreshAccess();
+    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+    logout();
+    // The server answers the refresh after the sign-out, with a new pair.
+    answer(new Response(JSON.stringify({ meta: { access_token: 'acc2', refresh_token: 'ref2' } }), { status: 200 }));
+    expect(await refreshed).toBeNull();
+    expect(hasSession()).toBe(false);
+    expect(localStorage.getItem('gt.refresh')).toBeNull();
+    await vi.waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([, init]) =>
+            init?.method === 'DELETE' &&
+            (init.headers as Record<string, string>).Authorization === 'Bearer acc2',
+        ),
+      ).toBe(true),
+    );
   });
 
   it('a session the server already ended is not deleted again', () => {

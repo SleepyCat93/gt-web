@@ -298,10 +298,16 @@ export function refreshAccess(): Promise<string | null> {
         }
         throw new OfflineError();
       }
-      // Signed out while the request was in flight: the new tokens belong to
-      // nobody here, and assigning them would keep the app «signed in».
-      if (epoch !== sessionEpoch) return null;
       const tokens = pickTokens(await res.json());
+      // Signed out while the request was in flight: the new tokens belong to
+      // nobody here, and assigning them would keep the app «signed in». But
+      // the server already rotated the pair, and logout's revoke may have
+      // raced this very exchange: revoke the rotated tokens so no copy of
+      // the old session survives server-side.
+      if (epoch !== sessionEpoch) {
+        void revokeOnServer(tokens.access_token ?? null, tokens.refresh_token ?? null);
+        return null;
+      }
       accessToken = tokens.access_token ?? null;
       if (tokens.refresh_token) writeRefresh(tokens.refresh_token);
       return accessToken;

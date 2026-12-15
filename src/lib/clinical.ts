@@ -12,7 +12,10 @@ export const weekdayOf = (day: string) => (new Date(`${day}T12:00`).getDay() + 6
 export function decimalOrNull(raw: string): string | null {
   const t = raw.trim().replace(',', '.');
   if (!t || !/^\d+(\.\d+)?$/.test(t)) return null;
-  return String(Number(t));
+  const v = Number(t);
+  // Enough digits pass the regex but overflow to Infinity as a number.
+  if (!Number.isFinite(v)) return null;
+  return String(v);
 }
 
 export const WEEKDAY_SHORT = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];

@@ -264,6 +264,9 @@ export default function DietImportPage() {
   async function read(file: File) {
     setState('reading');
     setDiets(null);
+    // A new document starts a fresh import: names saved by an earlier attempt
+    // must not make the new file's diets skip silently.
+    savedNames.current.clear();
     try {
       const lines = /\.pdf$/i.test(file.name) || file.type === 'application/pdf' ? await pdfLines(file) : await docxLines(file);
       const found = readDietDocument(lines);
@@ -298,6 +301,10 @@ export default function DietImportPage() {
   async function save() {
     if (!diets) return;
     setState('saving');
+    // Names saved by an *earlier* attempt. Checking against a snapshot means a
+    // batch containing two diets with the same name saves both: only a diet
+    // saved before this run is skipped.
+    const savedBefore = new Set(savedNames.current);
     try {
       const lessons: Lesson[] = [];
       for (const d of chosen) {
@@ -311,7 +318,7 @@ export default function DietImportPage() {
                 ingredientId: row.ingredient.id,
                 gramsPerUnit: row.draft.unit === 'ud' ? num(row.perUnit) || null : null,
               });
-        if (savedNames.current.has(d.name)) continue;
+        if (savedBefore.has(d.name)) continue;
         await saveImportedDiet({
           name: d.name,
           meals: d.meals.map((m) => ({

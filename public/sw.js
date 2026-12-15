@@ -8,7 +8,8 @@
  *  - Page loads, the manifest and the icons: network first; without a
  *    network, the cached copy (the app then shows its own «Sin conexión»
  *    screen). The cache is named after the build's entry bundle, so a new
- *    deploy rotates it and the old build's assets are deleted.
+ *    deploy rotates it; the previous build's cache stays for the tabs still
+ *    open on it, and older ones are deleted.
  *  - /assets/ and /sounds/: cache first (their names carry the build's
  *    hash, so their content never changes under the same address).
  *  - Everything else: straight to the network, untouched.
@@ -42,33 +43,30 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)),
-        ),
-      )
-      .then(() => self.clients.claim()),
-  );
+  // The build caches are not touched here: this script does not know which
+  // build is live (CACHE is only set once a page loads), and wiping all but
+  // its own would empty the cache that open tabs of the live build use.
+  // rotateToBuild keeps their number bounded.
+  event.waitUntil(self.clients.claim());
 });
 
 /*
  * The cache is named after the entry bundle the page loads: a new deploy
- * (new file hashes) rotates it, and the old build's assets — which no page
- * of the new build can use — are deleted instead of piling up forever.
+ * (new file hashes) rotates it. Tabs still open on the previous build keep
+ * loading their files from its cache, so that one stays; the older ones —
+ * which no open page can need any more — are deleted, so caches do not pile
+ * up from deploy to deploy. caches.keys() lists them in creation order: the
+ * newest one other than the new build's is the previous build's.
  */
 async function rotateToBuild(html) {
   const entry = html.match(/\/assets\/[A-Za-z0-9_-]+\.js/);
   if (!entry) return;
   const name = `cattrainer-shell-${entry[0].slice("/assets/".length)}`;
   if (name === CACHE) return;
-  const old = CACHE;
   CACHE = name;
-  // The shell and the assets the new build needs are cached as they are
-  // used; the old build's copy goes now.
-  await caches.delete(old);
+  const others = (await caches.keys()).filter((k) => k !== name);
+  const previous = others[others.length - 1];
+  await Promise.all(others.filter((k) => k !== previous).map((k) => caches.delete(k)));
 }
 
 /*

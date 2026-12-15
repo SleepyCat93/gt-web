@@ -98,12 +98,19 @@ export default function DietEditorPage() {
   const ingredients = useIngredients((diet.data?.meals ?? []).flatMap((m) => m.items.map((i) => i.ingredient)));
 
   const [name, setName] = useState('');
-  // Only the first load of a diet fills the field: a background refetch (or
-  // the refresh after adding a meal) must not erase the name being edited.
-  const filledFor = useRef<string | null>(null);
+  // The diet id and its last server name. The field is filled on the first
+  // load of a diet and re-synced when the server's name actually changes (a
+  // rename elsewhere), so the input never keeps a stale name that a blur
+  // would save back. A background refetch returning the same server name
+  // must not erase the name being edited.
+  const syncedFor = useRef<{ id: string; name: string } | null>(null);
   useEffect(() => {
-    if (diet.data && filledFor.current !== id) {
-      filledFor.current = id;
+    if (!diet.data) return;
+    if (!syncedFor.current || syncedFor.current.id !== id) {
+      syncedFor.current = { id, name: diet.data.name };
+      setName(diet.data.name);
+    } else if (syncedFor.current.name !== diet.data.name) {
+      syncedFor.current = { id, name: diet.data.name };
       setName(diet.data.name);
     }
   }, [diet.data, id]);
@@ -142,7 +149,11 @@ export default function DietEditorPage() {
         submitLabel={`Añadir a ${target.name}`}
         busy={addFood.isPending}
         error={addFood.isError ? 'No se pudo añadir el alimento.' : null}
-        onBack={() => setPicked(null)}
+        onBack={() => {
+          // A failed add must not leave its error showing for the next food.
+          addFood.reset();
+          setPicked(null);
+        }}
         onSubmit={(p) => addFood.mutate(p)}
       />
     );

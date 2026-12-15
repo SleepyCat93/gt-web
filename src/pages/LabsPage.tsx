@@ -71,9 +71,13 @@ function AddResults({ onClose }: { onClose: () => void }) {
   const sent = useRef(new Set<string>());
   const save = useMutation({
     mutationFn: async () => {
+      // Check against a snapshot of previous attempts: the skip exists for
+      // retries, so two identical rows in one save are both sent. The unit is
+      // part of the key so changing only the unit re-sends the row.
+      const sentBefore = new Set(sent.current);
       for (const r of filled) {
-        const key = `${date}|${r.test}|${r.name.trim()}|${r.value}|${r.low}|${r.high}|${lab.trim()}`;
-        if (sent.current.has(key)) continue;
+        const key = `${date}|${r.test}|${r.name.trim()}|${r.value}|${r.low}|${r.high}|${r.unit}|${lab.trim()}`;
+        if (sentBefore.has(key)) continue;
         await addLabResult({
           date,
           test: r.test,

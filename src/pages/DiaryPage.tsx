@@ -349,7 +349,16 @@ function MealCard({
             <button type="submit" disabled={!name.trim() || save.isPending}>
               Guardar
             </button>
-            <button type="button" className="ghost" onClick={() => setNaming(false)}>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                // Discard any error from a previous attempt: the form reopens
+                // clean, and a stale «No se pudo guardar» must not show up.
+                save.reset();
+                setNaming(false);
+              }}
+            >
               Cancelar
             </button>
           </form>
@@ -371,6 +380,9 @@ function MealCard({
               title="Guardar como comida"
               onClick={() => {
                 setName(`${meal.name} ${formatDay(day).toLowerCase()}`);
+                // Start from a clean slate: a failed save earlier must not
+                // show its error the moment the form opens again.
+                save.reset();
                 setNaming(true);
               }}
             >
