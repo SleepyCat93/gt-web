@@ -118,22 +118,30 @@ export async function saveImportedDiet(diet: ImportedDiet): Promise<string> {
     { method: 'POST', body: JSON.stringify({ description: diet.name.trim(), only_logging: false }) },
     true,
   );
-  for (const m of diet.meals) {
-    if (!m.foods.length) continue;
-    const meal = await api<Meal>(
-      '/api/v2/meal/',
-      { method: 'POST', body: JSON.stringify({ plan: plan.id, name: m.name.trim().slice(0, 25), time: m.time }) },
-      true,
-    );
-    for (const [i, f] of m.foods.entries())
-      await api<MealItem>(
-        '/api/v2/mealitem/',
-        {
-          method: 'POST',
-          body: JSON.stringify({ meal: meal.id, ingredient: f.ingredientId, amount: Math.round(f.grams * 10) / 10, weight_unit: null, order: i + 1 }),
-        },
+  try {
+    for (const m of diet.meals) {
+      if (!m.foods.length) continue;
+      const meal = await api<Meal>(
+        '/api/v2/meal/',
+        { method: 'POST', body: JSON.stringify({ plan: plan.id, name: m.name.trim().slice(0, 25), time: m.time }) },
         true,
       );
+      for (const [i, f] of m.foods.entries())
+        await api<MealItem>(
+          '/api/v2/mealitem/',
+          {
+            method: 'POST',
+            body: JSON.stringify({ meal: meal.id, ingredient: f.ingredientId, amount: Math.round(f.grams * 10) / 10, weight_unit: null, order: i + 1 }),
+          },
+          true,
+        );
+    }
+  } catch (e) {
+    // Half a diet is worse than none: the retry creates it again whole, so
+    // take this one away (its meals and foods go with it). If that fails too,
+    // the trainer can still delete it from the library.
+    await api<void>(`/api/v2/nutritionplan/${plan.id}/`, { method: 'DELETE' }, true).catch(() => undefined);
+    throw e;
   }
   return plan.id;
 }

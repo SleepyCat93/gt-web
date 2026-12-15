@@ -121,7 +121,15 @@ export default function DietEditorPage() {
 
   const refresh = () =>
     Promise.all([qc.invalidateQueries({ queryKey: ['diet', id] }), qc.invalidateQueries({ queryKey: ['diet-library'] })]);
-  const rename = useMutation({ mutationFn: () => renameDiet(id, name), onSuccess: refresh });
+  const rename = useMutation({
+    mutationFn: (newName: string) => renameDiet(id, newName),
+    onSuccess: (_saved, newName) => {
+      // The refetch brings back this very name: it is ours, not a rename made
+      // elsewhere, so it must not replace what was typed since.
+      syncedFor.current = { id, name: newName.trim() };
+      return refresh();
+    },
+  });
   const addMeal = useMutation({
     mutationFn: () => addDietMeal(id, mealName, mealTime),
     onSuccess: () => {
@@ -193,7 +201,16 @@ export default function DietEditorPage() {
           <section className="card">
             <label>
               Nombre
-              <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== diet.data.name && rename.mutate()} />
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={() => {
+                  // Back to the saved name: nothing to save, and an earlier
+                  // failure no longer applies.
+                  if (name.trim() === diet.data.name) rename.reset();
+                  else if (name.trim()) rename.mutate(name);
+                }}
+              />
             </label>
             {rename.isError && (
               <p className="error small" role="alert">

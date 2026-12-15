@@ -18,8 +18,13 @@
  * that wger sends by Web Push. Their text is generic on purpose: the medicine
  * is only visible inside the app.
  */
-// Reassigned when a new build's entry bundle shows up (see rotateToBuild).
-let CACHE = "cattrainer-shell-v2";
+const PREFIX = "cattrainer-shell-";
+// The cache a first install fills when there is no build cache yet.
+const FIRST = `${PREFIX}v2`;
+// The live build's cache, once a page load in this run of the worker has
+// named it (see rotateToBuild). The browser stops and restarts workers often,
+// and a new run starts without it: activeCache() then finds it.
+let CACHE = null;
 const SHELL = [
   "/",
   "/manifest.webmanifest",
@@ -29,24 +34,49 @@ const SHELL = [
 ];
 const NEVER = ["/api/", "/allauth/", "/media/"];
 
+/** The build caches, oldest first: CacheStorage keeps them in creation order. */
+async function buildCaches() {
+  return (await caches.keys()).filter((k) => k.startsWith(PREFIX));
+}
+
+/*
+ * The cache files go to now: the live build's. Before a page load has named
+ * it in this run (a restarted worker, a new version just installed), it is the
+ * newest build cache there is. Opening a default name instead would create a
+ * cache newer than the live build's, which the next rotation would then keep
+ * as «the previous build» while deleting the live one.
+ */
+async function activeCache() {
+  if (CACHE) return CACHE;
+  const all = await buildCaches();
+  return all.length ? all[all.length - 1] : FIRST;
+}
+
+/** Keep a copy; a failure to keep it (storage full, blocked) is not an error. */
+function keep(req, res) {
+  return activeCache()
+    .then((name) => caches.open(name))
+    .then((c) => c.put(req, res))
+    .catch(() => undefined);
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE)
+    activeCache()
+      .then((name) => caches.open(name))
       .then((c) =>
         // Each file on its own: one missing (a renamed icon, a blip) must
         // not cancel the whole install, which addAll would do.
         Promise.all(SHELL.map((u) => c.add(u).catch(() => undefined))),
       )
+      .catch(() => undefined)
       .then(() => self.skipWaiting()),
   );
 });
 
 self.addEventListener("activate", (event) => {
-  // The build caches are not touched here: this script does not know which
-  // build is live (CACHE is only set once a page loads), and wiping all but
-  // its own would empty the cache that open tabs of the live build use.
-  // rotateToBuild keeps their number bounded.
+  // The build caches are not touched here: open tabs of the live build load
+  // their files from its cache. rotateToBuild keeps their number bounded.
   event.waitUntil(self.clients.claim());
 });
 
@@ -55,18 +85,27 @@ self.addEventListener("activate", (event) => {
  * (new file hashes) rotates it. Tabs still open on the previous build keep
  * loading their files from its cache, so that one stays; the older ones —
  * which no open page can need any more — are deleted, so caches do not pile
- * up from deploy to deploy. caches.keys() lists them in creation order: the
- * newest one other than the new build's is the previous build's.
+ * up from deploy to deploy. The newest build cache other than the new one is
+ * the previous build's (see activeCache: nothing newer is ever created).
  */
 async function rotateToBuild(html) {
   const entry = html.match(/\/assets\/[A-Za-z0-9_-]+\.js/);
   if (!entry) return;
-  const name = `cattrainer-shell-${entry[0].slice("/assets/".length)}`;
+  const name = `${PREFIX}${entry[0].slice("/assets/".length)}`;
   if (name === CACHE) return;
   CACHE = name;
-  const others = (await caches.keys()).filter((k) => k !== name);
+  const others = (await buildCaches()).filter((k) => k !== name);
   const previous = others[others.length - 1];
   await Promise.all(others.filter((k) => k !== previous).map((k) => caches.delete(k)));
+}
+
+/*
+ * The page without a network: the live build's copy. caches.match alone
+ * would answer from the oldest cache that has one, an older build's page.
+ */
+async function offlinePage() {
+  const live = await caches.match("/", { cacheName: await activeCache() });
+  return live || (await caches.match("/")) || Response.error();
 }
 
 /*
@@ -91,17 +130,22 @@ self.addEventListener("fetch", (event) => {
 
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
-        .then(async (res) => {
+      fetch(req).then(
+        async (res) => {
           if (res.ok) {
-            const html = await res.clone().text();
-            await rotateToBuild(html);
-            const c = await caches.open(CACHE);
-            await c.put("/", new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } }));
+            // Keeping a copy must never cost the page the network gave.
+            try {
+              const html = await res.clone().text();
+              await rotateToBuild(html);
+              await keep("/", new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } }));
+            } catch {
+              // The copy stays as it was.
+            }
           }
           return res;
-        })
-        .catch(() => caches.match("/").then((r) => r || Response.error())),
+        },
+        () => offlinePage(),
+      ),
     );
     return;
   }
@@ -114,10 +158,7 @@ self.addEventListener("fetch", (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE).then((c) => c.put(req, copy));
-            }
+            if (res.ok) void keep(req, res.clone());
             return res;
           }),
       ),
@@ -131,10 +172,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(req, copy));
-          }
+          if (res.ok) void keep(req, res.clone());
           return res;
         })
         .catch(() => caches.match(req).then((r) => r || Response.error())),

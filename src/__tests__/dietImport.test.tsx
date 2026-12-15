@@ -172,6 +172,46 @@ it('a new document starts a fresh import: a name saved by an earlier failed atte
   expect(entreno).toHaveLength(2);
 });
 
+it('a retry saves the second of two diets with the same name when only the first got through', async () => {
+  vi.mocked(docxLines).mockResolvedValueOnce(['DÍAS DE ENTRENO', 'COMIDA 1:', '200gr de pollo', 'DÍAS DE ENTRENO', 'COMIDA 1:', '2 huevos']);
+  let plans = 0;
+  const calls = wger(false, (url, init) =>
+    url.pathname === '/api/v2/nutritionplan/' && init.method === 'POST' && ++plans === 2 ? { status: 500, body: {} } : undefined,
+  );
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/importar');
+  await user.upload(await screen.findByLabelText('Elegir documento'), file());
+  await user.click(await screen.findByRole('button', { name: 'Guardar 2 dietas' }));
+  expect(await screen.findByText('No se pudo guardar. Inténtalo otra vez.')).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Guardar 2 dietas' }));
+  await screen.findByText(/2 dietas importadas/);
+  const saved = posts(calls, '/api/v2/nutritionplan/').filter((c) => (c.body as { description: string }).description === 'Volumen 1 – Entreno');
+  // The first diet once, the second one twice (failed, then saved).
+  expect(saved).toHaveLength(3);
+});
+
+it('a diet whose foods fail to save is taken away, so the retry does not leave half a copy behind', async () => {
+  let items = 0;
+  const calls = wger(false, (url, init) =>
+    url.pathname === '/api/v2/mealitem/' && init.method === 'POST' && ++items === 1 ? { status: 500, body: {} } : undefined,
+  );
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/importar');
+  await user.upload(await screen.findByLabelText('Elegir documento'), file());
+  const mango = await screen.findByRole('listitem', { name: 'Comida 2: 100gr de mango' });
+  await user.click(within(mango).getByLabelText('Incluir'));
+  await user.click(screen.getByRole('button', { name: 'Guardar dieta' }));
+  expect(await screen.findByText('No se pudo guardar. Inténtalo otra vez.')).toBeInTheDocument();
+  const halfDone = calls.filter((c) => c.method === 'DELETE' && /^\/api\/v2\/nutritionplan\/plan-\d+\/$/.test(c.url));
+  expect(halfDone).toHaveLength(1);
+
+  await user.click(screen.getByRole('button', { name: 'Guardar dieta' }));
+  await screen.findByText('Dieta importada: «Volumen 1».');
+});
+
 it('uses what it learned before', async () => {
   wger(true);
   await login('coach', '123456');

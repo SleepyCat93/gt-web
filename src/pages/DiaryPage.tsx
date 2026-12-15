@@ -355,7 +355,9 @@ function MealCard({
               onClick={() => {
                 // Discard any error from a previous attempt: the form reopens
                 // clean, and a stale «No se pudo guardar» must not show up.
-                save.reset();
+                // A save still running is not forgotten: «Guardar» stays off
+                // until it ends, so the meal cannot be saved twice.
+                if (!save.isPending) save.reset();
                 setNaming(false);
               }}
             >
@@ -381,8 +383,9 @@ function MealCard({
               onClick={() => {
                 setName(`${meal.name} ${formatDay(day).toLowerCase()}`);
                 // Start from a clean slate: a failed save earlier must not
-                // show its error the moment the form opens again.
-                save.reset();
+                // show its error the moment the form opens again (a save still
+                // running is kept, so «Guardar» stays off until it ends).
+                if (!save.isPending) save.reset();
                 setNaming(true);
               }}
             >

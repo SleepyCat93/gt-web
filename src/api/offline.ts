@@ -439,22 +439,29 @@ export function overlay(acting: number | null, path: string, data: unknown): unk
   }
   if (!isPaged(data) || p.rest !== '') return data;
   const byId = new Map(data.results.map((it) => [String(it.id), it]));
+  // Items the queue took out of the list's filter. They stay in byId while
+  // the queue is laid over, so a later change can bring them back in, and
+  // leave the page only at the end.
+  const out = new Set<string>();
   const extra: Item[] = [];
   for (const c of mine) {
     const had = byId.get(c.id);
-    if (c.method === 'DELETE') byId.delete(c.id);
-    else if (had) {
+    if (c.method === 'DELETE') {
+      byId.delete(c.id);
+      out.delete(c.id);
+    } else if (had) {
       const merged = { ...had, ...c.body };
+      byId.set(c.id, merged);
       // The patch can take the item out of the list's filter; then it leaves
       // the page instead of lingering with fields the server would not show.
-      if (matches(merged, p.params) === false) byId.delete(c.id);
-      else byId.set(c.id, merged);
+      if (matches(merged, p.params) === false) out.add(c.id);
+      else out.delete(c.id);
     } else if (c.method === 'POST' && matches(c.body, p.params)) {
       byId.set(c.id, c.body);
       extra.push(c.body);
     }
   }
-  const results = [...byId.values()];
+  const results = [...byId.entries()].filter(([id]) => !out.has(id)).map(([, it]) => it);
   return {
     ...data,
     count: data.count + results.length - data.results.length,

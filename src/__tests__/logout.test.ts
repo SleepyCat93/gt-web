@@ -85,6 +85,28 @@ describe('signing out ends the session on the server', () => {
     );
   });
 
+  it('a refresh from before signing out does not answer for the session signed in after', async () => {
+    const answers: ((r: Response) => void)[] = [];
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) =>
+      /\/tokens\/refresh$/.test(url) ? new Promise<Response>((r) => answers.push(r)) : Promise.resolve(new Response(null, { status: 401 })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const tokens = (access: string, refresh: string) => new Response(JSON.stringify({ meta: { access_token: access, refresh_token: refresh } }), { status: 200 });
+    acceptTokens({ meta: { access_token: 'acc', refresh_token: 'ref' } });
+    const old = refreshAccess();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    logout();
+    // Someone signs in again before the old refresh has an answer.
+    acceptTokens({ meta: { access_token: 'acc3', refresh_token: 'ref3' } });
+    const fresh = refreshAccess();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[0](tokens('acc2', 'ref2'));
+    answers[1](tokens('acc4', 'ref4'));
+    expect(await old).toBeNull();
+    expect(await fresh).toBe('acc4');
+    expect(localStorage.getItem('gt.refresh')).toBe('ref4');
+  });
+
   it('a session the server already ended is not deleted again', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

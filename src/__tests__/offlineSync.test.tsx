@@ -7,7 +7,7 @@ import App from '../App';
 import { login, logout } from '../api/auth';
 import { api, flushOutbox, type Page } from '../api/client';
 import { OfflineError } from '../api/net';
-import { matches, outbox, recall } from '../api/offline';
+import { enqueue, matches, outbox, overlay, recall } from '../api/offline';
 import type { PlannedSet, RoutineDay, WorkoutLog } from '../api/training';
 import { addDays, dayString, logInstant } from '../lib/date';
 import { page } from './fakeWger';
@@ -186,6 +186,21 @@ it('keeps later changes in order behind the ones waiting', async () => {
   });
   await waitFor(() => expect(outbox()).toEqual([]));
   expect(s.diary.map((x) => x.id)).toEqual([a.id, b.id]);
+});
+
+it('an item a queued edit moved out of a list comes back when a later queued edit moves it in again', () => {
+  localStorage.clear();
+  const entry = { id: 'x1', plan: 'p1', meal: 'm1', ingredient: 60, amount: '75', datetime: '' };
+  enqueue(null, '/api/v2/nutritiondiary/x1/', 'PATCH', { meal: 'm2' });
+  enqueue(null, '/api/v2/nutritiondiary/x1/', 'PATCH', { meal: 'm1' });
+  const list = overlay(null, '/api/v2/nutritiondiary/?meal=m1', page([entry])) as Page<typeof entry>;
+  expect(list.results).toEqual([{ ...entry, meal: 'm1' }]);
+  expect(list.count).toBe(1);
+  // While it is out, it is out.
+  localStorage.clear();
+  enqueue(null, '/api/v2/nutritiondiary/x1/', 'PATCH', { meal: 'm2' });
+  expect((overlay(null, '/api/v2/nutritiondiary/?meal=m1', page([entry])) as Page<typeof entry>).results).toEqual([]);
+  localStorage.clear();
 });
 
 it('wipes the copy and the queue when signing out', async () => {

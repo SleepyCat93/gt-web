@@ -66,18 +66,23 @@ function AddResults({ onClose }: { onClose: () => void }) {
       (r.low.trim() !== '' && decimalOrNull(r.low) === null) ||
       (r.high.trim() !== '' && decimalOrNull(r.high) === null),
   );
-  // Rows a failed attempt already sent: «Guardar» then sends only the rest
-  // instead of duplicating them on the server.
-  const sent = useRef(new Set<string>());
+  // Rows a failed attempt already sent, counted by content: «Guardar» then
+  // sends only the rest instead of duplicating them on the server.
+  const sent = useRef(new Map<string, number>());
   const save = useMutation({
     mutationFn: async () => {
-      // Check against a snapshot of previous attempts: the skip exists for
-      // retries, so two identical rows in one save are both sent. The unit is
-      // part of the key so changing only the unit re-sends the row.
-      const sentBefore = new Set(sent.current);
+      // Each row sent before skips one identical row now, and no more: two
+      // identical rows in one save are both sent, and a new row identical to
+      // one a failed attempt sent is sent too. The unit is part of the key so
+      // changing only the unit re-sends the row.
+      const sentBefore = new Map(sent.current);
       for (const r of filled) {
         const key = `${date}|${r.test}|${r.name.trim()}|${r.value}|${r.low}|${r.high}|${r.unit}|${lab.trim()}`;
-        if (sentBefore.has(key)) continue;
+        const already = sentBefore.get(key) ?? 0;
+        if (already > 0) {
+          sentBefore.set(key, already - 1);
+          continue;
+        }
         await addLabResult({
           date,
           test: r.test,
@@ -89,7 +94,7 @@ function AddResults({ onClose }: { onClose: () => void }) {
           laboratory: lab.trim(),
           notes: '',
         });
-        sent.current.add(key);
+        sent.current.set(key, (sent.current.get(key) ?? 0) + 1);
       }
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ['lab-results'] }),

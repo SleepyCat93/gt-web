@@ -240,8 +240,10 @@ function revokeOnServer(access: string | null, refresh: string | null): void {
  */
 export function logout({ revoke = true }: { revoke?: boolean } = {}) {
   if (revoke) revokeOnServer(accessToken, readRefresh());
-  // Any refresh still in flight must not bring the session back to life.
+  // Any refresh still in flight must not bring the session back to life,
+  // nor answer for the next session: a sign-in right after must start its own.
   sessionEpoch++;
+  refreshing = null;
   accessToken = null;
   writeRefresh(null);
   try {
@@ -312,7 +314,9 @@ export function refreshAccess(): Promise<string | null> {
       if (tokens.refresh_token) writeRefresh(tokens.refresh_token);
       return accessToken;
     } finally {
-      refreshing = null;
+      // After a sign-out, «refreshing» belongs to the next session (logout
+      // cleared it, and a newer refresh may have taken its place).
+      if (epoch === sessionEpoch) refreshing = null;
     }
   })();
   return refreshing;

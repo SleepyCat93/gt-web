@@ -30,6 +30,8 @@ let down = false;
 let libName = 'Definición';
 /** Adding a food to a diet fails on the server. */
 let foodFails = false;
+/** Renaming the library diet fails on the server. */
+let renameFails = false;
 
 function wger({ coach = false, library = false, assigned = null, ticked = false }: Opts = {}) {
   let next = 500;
@@ -48,6 +50,10 @@ function wger({ coach = false, library = false, assigned = null, ticked = false 
           ...(assigned ? [{ id: 'asg1', description: 'Definición', only_logging: false, ...assigned }] : []),
         ]),
       };
+    if (p === '/api/v2/nutritionplan/lib1/' && init.method === 'PATCH') {
+      if (renameFails) return { status: 500, body: {} };
+      libName = body.description;
+    }
     if (p === '/api/v2/nutritionplan/lib1/') return { body: { id: 'lib1', description: libName, only_logging: false, start: '2026-11-01', end: null } };
     if (p === '/api/v2/meal/' && init.method === 'POST') return { status: 201, body: { id: `meal-${next++}`, ...body } };
     if (p === '/api/v2/meal/' && url.searchParams.get('plan') === DIARY) return { body: page(diaryMeals) };
@@ -85,6 +91,7 @@ beforeEach(() => {
   down = false;
   libName = 'Definición';
   foodFails = false;
+  renameFails = false;
   logout();
   localStorage.clear();
 });
@@ -140,6 +147,54 @@ it('shows the new name of a diet renamed elsewhere when it reloads, so a blur do
   await user.type(screen.getByLabelText('Nueva comida'), 'Cena');
   await user.click(screen.getByRole('button', { name: '+ Añadir comida' }));
   await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue('Definición verano'));
+});
+
+it('keeps what was typed after a rename while the diet reloads with that rename', async () => {
+  wger({ coach: true, library: true });
+  // The reload that follows the rename waits until the test lets it through.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let hold = false;
+  const inner = globalThis.fetch;
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
+    const reload = new URL(input, 'http://gt.test').pathname === '/api/v2/nutritionplan/lib1/' && (init.method ?? 'GET') === 'GET';
+    if (reload && hold) await held;
+    return inner(input, init);
+  });
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  const field = await screen.findByLabelText('Nombre');
+  await waitFor(() => expect(field).toHaveValue('Definición'));
+
+  hold = true;
+  await user.clear(field);
+  await user.type(field, 'Volumen');
+  await user.tab();
+  await waitFor(() => expect(libName).toBe('Volumen'));
+  await user.type(screen.getByLabelText('Nombre'), ' 2');
+  release();
+  await waitFor(() => expect(screen.getByTestId('diet-total')).toBeInTheDocument());
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Volumen 2');
+});
+
+it('hides the rename error once the saved name is back', async () => {
+  wger({ coach: true, library: true });
+  renameFails = true;
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  const field = await screen.findByLabelText('Nombre');
+  await waitFor(() => expect(field).toHaveValue('Definición'));
+  await user.type(field, ' X');
+  await user.tab();
+  expect(await screen.findByText('No se pudo cambiar el nombre.')).toBeInTheDocument();
+
+  await user.clear(screen.getByLabelText('Nombre'));
+  await user.type(screen.getByLabelText('Nombre'), 'Definición');
+  await user.tab();
+  expect(screen.queryByText('No se pudo cambiar el nombre.')).not.toBeInTheDocument();
 });
 
 it('does not show the error of a failed food on the next food picked', async () => {

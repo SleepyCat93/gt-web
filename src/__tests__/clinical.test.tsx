@@ -27,6 +27,9 @@ const med = (extra: Partial<Medication> = {}): Medication => ({
 
 let meds: Medication[] = [];
 let labs: Record<string, unknown>[] = [];
+/** The lab result POST that fails (1 = the first), or null. */
+let failLabPost: number | null = null;
+let labPosts = 0;
 
 function wger(missing = false) {
   return fakeFetch((url, init) => {
@@ -37,6 +40,7 @@ function wger(missing = false) {
     if (p === '/api/v2/medication/') return { body: page(meds) };
     if (p === '/api/v2/medication-log/' && init.method === 'POST') return { status: 201, body: { id: 70, ...JSON.parse(String(init.body)) } };
     if (p === '/api/v2/medication-log/') return { body: page([]) };
+    if (p === '/api/v2/lab-result/' && init.method === 'POST' && ++labPosts === failLabPost) return { status: 500, body: {} };
     if (p === '/api/v2/lab-result/' && init.method === 'POST') return { status: 201, body: { id: 80, ...JSON.parse(String(init.body)) } };
     if (p === '/api/v2/lab-result/') return { body: page(labs) };
     if (p.startsWith('/api/v2/')) return { body: page([]) };
@@ -57,6 +61,8 @@ function renderAt(path: string) {
 beforeEach(() => {
   meds = [];
   labs = [];
+  failLabPost = null;
+  labPosts = 0;
   logout();
   localStorage.clear();
 });
@@ -170,6 +176,31 @@ it('saves lab results and shows the latest against its range', async () => {
       reference_high: '100',
     }),
   );
+});
+
+it('after a failed save, sends every identical row the server still lacks, not one per content', async () => {
+  const calls = wger();
+  failLabPost = 2;
+  await login('cliente1', 'x');
+  const user = userEvent.setup();
+  renderAt('/analiticas');
+  await user.click(await screen.findByRole('button', { name: '+ Añadir resultados' }));
+  const form = screen.getByRole('form', { name: 'Añadir resultados' });
+  // Two identical rows: the same test, value and range, measured twice.
+  await user.click(within(form).getByRole('button', { name: '+ Otra prueba' }));
+  for (const i of [0, 1]) {
+    await user.selectOptions(within(form).getAllByLabelText('Prueba')[i], 'Vitamina D');
+    await user.type(within(form).getAllByLabelText('Resultado')[i], '24,5');
+  }
+  await user.click(within(form).getByRole('button', { name: 'Guardar 2 resultados' }));
+  // The first row reaches the server, the second fails.
+  await waitFor(() => expect(within(form).getByRole('button', { name: 'Guardar 2 resultados' })).toBeEnabled());
+  expect(labPosts).toBe(2);
+
+  await user.click(within(form).getByRole('button', { name: 'Guardar 2 resultados' }));
+  await waitFor(() => expect(screen.queryByRole('form', { name: 'Añadir resultados' })).not.toBeInTheDocument());
+  // The retry skips the row already saved and sends the other: two saved in all.
+  expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/lab-result/')).toHaveLength(3);
 });
 
 it('says so on a server without the module', async () => {

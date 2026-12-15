@@ -264,9 +264,9 @@ export default function DietImportPage() {
   async function read(file: File) {
     setState('reading');
     setDiets(null);
-    // A new document starts a fresh import: names saved by an earlier attempt
+    // A new document starts a fresh import: diets saved by an earlier attempt
     // must not make the new file's diets skip silently.
-    savedNames.current.clear();
+    saved.current.clear();
     try {
       const lines = /\.pdf$/i.test(file.name) || file.type === 'application/pdf' ? await pdfLines(file) : await docxLines(file);
       const found = readDietDocument(lines);
@@ -295,19 +295,17 @@ export default function DietImportPage() {
   const left = diets ? pending(diets) : 0;
   const chosen = (diets ?? []).filter((d) => d.include && d.name.trim());
 
-  // Diets a failed attempt already sent: «Guardar» then skips them instead
-  // of duplicating them on the server.
-  const savedNames = useRef(new Set<string>());
+  // Diets of this document a failed attempt already saved, by their place in
+  // it (two diets can share a name): «Guardar» then skips them instead of
+  // duplicating them on the server.
+  const saved = useRef(new Set<number>());
   async function save() {
     if (!diets) return;
     setState('saving');
-    // Names saved by an *earlier* attempt. Checking against a snapshot means a
-    // batch containing two diets with the same name saves both: only a diet
-    // saved before this run is skipped.
-    const savedBefore = new Set(savedNames.current);
     try {
       const lessons: Lesson[] = [];
-      for (const d of chosen) {
+      for (const [i, d] of diets.entries()) {
+        if (!d.include || !d.name.trim()) continue;
         // The choices are remembered for every chosen diet, including one
         // that an earlier attempt already saved.
         for (const m of d.meals)
@@ -318,7 +316,7 @@ export default function DietImportPage() {
                 ingredientId: row.ingredient.id,
                 gramsPerUnit: row.draft.unit === 'ud' ? num(row.perUnit) || null : null,
               });
-        if (savedBefore.has(d.name)) continue;
+        if (saved.current.has(i)) continue;
         await saveImportedDiet({
           name: d.name,
           meals: d.meals.map((m) => ({
@@ -329,7 +327,7 @@ export default function DietImportPage() {
               .map((row) => ({ ingredientId: row.ingredient!.id, grams: rowGrams(row) })),
           })),
         });
-        savedNames.current.add(d.name);
+        saved.current.add(i);
       }
       // The diets are saved; a failure to remember the choices must not undo that.
       await learn(lessons, learned.data ?? new Map()).catch(() => undefined);
