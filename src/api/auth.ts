@@ -185,7 +185,18 @@ if (typeof window !== 'undefined')
  * Phone-wide settings that belong to whoever is signed in: Health Connect sync
  * would otherwise send this phone's steps and sleep to the next account.
  */
-const PER_ACCOUNT_KEYS = ['gt.healthConnect', 'gt.appLock', 'gt.appLockOffered'];
+// What belongs to the account, not to the device: the next person who signs
+// in on this phone must not see or continue it. The workout in progress is
+// kept under the account's own sign-in (owner null), so it would show up as
+// the next account's; the picked routines and the error log name its pages.
+const PER_ACCOUNT_KEYS = [
+  'gt.healthConnect',
+  'gt.appLock',
+  'gt.appLockOffered',
+  'gt.workout',
+  'gt.routine',
+  'gt:errors',
+];
 
 /**
  * End the session on the server too (allauth deletes it, so every refresh
