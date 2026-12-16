@@ -239,6 +239,20 @@ function SetRow({
   const touched = useRef(false);
   const [focus, setFocus] = useState(false);
   const shownIn = useRef(unit);
+  // The hint hides a moment after the field loses focus (so a tap reaching a
+  // button still counts); the pending timer is cleared on unmount, or on a
+  // new focus, so it cannot hide the hint while the field is focused again.
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (focusTimer.current) clearTimeout(focusTimer.current);
+    },
+    [],
+  );
+  const cancelFocusTimer = () => {
+    if (focusTimer.current) clearTimeout(focusTimer.current);
+    focusTimer.current = null;
+  };
 
   // A weight typed before switching kg ⇄ lb is converted, so it is not saved in the wrong unit.
   useEffect(() => {
@@ -312,10 +326,14 @@ function SetRow({
             value={v.kg}
             placeholder="—"
             onFocus={(e) => {
+              cancelFocusTimer();
               setFocus(true);
               e.target.select();
             }}
-            onBlur={() => setTimeout(() => setFocus(false), 150)}
+            onBlur={() => {
+              cancelFocusTimer();
+              focusTimer.current = setTimeout(() => setFocus(false), 150);
+            }}
             onChange={(e) => change('kg', e.target.value)}
           />
         </td>

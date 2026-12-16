@@ -38,6 +38,13 @@ export default function DiaryPage() {
   const [params, setParams] = useSearchParams();
   const day = params.get('day') ?? dayString();
   const [month, setMonth] = useState(day.slice(0, 7));
+  // Back/forward changes `day` in the URL without passing the navigation
+  // buttons: the calendar follows the URL again instead of staying put.
+  const [monthForDay, setMonthForDay] = useState(day);
+  if (monthForDay !== day) {
+    setMonthForDay(day);
+    setMonth(day.slice(0, 7));
+  }
   const qc = useQueryClient();
 
   const diary = useDiary();
@@ -328,23 +335,34 @@ function MealCard({
       </ul>
       {naming ? (
         <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save.mutate();
-          }}
-        >
-          <label className="grow">
-            Nombre de la comida
-            <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <button type="submit" disabled={!name.trim() || save.isPending}>
-            Guardar
-          </button>
-          <button type="button" className="ghost" onClick={() => setNaming(false)}>
-            Cancelar
-          </button>
-        </form>
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save.mutate();
+            }}
+          >
+            <label className="grow">
+              Nombre de la comida
+              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <button type="submit" disabled={!name.trim() || save.isPending}>
+              Guardar
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                // Discard any error from a previous attempt: the form reopens
+                // clean, and a stale «No se pudo guardar» must not show up.
+                // A save still running is not forgotten: «Guardar» stays off
+                // until it ends, so the meal cannot be saved twice.
+                if (!save.isPending) save.reset();
+                setNaming(false);
+              }}
+            >
+              Cancelar
+            </button>
+          </form>
       ) : (
         <div className="meal-actions">
           <Link className="add" to={`/add/${day}/${meal.id}`}>
@@ -357,6 +375,10 @@ function MealCard({
               title="Guardar como comida"
               onClick={() => {
                 setName(`${meal.name} ${formatDay(day).toLowerCase()}`);
+                // Start from a clean slate: a failed save earlier must not
+                // show its error the moment the form opens again (a save still
+                // running is kept, so «Guardar» stays off until it ends).
+                if (!save.isPending) save.reset();
                 setNaming(true);
               }}
             >
@@ -364,6 +386,12 @@ function MealCard({
             </button>
           )}
         </div>
+      )}
+      {/* Outside the form: a save that fails after «Cancelar» still says so. */}
+      {save.isError && (
+        <p className="error small" role="alert">
+          No se pudo guardar la comida. Inténtalo otra vez.
+        </p>
       )}
       {savedAs && (
         <p className="muted small" role="status">

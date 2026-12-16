@@ -47,6 +47,26 @@ it('adds up kcal per local day and averages weeks over the days with food', () =
   expect(weeklyAverage(days)).toEqual([{ day: '2026-11-30', value: 700 }]);
 });
 
+it('leaves days with an ingredient still loading out of the averages', () => {
+  const ing = new Map([[60, avena as never]]);
+  const log = (day: string, ingredient: number, amount: number) => ({
+    id: `${day}${ingredient}${amount}`,
+    plan: 'p',
+    meal: null,
+    ingredient,
+    weight_unit: null,
+    datetime: dayToInstant(day, '09:00'),
+    amount,
+  });
+  // Ingredient 61 is not loaded yet: its 200 g would count 0 kcal.
+  const days = kcalByDay([log('2026-11-30', 60, 100), log('2026-12-01', 61, 200)], ing);
+  expect(days.map((d) => [d.day, d.energy, d.complete])).toEqual([
+    ['2026-11-30', 400, true],
+    ['2026-12-01', 0, false],
+  ]);
+  expect(weeklyAverage(days)).toEqual([{ day: '2026-11-30', value: 400 }]);
+});
+
 it('counts training days, sets and volume per week, including empty weeks', () => {
   const set = (date: string, weight: number | null, reps: number) => ({ id: date + weight, date, session: null, routine: null, iteration: null, slot_entry: null, exercise: 1, repetitions: reps, weight });
   const weeks = trainingByWeek([set('2026-11-16', 50, 10), set('2026-11-16', 50, 8), set('2026-11-18', null, 12)], '2026-11-10', '2026-11-30');

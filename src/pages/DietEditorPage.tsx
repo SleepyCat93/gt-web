@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -30,8 +30,22 @@ function MealCard({
   onChanged: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const removeMeal = useMutation({ mutationFn: () => deleteDietMeal(meal.id), onSuccess: onChanged });
-  const removeFood = useMutation({ mutationFn: deleteDietFood, onSuccess: onChanged });
+  // One message serves both removals: whichever succeeds last clears the
+  // other's old failure, so it does not linger after a change that worked.
+  const removeMeal = useMutation({
+    mutationFn: () => deleteDietMeal(meal.id),
+    onSuccess: () => {
+      removeFood.reset();
+      onChanged();
+    },
+  });
+  const removeFood = useMutation({
+    mutationFn: deleteDietFood,
+    onSuccess: () => {
+      removeMeal.reset();
+      onChanged();
+    },
+  });
   const kcal = sum(meal.items.map((i) => itemTotals(i, ingredients.get(i.ingredient)))).energy;
 
   return (
@@ -77,6 +91,11 @@ function MealCard({
           );
         })}
       </ul>
+      {(removeMeal.isError || removeFood.isError) && (
+        <p className="error small" role="alert">
+          No se pudo cambiar la comida.
+        </p>
+      )}
       <button className="add" onClick={onAddFood}>
         + Añadir alimento
       </button>
@@ -93,9 +112,22 @@ export default function DietEditorPage() {
   const ingredients = useIngredients((diet.data?.meals ?? []).flatMap((m) => m.items.map((i) => i.ingredient)));
 
   const [name, setName] = useState('');
+  // The diet id and its last server name. The field is filled on the first
+  // load of a diet and re-synced when the server's name actually changes (a
+  // rename elsewhere), so the input never keeps a stale name that a blur
+  // would save back. A background refetch returning the same server name
+  // must not erase the name being edited.
+  const syncedFor = useRef<{ id: string; name: string } | null>(null);
   useEffect(() => {
-    if (diet.data) setName(diet.data.name);
-  }, [diet.data]);
+    if (!diet.data) return;
+    if (!syncedFor.current || syncedFor.current.id !== id) {
+      syncedFor.current = { id, name: diet.data.name };
+      setName(diet.data.name);
+    } else if (syncedFor.current.name !== diet.data.name) {
+      syncedFor.current = { id, name: diet.data.name };
+      setName(diet.data.name);
+    }
+  }, [diet.data, id]);
   const [mealName, setMealName] = useState('');
   const [mealTime, setMealTime] = useState('08:00');
   const [target, setTarget] = useState<DietMeal | null>(null);
@@ -103,7 +135,15 @@ export default function DietEditorPage() {
 
   const refresh = () =>
     Promise.all([qc.invalidateQueries({ queryKey: ['diet', id] }), qc.invalidateQueries({ queryKey: ['diet-library'] })]);
-  const rename = useMutation({ mutationFn: () => renameDiet(id, name), onSuccess: refresh });
+  const rename = useMutation({
+    mutationFn: (newName: string) => renameDiet(id, newName),
+    onSuccess: (_saved, newName) => {
+      // The refetch brings back this very name: it is ours, not a rename made
+      // elsewhere, so it must not replace what was typed since.
+      syncedFor.current = { id, name: newName.trim() };
+      return refresh();
+    },
+  });
   const addMeal = useMutation({
     mutationFn: () => addDietMeal(id, mealName, mealTime),
     onSuccess: () => {
@@ -130,7 +170,12 @@ export default function DietEditorPage() {
         ingredient={picked}
         submitLabel={`Añadir a ${target.name}`}
         busy={addFood.isPending}
-        onBack={() => setPicked(null)}
+        error={addFood.isError ? 'No se pudo añadir el alimento.' : null}
+        onBack={() => {
+          // A failed add must not leave its error showing for the next food.
+          addFood.reset();
+          setPicked(null);
+        }}
         onSubmit={(p) => addFood.mutate(p)}
       />
     );
@@ -170,8 +215,27 @@ export default function DietEditorPage() {
           <section className="card">
             <label>
               Nombre
-              <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== diet.data.name && rename.mutate()} />
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                onBlur={() => {
+                  // Back to the saved name: nothing to save, and an earlier
+                  // failure no longer applies.
+                  if (name.trim() === diet.data.name) rename.reset();
+                  else if (name.trim()) rename.mutate(name);
+                  else {
+                    // A diet needs a name: left empty, the saved one comes back.
+                    setName(diet.data.name);
+                    rename.reset();
+                  }
+                }}
+              />
             </label>
+            {rename.isError && (
+              <p className="error small" role="alert">
+                No se pudo cambiar el nombre.
+              </p>
+            )}
             <p className="muted" data-testid="diet-total">
               Total del día: {r(total.energy)} kcal · P {r(total.protein)} g · H {r(total.carbohydrates)} g · G {r(total.fat)} g
             </p>
@@ -191,6 +255,11 @@ export default function DietEditorPage() {
             <button type="submit" disabled={!mealName.trim() || addMeal.isPending}>
               + Añadir comida
             </button>
+            {addMeal.isError && (
+              <p className="error small" role="alert">
+                No se pudo añadir la comida.
+              </p>
+            )}
           </form>
         </>
       )}

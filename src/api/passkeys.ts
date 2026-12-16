@@ -74,7 +74,16 @@ export class PasswordNeeded extends Error {
   }
 }
 
-export class PasskeyError extends Error {}
+export class PasskeyError extends Error {
+  constructor(
+    message: string,
+    /** The HTTP status behind it, when the server answered with one. */
+    readonly status?: number,
+  ) {
+    super(message);
+    this.name = 'PasskeyError';
+  }
+}
 
 /** This device already holds a passkey for the account (the server listed it). */
 export class PasskeyAlreadyHere extends PasskeyError {
@@ -264,10 +273,10 @@ async function account(path: string, init: RequestInit = {}): Promise<Record<str
   // Signed in, but allauth wants the password again before touching passkeys.
   if (res.status === 401 && signedIn()) throw new PasswordNeeded();
   if (res.status === 401 || res.status === 410) throw new AuthError('Tu sesión ha caducado. Cierra sesión y vuelve a entrar.');
-  if (res.status === 429) throw new PasskeyError('Demasiados intentos. Espera unos minutos y vuelve a probar.');
+  if (res.status === 429) throw new PasskeyError('Demasiados intentos. Espera unos minutos y vuelve a probar.', 429);
   if (!res.ok) {
     const message = (body?.errors as { message?: string }[] | undefined)?.[0]?.message;
-    throw new PasskeyError(message ?? `El servidor no lo ha aceptado (código ${res.status}).`);
+    throw new PasskeyError(message ?? `El servidor no lo ha aceptado (código ${res.status}).`, res.status);
   }
   return body;
 }
@@ -296,7 +305,12 @@ export async function confirmPassword(password: string): Promise<void> {
     const proof = await challengeHeader();
     await account(REAUTHENTICATE, { method: 'POST', headers: proof, body: JSON.stringify({ password }) });
   } catch (err) {
-    if (err instanceof PasskeyError || err instanceof PasswordNeeded) throw new PasskeyError('Contraseña incorrecta.');
+    // Only allauth's «no» to the password (400) becomes «Contraseña
+    // incorrecta.»: a rate limit or a server failure keeps its own message
+    // instead of blaming the password.
+    if (err instanceof PasskeyError && (err.status === undefined || err.status === 400))
+      throw new PasskeyError('Contraseña incorrecta.');
+    if (err instanceof PasswordNeeded) throw new PasskeyError('Contraseña incorrecta.');
     throw err;
   }
 }

@@ -38,6 +38,31 @@ it('adds only what the app lacks and never lowers a typed value', () => {
   expect(plan.cardio).toEqual([{ day: '2026-11-30', value: 32 }]);
 });
 
+it('never replaces a typed sleep, not even 0 h', () => {
+  const plan = planSync(
+    {
+      steps: new Map(),
+      weight: new Map(),
+      sleep: new Map([
+        ['2026-11-28', 7],
+        ['2026-11-29', 6.5],
+      ]),
+      cardio: new Map(),
+    },
+    {
+      steps: new Map(),
+      weightDays: new Set(),
+      sleep: new Map([
+        ['2026-11-28', 0],
+        ['2026-11-29', null],
+      ]),
+      cardio: new Map(),
+    },
+  );
+  // 0 h is a typed record and stays; null means «no anotado» and gets filled.
+  expect(plan.sleep).toEqual([{ day: '2026-11-29', hours: 6.5 }]);
+});
+
 it('turns samples into days', () => {
   const at = (d: string) => new Date(d).toISOString();
   expect(

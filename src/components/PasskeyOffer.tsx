@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useActingAs } from '../hooks';
 import { PasskeyAlreadyHere, passkeysOnServer } from '../api/passkeys';
@@ -34,19 +34,19 @@ export default function PasskeyOffer() {
   const flow = usePasskeyFlow(() => setDone(true));
   const alreadyHere = flow.run.error instanceof PasskeyAlreadyHere;
 
+  const later = useCallback(() => {
+    if (!done && !alreadyHere) dismissPasskeyOffer(false);
+    setOpen(false);
+  }, [done, alreadyHere]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && later();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, [open, later]);
 
   if (!open || acting || server.data !== true) return null;
-
-  function later() {
-    if (!done && !alreadyHere) dismissPasskeyOffer(false);
-    setOpen(false);
-  }
 
   return (
     <>

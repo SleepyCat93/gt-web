@@ -3,6 +3,22 @@ import { logError } from '../lib/errorLog';
 
 const RELOADED_KEY = 'gt.chunkReload';
 
+/** null when storage is blocked (private mode): the flag's state is unknown. */
+function readFlag(key: string): boolean | null {
+  try {
+    return sessionStorage.getItem(key) !== null;
+  } catch {
+    return null;
+  }
+}
+function writeFlag(key: string): void {
+  try {
+    sessionStorage.setItem(key, '1');
+  } catch {
+    // Nothing to do: the reload below still happens.
+  }
+}
+
 /**
  * A page's code that cannot be downloaded: usually the app was updated while
  * this tab still runs the old version, whose files no longer exist.
@@ -18,6 +34,8 @@ interface Props {
   children: ReactNode;
   /** Changing it (the page's path) clears the error: the menu still works. */
   resetKey: string;
+  /** Test seam: defaults to reloading the page once. */
+  onReload?: () => void;
 }
 
 interface State {
@@ -39,10 +57,12 @@ export default class ErrorBoundary extends Component<Props, State> {
   componentDidCatch(error: unknown) {
     logError(error);
     // An old version asking for files a new one replaced: load the new one,
-    // once (a second failure is shown, never a reload loop).
-    if (isChunkLoadError(error) && !sessionStorage.getItem(RELOADED_KEY)) {
-      sessionStorage.setItem(RELOADED_KEY, '1');
-      window.location.reload();
+    // once (a second failure is shown, never a reload loop). When storage is
+    // blocked the flag cannot be read: show the error instead of reloading,
+    // since an unmarkable reload would loop.
+    if (isChunkLoadError(error) && readFlag(RELOADED_KEY) === false) {
+      writeFlag(RELOADED_KEY);
+      (this.props.onReload ?? (() => window.location.reload()))();
     }
   }
 
@@ -64,7 +84,11 @@ export default class ErrorBoundary extends Component<Props, State> {
         <button
           type="button"
           onClick={() => {
-            sessionStorage.removeItem(RELOADED_KEY);
+            try {
+              sessionStorage.removeItem(RELOADED_KEY);
+            } catch {
+              // Already unreadable: the reload below is what matters.
+            }
             window.location.reload();
           }}
         >

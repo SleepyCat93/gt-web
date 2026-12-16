@@ -223,6 +223,9 @@ function GoalsCard({
     const v = toNumber(f[key]);
     return a + (v && !Number.isNaN(v) ? v * (key === 'fat' ? 9 : 4) : 0);
   }, 0);
+  // «0» is a typed goal too: only an empty or invalid field hides the hint.
+  const energyTarget = toNumber(f.energy);
+  const hasEnergyTarget = energyTarget !== null && Number.isFinite(energyTarget);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -249,10 +252,10 @@ function GoalsCard({
 
   if (!editable) {
     const lines = [
-      goals.energy && `${thousands(goals.energy)} kcal al día`,
-      activity?.steps_per_day && `${thousands(activity.steps_per_day)} pasos al día`,
-      activity?.cardio_minutes_week && `${activity.cardio_minutes_week} min de cardio a la semana`,
-      activity?.water_ml_day && `${thousands(activity.water_ml_day)} ml de agua al día`,
+      goals.energy != null && `${thousands(goals.energy)} kcal al día`,
+      activity?.steps_per_day != null && `${thousands(activity.steps_per_day)} pasos al día`,
+      activity?.cardio_minutes_week != null && `${activity.cardio_minutes_week} min de cardio a la semana`,
+      activity?.water_ml_day != null && `${thousands(activity.water_ml_day)} ml de agua al día`,
       (activity?.use_macros ?? hadMacros) &&
         hadMacros &&
         `Proteína ${goals.protein ?? '—'} g · hidratos ${goals.carbohydrates ?? '—'} g · grasa ${goals.fat ?? '—'} g`,
@@ -324,7 +327,7 @@ function GoalsCard({
           {macroKcal > 0 && (
             <p className="muted small">
               Los macros suman {Math.round(macroKcal)} kcal
-              {toNumber(f.energy) ? ` (objetivo ${f.energy} kcal)` : ''}.
+              {hasEnergyTarget ? ` (objetivo ${f.energy} kcal)` : ''}.
             </p>
           )}
         </>

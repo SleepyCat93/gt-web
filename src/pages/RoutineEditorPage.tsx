@@ -1,5 +1,5 @@
 import { useWeightUnit } from '../lib/units';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -281,13 +281,18 @@ export default function RoutineEditorPage() {
   const [name, setName] = useState('');
   const [start, setStart] = useState(nextMonday());
   const [weeks, setWeeks] = useState('8');
+  // The form is filled on the routine's first load only: a refetch (after
+  // adding an exercise or a day, or a background refresh) must not erase
+  // edits that have not been saved yet.
+  const filledFor = useRef<number | null>(null);
   useEffect(() => {
-    if (!structure.data) return;
+    if (!structure.data || filledFor.current === Number(id)) return;
+    filledFor.current = Number(id);
     setName(structure.data.name);
     setStart(structure.data.start);
     const days = (Date.parse(structure.data.end) - Date.parse(structure.data.start)) / 86_400_000;
     setWeeks(String(Math.max(1, Math.round((days + 1) / 7))));
-  }, [structure.data]);
+  }, [structure.data, id]);
 
   const end = () => addDays(start, Math.max(1, Number(weeks) || 1) * 7 - 1);
 

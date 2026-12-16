@@ -33,15 +33,24 @@ async function sha256Hex(text: string): Promise<string> {
 
 const yieldToUi = () => new Promise((r) => setTimeout(r, 0));
 
-/** The solution to send in the X-Altcha header, or null if none was found. */
-export async function solveChallenge(c: Challenge): Promise<string | null> {
+/**
+ * The solution to send in the X-Altcha header, or null if none was found.
+ * Gives up after `timeoutMs`: a challenge that cannot be solved (a server
+ * sending a broken one) must not keep the login spinning forever.
+ */
+export async function solveChallenge(c: Challenge, timeoutMs = 10_000): Promise<string | null> {
+  const deadline = Date.now() + timeoutMs;
   for (let n = 0; n <= c.maxnumber; n++) {
     if ((await sha256Hex(`${c.salt}${n}`)) === c.challenge) {
       const payload = { algorithm: c.algorithm, challenge: c.challenge, number: n, salt: c.salt, signature: c.signature };
       return btoa(JSON.stringify(payload));
     }
-    // Let the screen repaint (the «Entrando…» button) now and then.
-    if (n % 2000 === 1999) await yieldToUi();
+    // Let the screen repaint (the «Entrando…» button) now and then, and stop
+    // on a challenge that is taking longer than any real one.
+    if (n % 2000 === 1999) {
+      if (Date.now() > deadline) return null;
+      await yieldToUi();
+    }
   }
   return null;
 }

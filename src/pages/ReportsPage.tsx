@@ -72,14 +72,17 @@ export default function ReportsPage() {
   const weight = allWeight.filter((p) => p.day >= start);
   const weightChange = change(weight);
   const perDay = allDays.filter((d) => d.day >= start);
+  // Days whose foods are all loaded: the others count 0 kcal for what is
+  // missing, so they stay out of the averages (the chart still shows them).
+  const completeDays = perDay.filter((d) => d.complete !== false);
   const goals = useGoals();
   const goal = goals?.energy ?? null;
   const goalOf = (k: 'protein' | 'carbohydrates' | 'fat') => {
     const g = goals?.[k];
     return g ? ` (objetivo ${g})` : '';
   };
-  const kcalAvg = average(perDay.map((d) => d.energy));
-  const macro = (k: 'protein' | 'carbohydrates' | 'fat') => r(average(perDay.map((d) => d[k])) ?? 0);
+  const kcalAvg = average(completeDays.map((d) => d.energy));
+  const macro = (k: 'protein' | 'carbohydrates' | 'fat') => r(average(completeDays.map((d) => d[k])) ?? 0);
   const training = trainingByWeek(workouts.data ?? [], start, today);
   const trainedDays = training.reduce((a, w) => a + w.days, 0);
   const stepsDays = (steps.data ?? []).filter((d) => d.day >= start);

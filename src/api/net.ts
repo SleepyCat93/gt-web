@@ -21,14 +21,28 @@ export const VIDEO_UPLOAD_TIMEOUT_MS = 600_000;
  */
 export async function netFetch(url: string, init: RequestInit = {}, ms = TIMEOUT_MS): Promise<Response> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctrl.abort();
+  }, ms);
+  // The caller's signal ends the request too, but its abort is the caller's
+  // choice (cancelling a passkey), not a lost connection: it passes through.
+  const outer = init.signal;
+  const onOuter = () => ctrl.abort();
+  if (outer?.aborted) ctrl.abort();
+  else outer?.addEventListener('abort', onOuter);
   try {
     return await fetch(url, { ...init, signal: ctrl.signal });
-  } catch {
-    // TypeError «Failed to fetch» or the AbortError of the timeout.
+  } catch (e) {
+    // TypeError «Failed to fetch» or the timeout's AbortError: the connection
+    // was lost. The caller's own abort (cancelling a passkey) is their choice
+    // and passes through unchanged.
+    if (outer?.aborted && !timedOut) throw e;
     throw new OfflineError();
   } finally {
     clearTimeout(timer);
+    outer?.removeEventListener('abort', onOuter);
   }
 }
 

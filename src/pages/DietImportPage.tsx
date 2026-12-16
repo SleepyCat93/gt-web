@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { getIngredient, searchIngredients, type Ingredient } from '../api/nutrition';
@@ -264,6 +264,9 @@ export default function DietImportPage() {
   async function read(file: File) {
     setState('reading');
     setDiets(null);
+    // A new document starts a fresh import: diets saved by an earlier attempt
+    // must not make the new file's diets skip silently.
+    saved.current.clear();
     try {
       const lines = /\.pdf$/i.test(file.name) || file.type === 'application/pdf' ? await pdfLines(file) : await docxLines(file);
       const found = readDietDocument(lines);
@@ -292,12 +295,28 @@ export default function DietImportPage() {
   const left = diets ? pending(diets) : 0;
   const chosen = (diets ?? []).filter((d) => d.include && d.name.trim());
 
+  // Diets of this document a failed attempt already saved, by their place in
+  // it (two diets can share a name): «Guardar» then skips them instead of
+  // duplicating them on the server.
+  const saved = useRef(new Set<number>());
   async function save() {
     if (!diets) return;
     setState('saving');
     try {
       const lessons: Lesson[] = [];
-      for (const d of chosen) {
+      for (const [i, d] of diets.entries()) {
+        if (!d.include || !d.name.trim()) continue;
+        // The choices are remembered for every chosen diet, including one
+        // that an earlier attempt already saved.
+        for (const m of d.meals)
+          for (const row of m.rows)
+            if (row.include && row.ingredient)
+              lessons.push({
+                key: aliasKey(row.draft.food),
+                ingredientId: row.ingredient.id,
+                gramsPerUnit: row.draft.unit === 'ud' ? num(row.perUnit) || null : null,
+              });
+        if (saved.current.has(i)) continue;
         await saveImportedDiet({
           name: d.name,
           meals: d.meals.map((m) => ({
@@ -305,16 +324,10 @@ export default function DietImportPage() {
             time: m.time,
             foods: m.rows
               .filter((row) => row.include && row.ingredient)
-              .map((row) => {
-                lessons.push({
-                  key: aliasKey(row.draft.food),
-                  ingredientId: row.ingredient!.id,
-                  gramsPerUnit: row.draft.unit === 'ud' ? num(row.perUnit) || null : null,
-                });
-                return { ingredientId: row.ingredient!.id, grams: rowGrams(row) };
-              }),
+              .map((row) => ({ ingredientId: row.ingredient!.id, grams: rowGrams(row) })),
           })),
         });
+        saved.current.add(i);
       }
       // The diets are saved; a failure to remember the choices must not undo that.
       await learn(lessons, learned.data ?? new Map()).catch(() => undefined);

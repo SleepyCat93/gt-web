@@ -12,7 +12,7 @@ import type { Category } from '../api/body';
  */
 export type CheckinGroup = 'main' | 'more' | 'hidden';
 
-const DEVICE_UNITS = /bpm|ms\b|breaths|steps|per_second|percent|\/min/i;
+const DEVICE_UNITS = /bpm|ms\b|breaths|steps|per_second|percent|\/min|^m$/i;
 /** An import's field name (distance, heart_rate_max), not one a person typed. */
 const RAW_KEY = /^[a-z0-9]+(_[a-z0-9]+)*$/;
 const MAIN_NAMES = /grasa corporal/i;
@@ -24,7 +24,10 @@ const NOT_HERE = /^(altura|estatura)$/i;
 export function checkinGroup(c: Category): CheckinGroup {
   const name = c.name.trim();
   const unit = c.unit.trim();
-  const rawKey = RAW_KEY.test(name) && (name.includes('_') || unit.toLowerCase() !== 'cm');
+  // A raw key is snake_case, or a bare word with a device unit («distance»,
+  // m). Any other unit keeps the name in the form: «peso» in kg is typed by
+  // a person, not imported.
+  const rawKey = RAW_KEY.test(name) && (name.includes('_') || DEVICE_UNITS.test(unit));
   if (rawKey || DEVICE_UNITS.test(unit) || NOT_HERE.test(name)) return 'hidden';
   if (DEVICE_NAMES.test(name)) return 'hidden';
   if (unit.toLowerCase() === 'cm' || MAIN_NAMES.test(name)) return 'main';

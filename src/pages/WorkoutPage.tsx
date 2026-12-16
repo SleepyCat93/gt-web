@@ -584,6 +584,8 @@ export default function WorkoutPage() {
   // The alarm for the screen locked: set with each rest, moved with ±15 s, cancelled when skipped.
   const restUntilNow = useRef<number | null>(null);
   restUntilNow.current = state?.restUntil ?? null;
+  // The session being started, shared by sets logged while it is in flight.
+  const starting = useRef<Promise<string> | null>(null);
   function armRest(until: number) {
     const seconds = Math.round((until - Date.now()) / 1000);
     void scheduleRestEnd(seconds, sound).then((alarm) => {
@@ -662,13 +664,23 @@ export default function WorkoutPage() {
     mutationFn: async (input: { step: Step; index: number; reps: number; kg: number | null; timed: boolean; notes: string }) => {
       let sessionId = state?.sessionId ?? null;
       if (!sessionId) {
-        const s = await startSession({
+        // Two sets tapped at once must not open two sessions: they share the
+        // first startSession until it lands (and finish would leave one open).
+        starting.current ??= startSession({
           routineId: routine!.id,
           dayId: entry?.day?.id ?? null,
           start: new Date(state?.startedAt ?? Date.now()),
-        });
-        sessionId = s.id;
-        update({ sessionId });
+        }).then(
+          (s) => {
+            update({ sessionId: s.id });
+            return s.id;
+          },
+          (e: unknown) => {
+            starting.current = null;
+            throw e;
+          },
+        );
+        sessionId = await starting.current;
       }
       return logSet({
         routineId: routine!.id,
@@ -719,6 +731,7 @@ export default function WorkoutPage() {
     },
     onSuccess: () => {
       saveWorkout(null);
+      starting.current = null;
       qc.invalidateQueries({ queryKey: ['sessions', routine?.id] });
       qc.invalidateQueries({ queryKey: ['workout-logs', routine?.id] });
       navigate('/ejercicios', { state: { workoutSaved: true } });
@@ -946,6 +959,7 @@ export default function WorkoutPage() {
           }}
           onDiscard={() => {
             saveWorkout(null);
+            starting.current = null;
             navigate('/ejercicios');
           }}
         />

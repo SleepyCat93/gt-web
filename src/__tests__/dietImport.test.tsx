@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from '../App';
 import { login, logout } from '../api/auth';
 import { fakeFetch, page } from './fakeWger';
+import { docxLines } from '../lib/docxText';
 
 vi.mock('../lib/docxText', () => ({
   docxLines: vi.fn(async () => [
@@ -28,9 +29,11 @@ const huevo = { id: 5, name: 'Huevo de gallina', brand: null, code: null, energy
 const ALL = [pollo, aceite, platano, banana, huevo];
 
 /** A wger with the trainer's plans; `learned` adds the hidden plan of what the importer learned. */
-function wger(learned = false) {
+function wger(learned = false, first?: Parameters<typeof fakeFetch>[0]) {
   let next = 100;
   return fakeFetch((url, init) => {
+    const forced = first?.(url, init);
+    if (forced) return forced;
     const body = init.body ? JSON.parse(String(init.body)) : {};
     const p = url.pathname;
     if (p === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
@@ -138,6 +141,75 @@ it('imports a diet from a Word document after the trainer checks it, and learns 
     { meal: expect.any(String), ingredient: 4, amount: 150, weight_unit: null, order: 2 },
     { meal: expect.any(String), ingredient: 5, amount: 55, weight_unit: null, order: 2 },
   ]);
+});
+
+it('a new document starts a fresh import: a name saved by an earlier failed attempt is saved again', async () => {
+  // First document: two diets. The first one is saved, the second one fails.
+  vi.mocked(docxLines).mockResolvedValueOnce(['DÍAS DE ENTRENO', 'COMIDA 1:', '200gr de pollo', 'DÍAS DE NO ENTRENO', 'COMIDA 1:', '2 huevos']);
+  // Second document: only the diet the first attempt already saved, same name.
+  vi.mocked(docxLines).mockResolvedValueOnce(['DÍAS DE ENTRENO', 'COMIDA 1:', '200gr de pollo']);
+  let failed = false;
+  const calls = wger(false, (url, init) => {
+    const body = init.body ? JSON.parse(String(init.body)) : {};
+    if (url.pathname === '/api/v2/nutritionplan/' && init.method === 'POST' && body.description === 'Volumen 1 – No entreno' && !failed) {
+      failed = true;
+      return { status: 500, body: {} };
+    }
+    return undefined;
+  });
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/importar');
+
+  await user.upload(await screen.findByLabelText('Elegir documento'), file());
+  await user.click(await screen.findByRole('button', { name: 'Guardar 2 dietas' }));
+  expect(await screen.findByText('No se pudo guardar. Inténtalo otra vez.')).toBeInTheDocument();
+
+  await user.upload(screen.getByLabelText('Elegir documento'), file());
+  await user.click(await screen.findByRole('button', { name: 'Guardar dieta' }));
+  await screen.findByText('Dieta importada: «Volumen 1 – Entreno».');
+  const entreno = posts(calls, '/api/v2/nutritionplan/').filter((c) => (c.body as { description: string }).description === 'Volumen 1 – Entreno');
+  expect(entreno).toHaveLength(2);
+});
+
+it('a retry saves the second of two diets with the same name when only the first got through', async () => {
+  vi.mocked(docxLines).mockResolvedValueOnce(['DÍAS DE ENTRENO', 'COMIDA 1:', '200gr de pollo', 'DÍAS DE ENTRENO', 'COMIDA 1:', '2 huevos']);
+  let plans = 0;
+  const calls = wger(false, (url, init) =>
+    url.pathname === '/api/v2/nutritionplan/' && init.method === 'POST' && ++plans === 2 ? { status: 500, body: {} } : undefined,
+  );
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/importar');
+  await user.upload(await screen.findByLabelText('Elegir documento'), file());
+  await user.click(await screen.findByRole('button', { name: 'Guardar 2 dietas' }));
+  expect(await screen.findByText('No se pudo guardar. Inténtalo otra vez.')).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Guardar 2 dietas' }));
+  await screen.findByText(/2 dietas importadas/);
+  const saved = posts(calls, '/api/v2/nutritionplan/').filter((c) => (c.body as { description: string }).description === 'Volumen 1 – Entreno');
+  // The first diet once, the second one twice (failed, then saved).
+  expect(saved).toHaveLength(3);
+});
+
+it('a diet whose foods fail to save is taken away, so the retry does not leave half a copy behind', async () => {
+  let items = 0;
+  const calls = wger(false, (url, init) =>
+    url.pathname === '/api/v2/mealitem/' && init.method === 'POST' && ++items === 1 ? { status: 500, body: {} } : undefined,
+  );
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/importar');
+  await user.upload(await screen.findByLabelText('Elegir documento'), file());
+  const mango = await screen.findByRole('listitem', { name: 'Comida 2: 100gr de mango' });
+  await user.click(within(mango).getByLabelText('Incluir'));
+  await user.click(screen.getByRole('button', { name: 'Guardar dieta' }));
+  expect(await screen.findByText('No se pudo guardar. Inténtalo otra vez.')).toBeInTheDocument();
+  const halfDone = calls.filter((c) => c.method === 'DELETE' && /^\/api\/v2\/nutritionplan\/plan-\d+\/$/.test(c.url));
+  expect(halfDone).toHaveLength(1);
+
+  await user.click(screen.getByRole('button', { name: 'Guardar dieta' }));
+  await screen.findByText('Dieta importada: «Volumen 1».');
 });
 
 it('uses what it learned before', async () => {

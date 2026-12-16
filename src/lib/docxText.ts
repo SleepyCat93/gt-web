@@ -46,8 +46,11 @@ export async function zipEntry(zip: Uint8Array, name: string): Promise<Uint8Arra
     at += 46 + nameLen + extraLen + commentLen;
     if (entryName !== name) continue;
     if (size > MAX_XML_BYTES) throw new Error('el documento es demasiado grande');
-    if (view.getUint32(local, true) !== 0x04034b50) throw new Error('el .docx está dañado');
+    // The local header's offsets come from the file: keep every read inside
+    // the buffer, or a truncated zip would throw a RangeError instead.
+    if (local + 30 > zip.length || view.getUint32(local, true) !== 0x04034b50) throw new Error('el .docx está dañado');
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    if (start + packed > zip.length) throw new Error('el .docx está dañado');
     const data = zip.subarray(start, start + packed);
     if (method === 0) return data;
     if (method === 8) return inflate(data);

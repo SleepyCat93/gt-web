@@ -36,9 +36,10 @@ const INSTALL =
 /** Welcome step: one tap to allow the phone's alerts (rest timer and medication). */
 export function WelcomeAlerts({ onDone }: { onDone: () => void }) {
   const { state, enable } = useLockedAlerts();
+  const enabled = enable.isSuccess;
   useEffect(() => {
-    if (state === 'on' && enable.isSuccess) onDone();
-  });
+    if (state === 'on' && enabled) onDone();
+  }, [state, enabled, onDone]);
   return (
     <div aria-label="Avisos">
       <h2>Avisos del móvil</h2>

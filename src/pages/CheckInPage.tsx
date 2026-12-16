@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type React from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -68,14 +68,28 @@ export default function CheckInPage() {
     })),
   });
 
+  // Entries a failed attempt already sent: pressing «Guardar» again must not
+  // duplicate them. Keyed by content, so editing a value sends it again.
+  const sent = useRef(new Set<string>());
   const save = useMutation({
     mutationFn: async () => {
-      if (weight.trim()) await addWeight(day, num(weight));
+      if (weight.trim()) {
+        const key = `peso|${day}|${weight.trim()}`;
+        if (!sent.current.has(key)) {
+          await addWeight(day, num(weight));
+          sent.current.add(key);
+        }
+      }
       for (const [categoryId, v] of Object.entries(values)) {
-        if (v.trim()) await addMeasurement(categoryId, day, num(v));
+        if (!v.trim()) continue;
+        const key = `${categoryId}|${day}|${v.trim()}`;
+        if (sent.current.has(key)) continue;
+        await addMeasurement(categoryId, day, num(v));
+        sent.current.add(key);
       }
     },
     onSuccess: () => {
+      sent.current.clear();
       setWeight('');
       setValues({});
       setSaved(true);

@@ -65,36 +65,53 @@ export default function BarcodeScanner({
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
+  // Read through a ref: a new `onCode` identity from the parent must not
+  // restart the camera (it would close and reopen it on every parent render).
+  const onCodeRef = useRef(onCode);
+  useEffect(() => {
+    onCodeRef.current = onCode;
+  });
 
   useEffect(() => {
     let stream: MediaStream | null = null;
     let stopped = false;
+    const stop = () => stream?.getTracks().forEach((t) => t.stop());
 
     (async () => {
       try {
         const read = await frameReader();
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        if (!video.current || stopped) return;
+        // Closed or gone while the camera was opening: let it go at once,
+        // or the lens stays on with nothing left to show it.
+        if (stopped || !video.current) {
+          stop();
+          return;
+        }
         video.current.srcObject = stream;
         await video.current.play();
+        if (stopped) {
+          stop();
+          return;
+        }
         while (!stopped) {
           const code = await read(video.current);
           if (code) {
-            onCode(code);
+            onCodeRef.current(code);
             return;
           }
           await new Promise((r) => setTimeout(r, 250));
         }
       } catch {
+        stop();
         setError('No se pudo abrir la cámara. Escribe el código a mano.');
       }
     })();
 
     return () => {
       stopped = true;
-      stream?.getTracks().forEach((t) => t.stop());
+      stop();
     };
-  }, [onCode]);
+  }, []);
 
   return (
     <div className="scanner">

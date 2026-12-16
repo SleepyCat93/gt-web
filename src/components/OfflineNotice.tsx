@@ -18,16 +18,19 @@ function waiting(sets: number, meals: number): string {
  * only tries now.
  */
 export default function OfflineNotice() {
-  const { online, pending, sets, meals } = useConnection();
+  const { online, pending, sets, meals, refused } = useConnection();
   const [trying, setTrying] = useState(false);
-  if (online && !pending) return null;
+  if (online && !pending && !refused) return null;
   return (
-    <div className={`offline-strip${online ? ' syncing' : ''}`} role="status">
-      <span>
-        {online ? 'Enviando' : 'Sin señal'}
-        {' · '}
-        {pending > 0 ? waiting(sets, meals) : 'usando lo guardado en el móvil'}
-      </span>
+    <div className={`offline-strip${online && !refused ? ' syncing' : ''}`} role="status">
+      {refused && <span>{refused}</span>}
+      {(online || pending > 0) && (
+        <span>
+          {online ? 'Enviando' : 'Sin señal'}
+          {' · '}
+          {pending > 0 ? waiting(sets, meals) : 'usando lo guardado en el móvil'}
+        </span>
+      )}
       {pending > 0 && (
         <button
           type="button"

@@ -28,6 +28,8 @@ const avena = { id: 'sm1', plan: SAVED, name: 'Avena con leche', time: null };
 
 /** Status the fake wger answers to POST /api/v2/ingredient/ (405 = feature off). */
 let ingredientPostStatus = 201;
+/** Saving a diary meal as a saved meal fails on the server. */
+let savedMealFails = false;
 
 /** The user's own food list on the fake server. */
 type Food = { id: number; ingredient: number; origin: string; added: string; added_by_name?: string; ingredient_info: Record<string, unknown> };
@@ -93,6 +95,7 @@ function wger(log: unknown[] = [], goals: Record<string, number> = {}) {
           { id: SAVED, description: 'Comidas guardadas GT', only_logging: false },
         ]),
       };
+    if (url.pathname === '/api/v2/meal/' && init.method === 'POST' && savedMealFails) return { status: 500, body: {} };
     if (url.pathname === '/api/v2/meal/' && init.method === 'POST') return { status: 201, body: { id: 'sm-new', ...JSON.parse(String(init.body)) } };
     if (url.pathname === '/api/v2/meal/' && url.searchParams.get('plan') === SAVED) return { body: page([avena]) };
     if (url.pathname === '/api/v2/meal/') return { body: page(meals) };
@@ -136,6 +139,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   ingredientPostStatus = 201;
+  savedMealFails = false;
   myFoods = [];
   myClientRows = [];
   shares = {};
@@ -285,6 +289,66 @@ it("saves a diary meal as a saved meal with its foods", async () => {
     weight_unit: null,
     order: 1,
   });
+});
+
+it('opens the «save as a meal» form clean after a failed save was cancelled', async () => {
+  wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '', amount: '150' }]);
+  savedMealFails = true;
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/');
+  const breakfast = await screen.findByRole('region', { name: 'Desayuno' });
+  await user.click(await within(breakfast).findByRole('button', { name: 'Guardar como comida' }));
+  await user.click(within(breakfast).getByRole('button', { name: 'Guardar' }));
+  expect(await within(breakfast).findByText('No se pudo guardar la comida. Inténtalo otra vez.')).toBeInTheDocument();
+
+  await user.click(within(breakfast).getByRole('button', { name: 'Cancelar' }));
+  await user.click(within(breakfast).getByRole('button', { name: 'Guardar como comida' }));
+  expect(within(breakfast).getByLabelText('Nombre de la comida')).toBeInTheDocument();
+  expect(within(breakfast).queryByText('No se pudo guardar la comida. Inténtalo otra vez.')).not.toBeInTheDocument();
+});
+
+it('cannot save the same meal twice by cancelling while it is being saved and opening the form again', async () => {
+  wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '', amount: '150' }]);
+  // The server takes its time with the saved meal.
+  const inner = globalThis.fetch;
+  vi.stubGlobal('fetch', (input: string, init: RequestInit = {}) =>
+    new URL(input, 'http://gt.test').pathname === '/api/v2/meal/' && init.method === 'POST' ? new Promise(() => undefined) : inner(input, init),
+  );
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/');
+  const breakfast = await screen.findByRole('region', { name: 'Desayuno' });
+  await user.click(await within(breakfast).findByRole('button', { name: 'Guardar como comida' }));
+  await user.click(within(breakfast).getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(within(breakfast).getByRole('button', { name: 'Guardar' })).toBeDisabled());
+
+  await user.click(within(breakfast).getByRole('button', { name: 'Cancelar' }));
+  await user.click(within(breakfast).getByRole('button', { name: 'Guardar como comida' }));
+  expect(within(breakfast).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+});
+
+it('says so when a save cancelled while it was running fails', async () => {
+  wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '', amount: '150' }]);
+  // The server takes its time, then refuses the saved meal.
+  let refuse: () => void = () => undefined;
+  const inner = globalThis.fetch;
+  vi.stubGlobal('fetch', (input: string, init: RequestInit = {}) =>
+    new URL(input, 'http://gt.test').pathname === '/api/v2/meal/' && init.method === 'POST'
+      ? new Promise<Response>((resolve) => (refuse = () => resolve(new Response('{}', { status: 500, headers: { 'Content-Type': 'application/json' } }))))
+      : inner(input, init),
+  );
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/');
+  const breakfast = await screen.findByRole('region', { name: 'Desayuno' });
+  await user.click(await within(breakfast).findByRole('button', { name: 'Guardar como comida' }));
+  await user.click(within(breakfast).getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(within(breakfast).getByRole('button', { name: 'Guardar' })).toBeDisabled());
+
+  await user.click(within(breakfast).getByRole('button', { name: 'Cancelar' }));
+  refuse();
+  expect(await within(breakfast).findByText('No se pudo guardar la comida. Inténtalo otra vez.')).toBeInTheDocument();
 });
 
 it('adds a saved meal to the diary in one tap', async () => {

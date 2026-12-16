@@ -1,8 +1,22 @@
 import type { Medication, MedicationLog } from '../api/clinical';
-import { addDays, dayString } from './date';
+import { addDays, dayString, dayToInstant } from './date';
 
 /** Monday = 0, like the server. */
 export const weekdayOf = (day: string) => (new Date(`${day}T12:00`).getDay() + 6) % 7;
+
+/**
+ * A number typed with a comma, as a clean numeric string; null when it is not
+ * a number at all. Doses and lab values go to the server as text, so garbage
+ * here would show up later as «NaN mg» or a broken range.
+ */
+export function decimalOrNull(raw: string): string | null {
+  const t = raw.trim().replace(',', '.');
+  if (!t || !/^\d+(\.\d+)?$/.test(t)) return null;
+  const v = Number(t);
+  // Enough digits pass the regex but overflow to Infinity as a number.
+  if (!Number.isFinite(v)) return null;
+  return String(v);
+}
 
 export const WEEKDAY_SHORT = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
@@ -39,8 +53,10 @@ export function dosesOf(meds: Medication[], logs: MedicationLog[], day: string, 
 
 /** The instant of a dose on a day: its planned time, or now (midday on another day) when it has none. */
 export function doseInstant(day: string, time: string | null, now = new Date()): string {
-  if (time) return new Date(`${day}T${time}`).toISOString();
-  return day === dayString(now) ? now.toISOString() : new Date(`${day}T12:00`).toISOString();
+  // Built from components, not parsed as text: a time inside the DST hour
+  // change does not exist as `YYYY-MM-DDTHH:MM` and would be Invalid Date.
+  if (time) return dayToInstant(day, time);
+  return day === dayString(now) ? now.toISOString() : dayToInstant(day);
 }
 
 export interface Reminder {
@@ -68,7 +84,7 @@ export function remindersFrom(
     const day = addDays(today, i);
     for (const d of dosesOf(meds, logs, day, dayOfLog)) {
       if (!d.time || d.log) continue;
-      const at = new Date(`${day}T${d.time}`);
+      const at = new Date(dayToInstant(day, d.time));
       if (at > now) out.push({ medication: d.medication, day, time: d.time, at });
     }
   }

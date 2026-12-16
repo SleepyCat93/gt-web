@@ -65,7 +65,9 @@ export function forecast(days: CycleDay[], settings: CycleSettings, today: strin
     .map((d, i) => daysBetween(starts[i], d) - 1)
     .filter((n) => n >= 15 && n <= 60)
     .slice(-6);
-  const length = lengths.length ? Math.round(lengths.reduce((a, b) => a + b, 0) / lengths.length) : settings.cycle_length;
+  // Never zero or less: a step of 0 days would spin the loop below forever.
+  const fallback = Number.isFinite(settings.cycle_length) && settings.cycle_length > 0 ? settings.cycle_length : 28;
+  const length = lengths.length ? Math.max(1, Math.round(lengths.reduce((a, b) => a + b, 0) / lengths.length)) : fallback;
   const last = starts[starts.length - 1];
   if (!last) return { cycleDay: null, length, basedOn: lengths.length, next: [] };
   const next: string[] = [];

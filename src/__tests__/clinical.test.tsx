@@ -6,7 +6,7 @@ import App from '../App';
 import { login, logout } from '../api/auth';
 import { setActingAs } from '../api/acting';
 import { addDays, dayString } from '../lib/date';
-import { dosesOf, dueOn, flagOf, scheduleText, weekdayOf } from '../lib/clinical';
+import { decimalOrNull, dosesOf, dueOn, flagOf, scheduleText, weekdayOf } from '../lib/clinical';
 import type { Medication } from '../api/clinical';
 import { fakeFetch, page } from './fakeWger';
 
@@ -27,6 +27,12 @@ const med = (extra: Partial<Medication> = {}): Medication => ({
 
 let meds: Medication[] = [];
 let labs: Record<string, unknown>[] = [];
+let doseLogs: Record<string, unknown>[] = [];
+/** Deleting a dose log (undo) fails on the server. */
+let undoFails = false;
+/** The lab result POST that fails (1 = the first), or null. */
+let failLabPost: number | null = null;
+let labPosts = 0;
 
 function wger(missing = false) {
   return fakeFetch((url, init) => {
@@ -36,7 +42,9 @@ function wger(missing = false) {
     if (p === '/api/v2/medication/' && init.method === 'POST') return { status: 201, body: { id: 9, ...JSON.parse(String(init.body)) } };
     if (p === '/api/v2/medication/') return { body: page(meds) };
     if (p === '/api/v2/medication-log/' && init.method === 'POST') return { status: 201, body: { id: 70, ...JSON.parse(String(init.body)) } };
-    if (p === '/api/v2/medication-log/') return { body: page([]) };
+    if (p.startsWith('/api/v2/medication-log/') && init.method === 'DELETE' && undoFails) return { status: 500, body: {} };
+    if (p === '/api/v2/medication-log/') return { body: page(doseLogs) };
+    if (p === '/api/v2/lab-result/' && init.method === 'POST' && ++labPosts === failLabPost) return { status: 500, body: {} };
     if (p === '/api/v2/lab-result/' && init.method === 'POST') return { status: 201, body: { id: 80, ...JSON.parse(String(init.body)) } };
     if (p === '/api/v2/lab-result/') return { body: page(labs) };
     if (p.startsWith('/api/v2/')) return { body: page([]) };
@@ -57,6 +65,10 @@ function renderAt(path: string) {
 beforeEach(() => {
   meds = [];
   labs = [];
+  failLabPost = null;
+  doseLogs = [];
+  undoFails = false;
+  labPosts = 0;
   logout();
   localStorage.clear();
 });
@@ -91,6 +103,17 @@ describe('schedule', () => {
   });
 });
 
+describe('decimalOrNull', () => {
+  it('normalizes commas and rejects text that overflows to Infinity', () => {
+    expect(decimalOrNull('  2,5 ')).toBe('2.5');
+    expect(decimalOrNull('1000')).toBe('1000');
+    expect(decimalOrNull('abc')).toBeNull();
+    expect(decimalOrNull('')).toBeNull();
+    // Enough digits pass the regex but overflow to Infinity as a number.
+    expect(decimalOrNull('9'.repeat(400))).toBeNull();
+  });
+});
+
 it('marks a dose as taken today', async () => {
   meds = [med()];
   const calls = wger();
@@ -104,6 +127,22 @@ it('marks a dose as taken today', async () => {
     expect(body).toMatchObject({ medication: 1, dose: '1000', unit: 'UI', taken: true });
     expect(new Date(String(body.datetime)).getHours()).toBe(9);
   });
+});
+
+it('says that undoing failed, not that the dose could not be recorded', async () => {
+  meds = [med()];
+  const nine = new Date();
+  nine.setHours(9, 0, 0, 0);
+  doseLogs = [{ id: 70, medication: 1, datetime: nine.toISOString(), dose: '1000', unit: 'UI', taken: true, site: '', notes: '' }];
+  undoFails = true;
+  wger();
+  await login('cliente1', 'x');
+  const user = userEvent.setup();
+  renderAt('/medicacion');
+  const today = await screen.findByRole('region', { name: 'Tomas del día' });
+  await user.click(await within(today).findByRole('button', { name: 'Deshacer Vitamina D' }));
+  expect(await within(today).findByText('No se pudo deshacer la toma.')).toBeInTheDocument();
+  expect(within(today).queryByText('No se pudo registrar la toma.')).not.toBeInTheDocument();
 });
 
 it('adds a GLP-1 taken on Sundays', async () => {
@@ -159,6 +198,31 @@ it('saves lab results and shows the latest against its range', async () => {
       reference_high: '100',
     }),
   );
+});
+
+it('after a failed save, sends every identical row the server still lacks, not one per content', async () => {
+  const calls = wger();
+  failLabPost = 2;
+  await login('cliente1', 'x');
+  const user = userEvent.setup();
+  renderAt('/analiticas');
+  await user.click(await screen.findByRole('button', { name: '+ Añadir resultados' }));
+  const form = screen.getByRole('form', { name: 'Añadir resultados' });
+  // Two identical rows: the same test, value and range, measured twice.
+  await user.click(within(form).getByRole('button', { name: '+ Otra prueba' }));
+  for (const i of [0, 1]) {
+    await user.selectOptions(within(form).getAllByLabelText('Prueba')[i], 'Vitamina D');
+    await user.type(within(form).getAllByLabelText('Resultado')[i], '24,5');
+  }
+  await user.click(within(form).getByRole('button', { name: 'Guardar 2 resultados' }));
+  // The first row reaches the server, the second fails.
+  await waitFor(() => expect(within(form).getByRole('button', { name: 'Guardar 2 resultados' })).toBeEnabled());
+  expect(labPosts).toBe(2);
+
+  await user.click(within(form).getByRole('button', { name: 'Guardar 2 resultados' }));
+  await waitFor(() => expect(screen.queryByRole('form', { name: 'Añadir resultados' })).not.toBeInTheDocument());
+  // The retry skips the row already saved and sends the other: two saved in all.
+  expect(calls.filter((c) => c.method === 'POST' && c.url === '/api/v2/lab-result/')).toHaveLength(3);
 });
 
 it('says so on a server without the module', async () => {

@@ -366,13 +366,27 @@ function saveOutbox(list: QueuedChange[]) {
   changed();
 }
 
-export const newId = (): string =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-        const r = (Math.random() * 16) | 0;
-        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-      });
+/** A random id for items created offline: a UUID v4 from the CSPRNG when there is one. */
+export const newId = (): string => {
+  // Typed structurally: `in` narrowing on the global Crypto makes TS give up.
+  const c = (typeof crypto === 'undefined' ? undefined : crypto) as
+    | { randomUUID?: () => string; getRandomValues?: (a: Uint8Array) => Uint8Array }
+    | undefined;
+  if (c?.randomUUID) return c.randomUUID();
+  if (c?.getRandomValues) {
+    const b = new Uint8Array(16);
+    c.getRandomValues(b);
+    b[6] = (b[6] & 0x0f) | 0x40; // version 4
+    b[8] = (b[8] & 0x3f) | 0x80; // variant
+    const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+  // No Web Crypto at all (very old environments): Math.random is the last resort.
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = (Math.random() * 16) | 0;
+    return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+};
 
 /** A new item's body with the id it will keep on the server. */
 export function withId(body: Item): Item {
@@ -425,21 +439,34 @@ export function overlay(acting: number | null, path: string, data: unknown): unk
   }
   if (!isPaged(data) || p.rest !== '') return data;
   const byId = new Map(data.results.map((it) => [String(it.id), it]));
+  // Items the queue took out of the list's filter. They stay in byId while
+  // the queue is laid over, so a later change can bring them back in, and
+  // leave the page only at the end.
+  const out = new Set<string>();
   const extra: Item[] = [];
   for (const c of mine) {
     const had = byId.get(c.id);
-    if (c.method === 'DELETE') byId.delete(c.id);
-    else if (had) byId.set(c.id, { ...had, ...c.body });
-    else if (c.method === 'POST' && matches(c.body, p.params)) {
+    if (c.method === 'DELETE') {
+      byId.delete(c.id);
+      out.delete(c.id);
+    } else if (had) {
+      const merged = { ...had, ...c.body };
+      byId.set(c.id, merged);
+      // The patch can take the item out of the list's filter; then it leaves
+      // the page instead of lingering with fields the server would not show.
+      if (matches(merged, p.params) === false) out.add(c.id);
+      else out.delete(c.id);
+    } else if (c.method === 'POST' && matches(c.body, p.params)) {
       byId.set(c.id, c.body);
       extra.push(c.body);
     }
   }
-  const results = [...byId.values()];
+  const results = [...byId.entries()].filter(([id]) => !out.has(id)).map(([, it]) => it);
   return {
     ...data,
     count: data.count + results.length - data.results.length,
-    results: extra.length ? order(results, p.params.get('ordering')) : results,
+    // Created items and edits alike can change the order the list asks for.
+    results: order(results, p.params.get('ordering')),
   };
 }
 

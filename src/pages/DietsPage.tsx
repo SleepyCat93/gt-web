@@ -168,6 +168,11 @@ export default function DietsPage() {
         <button type="submit" disabled={!name.trim() || create.isPending}>
           Crear
         </button>
+        {create.isError && (
+          <p className="error small" role="alert">
+            No se pudo crear la dieta.
+          </p>
+        )}
       </form>
       <Link className="ghost button-link small" to="/dietas/importar">
         📄 Importar de un documento (Word o PDF)
@@ -212,6 +217,11 @@ export default function DietsPage() {
               </button>
             )}
           </div>
+          {remove.isError && confirming === d.id && (
+            <p className="error small" role="alert">
+              No se pudo borrar la dieta.
+            </p>
+          )}
           {assigning === d.id && (
             <AssignForm
               diet={d}

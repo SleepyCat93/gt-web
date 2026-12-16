@@ -39,7 +39,8 @@ export function planSync(health: HealthDays, app: AppDays): SyncPlan {
     cardio: more(health.cardio, app.cardio),
     weight: [...health.weight.entries()].filter(([day]) => !app.weightDays.has(day)).map(([day, v]) => ({ day, value: Math.round(v * 10) / 10 })),
     sleep: [...health.sleep.entries()]
-      .filter(([day, h]) => h > 0 && !app.sleep.get(day))
+      // `== null`, not falsy: a typed 0 h is a record too and must not be replaced.
+      .filter(([day, h]) => h > 0 && app.sleep.get(day) == null)
       .map(([day, h]) => ({ day, hours: Math.round(h * 4) / 4 })),
   };
 }

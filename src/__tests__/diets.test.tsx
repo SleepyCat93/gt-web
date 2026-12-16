@@ -26,6 +26,14 @@ interface Opts {
 
 /** Without signal: every request fails as on a phone with no connection. */
 let down = false;
+/** The library diet's name on the server (another device can rename it). */
+let libName = 'Definición';
+/** Adding a food to a diet fails on the server. */
+let foodFails = false;
+/** Renaming the library diet fails on the server. */
+let renameFails = false;
+/** Deleting a meal of a diet fails on the server. */
+let mealDeleteFails = false;
 
 function wger({ coach = false, library = false, assigned = null, ticked = false }: Opts = {}) {
   let next = 500;
@@ -44,12 +52,18 @@ function wger({ coach = false, library = false, assigned = null, ticked = false 
           ...(assigned ? [{ id: 'asg1', description: 'Definición', only_logging: false, ...assigned }] : []),
         ]),
       };
-    if (p === '/api/v2/nutritionplan/lib1/') return { body: { id: 'lib1', description: 'Definición', only_logging: false, start: '2026-11-01', end: null } };
+    if (p === '/api/v2/nutritionplan/lib1/' && init.method === 'PATCH') {
+      if (renameFails) return { status: 500, body: {} };
+      libName = body.description;
+    }
+    if (p === '/api/v2/nutritionplan/lib1/') return { body: { id: 'lib1', description: libName, only_logging: false, start: '2026-11-01', end: null } };
+    if (p.startsWith('/api/v2/meal/') && init.method === 'DELETE' && mealDeleteFails) return { status: 500, body: {} };
     if (p === '/api/v2/meal/' && init.method === 'POST') return { status: 201, body: { id: `meal-${next++}`, ...body } };
     if (p === '/api/v2/meal/' && url.searchParams.get('plan') === DIARY) return { body: page(diaryMeals) };
     if (p === '/api/v2/meal/' && ['lib1', 'asg1'].includes(url.searchParams.get('plan')!))
       return { body: page([{ id: 'desayuno', plan: url.searchParams.get('plan'), name: 'Desayuno', time: '08:00:00' }]) };
     if (p === '/api/v2/meal/') return { body: page([]) };
+    if (p === '/api/v2/mealitem/' && init.method === 'POST' && foodFails) return { status: 500, body: {} };
     if (p === '/api/v2/mealitem/' && init.method === 'POST') return { status: 201, body: { id: next++, ...body } };
     if (p === '/api/v2/mealitem/' && url.searchParams.get('meal') === 'desayuno')
       return { body: page([{ id: 7, meal: 'desayuno', ingredient: 60, weight_unit: null, amount: '75', order: 1 }]) };
@@ -78,6 +92,10 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   down = false;
+  libName = 'Definición';
+  foodFails = false;
+  renameFails = false;
+  mealDeleteFails = false;
   logout();
   localStorage.clear();
 });
@@ -119,6 +137,117 @@ it('edits a library diet: adds a meal and a food to it', async () => {
   await user.click(screen.getByRole('button', { name: 'Añadir a Desayuno' }));
   await waitFor(() => expect(posts(calls, '/api/v2/mealitem/')).toHaveLength(1));
   expect(posts(calls, '/api/v2/mealitem/')[0].body).toMatchObject({ meal: 'desayuno', ingredient: 60, amount: 100, order: 2 });
+});
+
+it('shows the new name of a diet renamed elsewhere when it reloads, so a blur does not save the old one back', async () => {
+  wger({ coach: true, library: true });
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue('Definición'));
+
+  // Another device renames it; adding a meal here reloads the diet.
+  libName = 'Definición verano';
+  await user.type(screen.getByLabelText('Nueva comida'), 'Cena');
+  await user.click(screen.getByRole('button', { name: '+ Añadir comida' }));
+  await waitFor(() => expect(screen.getByLabelText('Nombre')).toHaveValue('Definición verano'));
+});
+
+it('keeps what was typed after a rename while the diet reloads with that rename', async () => {
+  wger({ coach: true, library: true });
+  // The reload that follows the rename waits until the test lets it through.
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let hold = false;
+  const inner = globalThis.fetch;
+  vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
+    const reload = new URL(input, 'http://gt.test').pathname === '/api/v2/nutritionplan/lib1/' && (init.method ?? 'GET') === 'GET';
+    if (reload && hold) await held;
+    return inner(input, init);
+  });
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  const field = await screen.findByLabelText('Nombre');
+  await waitFor(() => expect(field).toHaveValue('Definición'));
+
+  hold = true;
+  await user.clear(field);
+  await user.type(field, 'Volumen');
+  await user.tab();
+  await waitFor(() => expect(libName).toBe('Volumen'));
+  await user.type(screen.getByLabelText('Nombre'), ' 2');
+  release();
+  await waitFor(() => expect(screen.getByTestId('diet-total')).toBeInTheDocument());
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Volumen 2');
+});
+
+it('hides the rename error once the saved name is back', async () => {
+  wger({ coach: true, library: true });
+  renameFails = true;
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  const field = await screen.findByLabelText('Nombre');
+  await waitFor(() => expect(field).toHaveValue('Definición'));
+  await user.type(field, ' X');
+  await user.tab();
+  expect(await screen.findByText('No se pudo cambiar el nombre.')).toBeInTheDocument();
+
+  await user.clear(screen.getByLabelText('Nombre'));
+  await user.type(screen.getByLabelText('Nombre'), 'Definición');
+  await user.tab();
+  expect(screen.queryByText('No se pudo cambiar el nombre.')).not.toBeInTheDocument();
+});
+
+it('puts the saved name back when the name is left empty, instead of a blank field', async () => {
+  const calls = wger({ coach: true, library: true });
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  const field = await screen.findByLabelText('Nombre');
+  await waitFor(() => expect(field).toHaveValue('Definición'));
+  await user.clear(field);
+  await user.tab();
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Definición');
+  expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+});
+
+it('drops the error of a failed meal removal once a food is removed fine', async () => {
+  wger({ coach: true, library: true });
+  mealDeleteFails = true;
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  const breakfast = await screen.findByRole('region', { name: 'Desayuno' });
+  await within(breakfast).findByText('Copos de avena');
+  await user.click(within(breakfast).getByRole('button', { name: 'Borrar Desayuno' }));
+  await user.click(within(breakfast).getByRole('button', { name: 'Borrar comida' }));
+  expect(await within(breakfast).findByText('No se pudo cambiar la comida.')).toBeInTheDocument();
+
+  await user.click(within(breakfast).getByRole('button', { name: 'Quitar Copos de avena de Desayuno' }));
+  await waitFor(() => expect(within(breakfast).queryByText('No se pudo cambiar la comida.')).not.toBeInTheDocument());
+});
+
+it('does not show the error of a failed food on the next food picked', async () => {
+  wger({ coach: true, library: true });
+  foodFails = true;
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  await user.click(within(await screen.findByRole('region', { name: 'Desayuno' })).getByRole('button', { name: '+ Añadir alimento' }));
+  await user.type(await screen.findByLabelText('Buscar alimento'), 'avena');
+  await user.click(await screen.findByRole('button', { name: /Copos de avena/ }));
+  await user.click(screen.getByRole('button', { name: 'Añadir a Desayuno' }));
+  expect(await screen.findByText('No se pudo añadir el alimento.')).toBeInTheDocument();
+
+  // Back to the list and the same food again: the form opens clean.
+  await user.click(screen.getByRole('button', { name: '‹ Volver' }));
+  await user.type(await screen.findByLabelText('Buscar alimento'), 'avena');
+  await user.click(await screen.findByRole('button', { name: /Copos de avena/ }));
+  expect(await screen.findByRole('button', { name: 'Añadir a Desayuno' })).toBeInTheDocument();
+  expect(screen.queryByText('No se pudo añadir el alimento.')).not.toBeInTheDocument();
 });
 
 it("assigns a library diet to a client: copies it into the client's account with the dates", async () => {
