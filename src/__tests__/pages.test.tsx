@@ -328,6 +328,29 @@ it('cannot save the same meal twice by cancelling while it is being saved and op
   expect(within(breakfast).getByRole('button', { name: 'Guardar' })).toBeDisabled();
 });
 
+it('says so when a save cancelled while it was running fails', async () => {
+  wger([{ id: 'a', plan: PLAN, meal: mealId(0), ingredient: 50, weight_unit: null, datetime: '', amount: '150' }]);
+  // The server takes its time, then refuses the saved meal.
+  let refuse: () => void = () => undefined;
+  const inner = globalThis.fetch;
+  vi.stubGlobal('fetch', (input: string, init: RequestInit = {}) =>
+    new URL(input, 'http://gt.test').pathname === '/api/v2/meal/' && init.method === 'POST'
+      ? new Promise<Response>((resolve) => (refuse = () => resolve(new Response('{}', { status: 500, headers: { 'Content-Type': 'application/json' } }))))
+      : inner(input, init),
+  );
+  await login('cliente1', '123456');
+  const user = userEvent.setup();
+  renderAt('/');
+  const breakfast = await screen.findByRole('region', { name: 'Desayuno' });
+  await user.click(await within(breakfast).findByRole('button', { name: 'Guardar como comida' }));
+  await user.click(within(breakfast).getByRole('button', { name: 'Guardar' }));
+  await waitFor(() => expect(within(breakfast).getByRole('button', { name: 'Guardar' })).toBeDisabled());
+
+  await user.click(within(breakfast).getByRole('button', { name: 'Cancelar' }));
+  refuse();
+  expect(await within(breakfast).findByText('No se pudo guardar la comida. Inténtalo otra vez.')).toBeInTheDocument();
+});
+
 it('adds a saved meal to the diary in one tap', async () => {
   const calls = wger();
   await login('cliente1', '123456');

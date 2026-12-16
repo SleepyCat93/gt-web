@@ -107,6 +107,24 @@ describe('signing out ends the session on the server', () => {
     expect(localStorage.getItem('gt.refresh')).toBe('ref4');
   });
 
+  it('the server refusing a refresh from before signing out does not sign out the session signed in after', async () => {
+    let answer!: (r: Response) => void;
+    const fetchMock = vi.fn((url: string, _init?: RequestInit) =>
+      /\/tokens\/refresh$/.test(url) ? new Promise<Response>((r) => (answer = r)) : Promise.resolve(new Response(null, { status: 401 })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    acceptTokens({ meta: { access_token: 'acc', refresh_token: 'ref' } });
+    const old = refreshAccess();
+    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+    logout();
+    acceptTokens({ meta: { access_token: 'acc3', refresh_token: 'ref3' } });
+    // The old token was revoked by the sign-out: the server refuses it.
+    answer(new Response('{}', { status: 400 }));
+    expect(await old).toBeNull();
+    expect(hasSession()).toBe(true);
+    expect(localStorage.getItem('gt.refresh')).toBe('ref3');
+  });
+
   it('a session the server already ended is not deleted again', () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

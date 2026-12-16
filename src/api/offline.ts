@@ -465,7 +465,8 @@ export function overlay(acting: number | null, path: string, data: unknown): unk
   return {
     ...data,
     count: data.count + results.length - data.results.length,
-    results: extra.length ? order(results, p.params.get('ordering')) : results,
+    // Created items and edits alike can change the order the list asks for.
+    results: order(results, p.params.get('ordering')),
   };
 }
 

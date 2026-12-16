@@ -62,10 +62,38 @@ const actingFor = (path: string, own: boolean): number | null =>
  * other's screens.
  */
 const headerActing = (init: RequestInit): number | null => {
-  const h = init.headers as Record<string, string> | undefined;
-  const n = h && typeof h === 'object' && !Array.isArray(h) ? Number(h['X-Act-As-User']) : NaN;
+  const named = Object.entries(ownHeaders(init.headers)).find(([k]) => k.toLowerCase() === 'x-act-as-user');
+  const n = named ? Number(named[1]) : NaN;
   return Number.isInteger(n) && n > 0 ? n : null;
 };
+
+/**
+ * A request's own headers as a plain object, whatever form they came in: a
+ * `Headers` or a list of pairs too, which spreading would silently empty.
+ */
+function ownHeaders(h: HeadersInit | undefined): Record<string, string> {
+  if (!h) return {};
+  const out: Record<string, string> = {};
+  if (Array.isArray(h)) h.forEach(([k, v]) => (out[k] = v));
+  else if (typeof (h as Headers).forEach === 'function' && typeof (h as Headers).get === 'function')
+    (h as Headers).forEach((v, k) => (out[k] = v));
+  else Object.assign(out, h);
+  return out;
+}
+
+/**
+ * `base` with the request's own headers laid over it. Header names ignore
+ * case, so one of them replaces a base header of the same name in another
+ * case; left side by side, fetch would join the two values into one.
+ */
+function withOwnHeaders(base: Record<string, string>, own: HeadersInit | undefined): Record<string, string> {
+  const out = { ...base };
+  for (const [k, v] of Object.entries(ownHeaders(own))) {
+    for (const b of Object.keys(out)) if (b.toLowerCase() === k.toLowerCase()) delete out[b];
+    out[k] = v;
+  }
+  return out;
+}
 
 /** With a copy to fall back on, a weak signal is given up on sooner. */
 const KEPT_TIMEOUT_MS = 6_000;
@@ -92,14 +120,16 @@ async function send(
       ...init,
       // Never send wger's session cookie: with it DRF uses session auth and demands CSRF.
       credentials: 'omit',
-      headers: {
-        Accept: 'application/json',
-        ...appHeaders(),
-        ...(json && init.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(acting ? { 'X-Act-As-User': String(acting.id) } : {}),
-        ...init.headers,
-      },
+      headers: withOwnHeaders(
+        {
+          Accept: 'application/json',
+          ...appHeaders(),
+          ...(json && init.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(acting ? { 'X-Act-As-User': String(acting.id) } : {}),
+        },
+        init.headers,
+      ),
     }, ms);
 
   let res = await go(await getAccess());

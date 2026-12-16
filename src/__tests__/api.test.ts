@@ -1,4 +1,5 @@
 import { login, logout, hasSession } from '../api/auth';
+import { setActingAs } from '../api/acting';
 import { api } from '../api/client';
 import { ensureDiary, MEAL_NAMES } from '../api/nutrition';
 import { fakeFetch, page } from './fakeWger';
@@ -214,5 +215,25 @@ describe('email code for trainers', () => {
   it('explains a wrong code', async () => {
     fakeFetch(() => ({ status: 400, body: { errors: [{ code: 'email_code_invalid' }] } }));
     await expect(login('coach', 'pw', '000000')).rejects.toThrow('Código incorrecto');
+  });
+});
+
+describe('acting as a client', () => {
+  it('sends the client a request names in a Headers object, not the selected one', async () => {
+    const calls = fakeFetch((url) => {
+      if (url.pathname === '/allauth/app/v1/auth/login') return { body: { meta: { access_token: 'A', refresh_token: 'R' } } };
+      if (url.pathname === '/api/v2/weightentry/') return { body: page([]) };
+    });
+    await login('entrenador', 'x');
+    setActingAs({ id: 3, name: 'Ana' });
+    try {
+      await api('/api/v2/weightentry/', { headers: new Headers({ 'X-Act-As-User': '7' }) });
+    } finally {
+      setActingAs(null);
+    }
+    const sent = vi.mocked(fetch).mock.calls.at(-1)![1]!.headers as Record<string, string>;
+    expect(calls.at(-1)!.url).toBe('/api/v2/weightentry/');
+    // One value only, whatever the case of its name: never «3, 7».
+    expect(Object.entries(sent).filter(([k]) => k.toLowerCase() === 'x-act-as-user').map(([, v]) => v)).toEqual(['7']);
   });
 });

@@ -203,6 +203,17 @@ it('an item a queued edit moved out of a list comes back when a later queued edi
   localStorage.clear();
 });
 
+it('a queued edit to the sorting field puts the item back in order', () => {
+  localStorage.clear();
+  const a = { id: 'a', plan: 'p1', meal: 'm1', ingredient: 60, amount: '75', datetime: '2026-12-15T08:00:00Z' };
+  const b = { id: 'b', plan: 'p1', meal: 'm1', ingredient: 61, amount: '50', datetime: '2026-12-15T09:00:00Z' };
+  // The first item is moved to the evening: it now goes after the second.
+  enqueue(null, '/api/v2/nutritiondiary/a/', 'PATCH', { datetime: '2026-12-15T20:00:00Z' });
+  const list = overlay(null, '/api/v2/nutritiondiary/?ordering=datetime', page([a, b])) as Page<typeof a>;
+  expect(list.results.map((x) => x.id)).toEqual(['b', 'a']);
+  localStorage.clear();
+});
+
 it('wipes the copy and the queue when signing out', async () => {
   const s = server();
   await login('cliente1', '123456');

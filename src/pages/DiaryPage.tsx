@@ -334,8 +334,7 @@ function MealCard({
         })}
       </ul>
       {naming ? (
-        <>
-          <form
+        <form
             className="row"
             onSubmit={(e) => {
               e.preventDefault();
@@ -364,12 +363,6 @@ function MealCard({
               Cancelar
             </button>
           </form>
-          {save.isError && (
-            <p className="error small" role="alert">
-              No se pudo guardar la comida. Inténtalo otra vez.
-            </p>
-          )}
-        </>
       ) : (
         <div className="meal-actions">
           <Link className="add" to={`/add/${day}/${meal.id}`}>
@@ -393,6 +386,12 @@ function MealCard({
             </button>
           )}
         </div>
+      )}
+      {/* Outside the form: a save that fails after «Cancelar» still says so. */}
+      {save.isError && (
+        <p className="error small" role="alert">
+          No se pudo guardar la comida. Inténtalo otra vez.
+        </p>
       )}
       {savedAs && (
         <p className="muted small" role="status">

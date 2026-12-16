@@ -295,7 +295,9 @@ export function refreshAccess(): Promise<string | null> {
         // (429) or a proxy page is a server that cannot answer right now:
         // keep the token and try again later, as with no network.
         if (refreshRefused(res.status)) {
-          logout({ revoke: false });
+          // A «no» to the token of a session that already ended says nothing
+          // about the one signed in since: only the session it was for ends.
+          if (epoch === sessionEpoch) logout({ revoke: false });
           return null;
         }
         throw new OfflineError();

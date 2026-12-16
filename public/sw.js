@@ -102,10 +102,32 @@ async function rotateToBuild(html) {
 /*
  * The page without a network: the live build's copy. caches.match alone
  * would answer from the oldest cache that has one, an older build's page.
+ * Only if the live build's cache has no page (its copy could not be kept)
+ * does the newest other build that has one answer: its files sit in its own
+ * cache, so it still works, which the browser's error page would not.
  */
 async function offlinePage() {
-  const live = await caches.match("/", { cacheName: await activeCache() });
-  return live || (await caches.match("/")) || Response.error();
+  const live = await activeCache();
+  const newestFirst = [live, ...(await buildCaches()).filter((k) => k !== live).reverse()];
+  for (const cacheName of newestFirst) {
+    const page = await caches.match("/", { cacheName });
+    if (page) return page;
+  }
+  return Response.error();
+}
+
+/*
+ * Keep the page a load brought and rotate to its build. It runs after the
+ * page has been handed over: a slow or full storage must not delay it.
+ */
+async function keepPage(res) {
+  try {
+    const html = await res.text();
+    await rotateToBuild(html);
+    await keep("/", new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } }));
+  } catch {
+    // The copy stays as it was.
+  }
 }
 
 /*
@@ -131,17 +153,9 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req).then(
-        async (res) => {
-          if (res.ok) {
-            // Keeping a copy must never cost the page the network gave.
-            try {
-              const html = await res.clone().text();
-              await rotateToBuild(html);
-              await keep("/", new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } }));
-            } catch {
-              // The copy stays as it was.
-            }
-          }
+        (res) => {
+          // The page goes out at once; keeping its copy carries on behind it.
+          if (res.ok) event.waitUntil(keepPage(res.clone()));
           return res;
         },
         () => offlinePage(),

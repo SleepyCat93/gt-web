@@ -17,6 +17,8 @@ let store: Map<string, Map<string, Response>>;
 let html: string;
 let offline: boolean;
 let storageBroken: boolean;
+/** Storage that never answers (a very slow disk). */
+let storageStalled: boolean;
 
 const keyOf = (req: string | { url: string }) => (typeof req === 'string' ? new URL(req, ORIGIN).href : req.url);
 
@@ -33,6 +35,7 @@ const caches = {
   },
   open: async (name: string) => {
     if (storageBroken) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    if (storageStalled) await new Promise(() => undefined);
     if (!store.has(name)) store.set(name, new Map());
     const entries = store.get(name)!;
     return {
@@ -69,19 +72,41 @@ function startWorker() {
     listeners[type]({ waitUntil: (p: Promise<unknown>) => (done = p) });
     await done;
   }
+  /** The answer, once the work the worker keeps doing after it (waitUntil) is done too. */
   async function request(url: string, mode: string): Promise<Response> {
-    let answered: Promise<Response> = Promise.resolve(Response.error());
-    listeners.fetch({ request: { method: 'GET', url: `${ORIGIN}${url}`, mode }, respondWith: (p: Promise<Response>) => (answered = p) });
+    const { answered, behind } = fire(url, mode);
     const res = await answered;
     await settle();
+    await Promise.all(behind);
     return res;
+  }
+  function fire(url: string, mode: string) {
+    let answered: Promise<Response> = Promise.resolve(Response.error());
+    const behind: Promise<unknown>[] = [];
+    listeners.fetch({
+      request: { method: 'GET', url: `${ORIGIN}${url}`, mode },
+      respondWith: (p: Promise<Response>) => (answered = p),
+      waitUntil: (p: Promise<unknown>) => behind.push(p),
+    });
+    return { answered, behind };
   }
   /** A page load of the build whose entry bundle is `entry` (without it: the same page as before). */
   function load(entry?: string) {
     if (entry) html = `<!doctype html><script type="module" src="/assets/${entry}.js"></script>`;
     return request('/', 'navigate');
   }
-  return { install: () => lifecycle('install'), activate: () => lifecycle('activate'), load, asset: (url: string) => request(url, 'no-cors') };
+  /** A page load's answer alone, without waiting for what is done behind it. */
+  function answerOf(entry: string) {
+    html = `<!doctype html><script type="module" src="/assets/${entry}.js"></script>`;
+    return fire('/', 'navigate').answered;
+  }
+  return {
+    install: () => lifecycle('install'),
+    activate: () => lifecycle('activate'),
+    load,
+    answerOf,
+    asset: (url: string) => request(url, 'no-cors'),
+  };
 }
 
 beforeEach(() => {
@@ -89,6 +114,7 @@ beforeEach(() => {
   html = '';
   offline = false;
   storageBroken = false;
+  storageStalled = false;
 });
 
 it('un despliegue nuevo conserva la caché de la versión anterior para las pestañas que siguen abiertas', async () => {
@@ -161,4 +187,23 @@ it('si no puede guardar la copia, devuelve igualmente la página que llegó por 
   const res = await sw.load('index-BBB');
   expect(res.status).toBe(200);
   expect(await res.text()).toContain('/assets/index-BBB.js');
+});
+
+it('sin conexión y sin página en la caché en uso, muestra la versión más reciente que la tenga, no la más antigua', async () => {
+  seed('cattrainer-shell-v1', { '/': 'página v1' });
+  seed('cattrainer-shell-index-AAA.js', { '/': 'página AAA' });
+  seed('cattrainer-shell-index-BBB.js', {});
+  offline = true;
+  const sw = startWorker();
+  expect(await (await sw.load()).text()).toBe('página AAA');
+});
+
+it('la página se muestra sin esperar a que se guarde su copia', async () => {
+  storageStalled = true;
+  const sw = startWorker();
+  const shown = await Promise.race([
+    sw.answerOf('index-AAA').then(() => 'mostrada'),
+    new Promise((r) => setTimeout(() => r('esperando a la caché'), 200)),
+  ]);
+  expect(shown).toBe('mostrada');
 });
