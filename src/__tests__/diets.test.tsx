@@ -32,6 +32,8 @@ let libName = 'Definición';
 let foodFails = false;
 /** Renaming the library diet fails on the server. */
 let renameFails = false;
+/** Deleting a meal of a diet fails on the server. */
+let mealDeleteFails = false;
 
 function wger({ coach = false, library = false, assigned = null, ticked = false }: Opts = {}) {
   let next = 500;
@@ -55,6 +57,7 @@ function wger({ coach = false, library = false, assigned = null, ticked = false 
       libName = body.description;
     }
     if (p === '/api/v2/nutritionplan/lib1/') return { body: { id: 'lib1', description: libName, only_logging: false, start: '2026-11-01', end: null } };
+    if (p.startsWith('/api/v2/meal/') && init.method === 'DELETE' && mealDeleteFails) return { status: 500, body: {} };
     if (p === '/api/v2/meal/' && init.method === 'POST') return { status: 201, body: { id: `meal-${next++}`, ...body } };
     if (p === '/api/v2/meal/' && url.searchParams.get('plan') === DIARY) return { body: page(diaryMeals) };
     if (p === '/api/v2/meal/' && ['lib1', 'asg1'].includes(url.searchParams.get('plan')!))
@@ -92,6 +95,7 @@ beforeEach(() => {
   libName = 'Definición';
   foodFails = false;
   renameFails = false;
+  mealDeleteFails = false;
   logout();
   localStorage.clear();
 });
@@ -195,6 +199,35 @@ it('hides the rename error once the saved name is back', async () => {
   await user.type(screen.getByLabelText('Nombre'), 'Definición');
   await user.tab();
   expect(screen.queryByText('No se pudo cambiar el nombre.')).not.toBeInTheDocument();
+});
+
+it('puts the saved name back when the name is left empty, instead of a blank field', async () => {
+  const calls = wger({ coach: true, library: true });
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  const field = await screen.findByLabelText('Nombre');
+  await waitFor(() => expect(field).toHaveValue('Definición'));
+  await user.clear(field);
+  await user.tab();
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Definición');
+  expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+});
+
+it('drops the error of a failed meal removal once a food is removed fine', async () => {
+  wger({ coach: true, library: true });
+  mealDeleteFails = true;
+  await login('coach', '123456');
+  const user = userEvent.setup();
+  renderAt('/dietas/lib1');
+  const breakfast = await screen.findByRole('region', { name: 'Desayuno' });
+  await within(breakfast).findByText('Copos de avena');
+  await user.click(within(breakfast).getByRole('button', { name: 'Borrar Desayuno' }));
+  await user.click(within(breakfast).getByRole('button', { name: 'Borrar comida' }));
+  expect(await within(breakfast).findByText('No se pudo cambiar la comida.')).toBeInTheDocument();
+
+  await user.click(within(breakfast).getByRole('button', { name: 'Quitar Copos de avena de Desayuno' }));
+  await waitFor(() => expect(within(breakfast).queryByText('No se pudo cambiar la comida.')).not.toBeInTheDocument());
 });
 
 it('does not show the error of a failed food on the next food picked', async () => {

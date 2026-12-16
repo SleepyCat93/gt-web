@@ -30,8 +30,22 @@ function MealCard({
   onChanged: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const removeMeal = useMutation({ mutationFn: () => deleteDietMeal(meal.id), onSuccess: onChanged });
-  const removeFood = useMutation({ mutationFn: deleteDietFood, onSuccess: onChanged });
+  // One message serves both removals: whichever succeeds last clears the
+  // other's old failure, so it does not linger after a change that worked.
+  const removeMeal = useMutation({
+    mutationFn: () => deleteDietMeal(meal.id),
+    onSuccess: () => {
+      removeFood.reset();
+      onChanged();
+    },
+  });
+  const removeFood = useMutation({
+    mutationFn: deleteDietFood,
+    onSuccess: () => {
+      removeMeal.reset();
+      onChanged();
+    },
+  });
   const kcal = sum(meal.items.map((i) => itemTotals(i, ingredients.get(i.ingredient)))).energy;
 
   return (
@@ -209,6 +223,11 @@ export default function DietEditorPage() {
                   // failure no longer applies.
                   if (name.trim() === diet.data.name) rename.reset();
                   else if (name.trim()) rename.mutate(name);
+                  else {
+                    // A diet needs a name: left empty, the saved one comes back.
+                    setName(diet.data.name);
+                    rename.reset();
+                  }
                 }}
               />
             </label>

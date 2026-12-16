@@ -60,15 +60,47 @@ function keep(req, res) {
     .catch(() => undefined);
 }
 
+/** The cache of the build a page belongs to: named after its entry bundle. */
+function buildOf(html) {
+  const entry = html.match(/\/assets\/[A-Za-z0-9_-]+\.js/);
+  return entry ? `${PREFIX}${entry[0].slice("/assets/".length)}` : null;
+}
+
+/*
+ * The new version's files go into its own build's cache, named from the page
+ * the server gives now. The newest cache there is still belongs to the
+ * previous build: writing the new page there would overwrite the one its open
+ * tabs fall back on without a network. Without a page to name the build, the
+ * first install fills FIRST; later ones leave the caches to the next page load.
+ */
+async function installShell() {
+  let name = null;
+  let page = null;
+  try {
+    const res = await fetch("/", { cache: "no-store" });
+    if (res.ok) {
+      const html = await res.text();
+      name = buildOf(html);
+      page = new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } });
+    }
+  } catch {
+    // No network: nothing to name the build after.
+  }
+  if (!name) {
+    if ((await buildCaches()).length) return;
+    name = FIRST;
+  }
+  const c = await caches.open(name);
+  // Each file on its own: one missing (a renamed icon, a blip) must not
+  // cancel the whole install, which addAll would do.
+  await Promise.all(
+    SHELL.map((u) => (u === "/" && page ? c.put("/", page) : c.add(u)).catch(() => undefined)),
+  );
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    activeCache()
-      .then((name) => caches.open(name))
-      .then((c) =>
-        // Each file on its own: one missing (a renamed icon, a blip) must
-        // not cancel the whole install, which addAll would do.
-        Promise.all(SHELL.map((u) => c.add(u).catch(() => undefined))),
-      )
+    installShell()
       .catch(() => undefined)
       .then(() => self.skipWaiting()),
   );
@@ -86,13 +118,12 @@ self.addEventListener("activate", (event) => {
  * loading their files from its cache, so that one stays; the older ones —
  * which no open page can need any more — are deleted, so caches do not pile
  * up from deploy to deploy. The newest build cache other than the new one is
- * the previous build's (see activeCache: nothing newer is ever created).
+ * the previous build's (see activeCache and installShell: only the live
+ * build's cache is ever created after it).
  */
 async function rotateToBuild(html) {
-  const entry = html.match(/\/assets\/[A-Za-z0-9_-]+\.js/);
-  if (!entry) return;
-  const name = `${PREFIX}${entry[0].slice("/assets/".length)}`;
-  if (name === CACHE) return;
+  const name = buildOf(html);
+  if (!name || name === CACHE) return;
   CACHE = name;
   const others = (await buildCaches()).filter((k) => k !== name);
   const previous = others[others.length - 1];

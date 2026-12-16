@@ -207,3 +207,12 @@ it('la página se muestra sin esperar a que se guarde su copia', async () => {
   ]);
   expect(shown).toBe('mostrada');
 });
+
+it('instalar una versión nueva no pisa la página guardada de la versión anterior', async () => {
+  seed('cattrainer-shell-index-AAA.js', { '/': 'página AAA' });
+  html = '<!doctype html><script type="module" src="/assets/index-BBB.js"></script>';
+  const sw = startWorker();
+  await sw.install();
+  expect(await store.get('cattrainer-shell-index-AAA.js')!.get(`${ORIGIN}/`)!.text()).toBe('página AAA');
+  expect(await store.get('cattrainer-shell-index-BBB.js')!.get(`${ORIGIN}/`)!.text()).toContain('/assets/index-BBB.js');
+});
