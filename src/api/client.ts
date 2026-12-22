@@ -194,9 +194,14 @@ async function queuedWrite<T>(
 ): Promise<T> {
   let body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
   if (method === 'POST') body = withId(body);
-  if (outbox().length) {
+  if (outbox().length || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    // Known offline: queue at once instead of waiting for the attempt to time out.
     const result = enqueue(acting, path, method, body);
-    void flushOutbox();
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setConnection(false);
+    } else {
+      void flushOutbox();
+    }
     return result as T;
   }
   try {

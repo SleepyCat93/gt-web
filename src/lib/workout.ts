@@ -334,6 +334,12 @@ export interface ActiveWorkout {
   edits?: WorkoutEdits;
   /** Which row each set saved today came from (log id → Step.key). */
   placed?: Record<string, string>;
+  /**
+   * Sets marked done on this device whose send to the server is still in
+   * flight (or waiting for a connection). Kept here so a reload or a list
+   * refetch never un-marks them; dropped once the server's list has them.
+   */
+  pending?: WorkoutLog[];
   /** Who rings at the end of the rest: the phone's notification, a push, or only the page. */
   restAlarm?: 'native' | 'push' | 'none';
 }

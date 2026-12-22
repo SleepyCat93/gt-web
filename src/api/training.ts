@@ -252,6 +252,8 @@ export async function getDayWorkoutLogs(routineId: number, day: string): Promise
  * targets; without one it is an exercise done outside the plan that day.
  */
 export function logSet(input: {
+  /** Client-made id, so a set saved without a connection keeps it when sent. */
+  id?: string;
   routineId: number;
   iteration: number | null;
   exercise: number;
@@ -275,6 +277,7 @@ export function logSet(input: {
   return api<WorkoutLog>('/api/v2/workoutlog/', {
     method: 'POST',
     body: JSON.stringify({
+      ...(input.id ? { id: input.id } : {}),
       routine: input.routineId,
       iteration: input.iteration,
       exercise: input.exercise,
@@ -327,10 +330,15 @@ export function deleteWorkoutLog(id: string): Promise<void> {
 export type Impression = '1' | '2' | '3';
 
 /** Open a session for a live workout, from the moment it started. */
-export function startSession(input: { routineId: number; dayId: number | null; start: Date }): Promise<Session> {
+export function startSession(input: { id?: string; routineId: number; dayId: number | null; start: Date }): Promise<Session> {
   return api<Session>('/api/v2/workoutsession/', {
     method: 'POST',
-    body: JSON.stringify({ routine: input.routineId, day: input.dayId, datetime_start: input.start.toISOString() }),
+    body: JSON.stringify({
+      ...(input.id ? { id: input.id } : {}),
+      routine: input.routineId,
+      day: input.dayId,
+      datetime_start: input.start.toISOString(),
+    }),
   });
 }
 

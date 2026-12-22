@@ -73,7 +73,8 @@ export default function ExerciseCard({
   /** The set to do next in the whole workout, to mark it. */
   current: number | null;
   savingIndex: number | null;
-  onLog: (row: Row, input: SetInput) => void;
+  /** False when the set was already logged: the note is then kept. */
+  onLog: (row: Row, input: SetInput) => boolean;
   onUpdate: (log: WorkoutLog, input: SetInput) => void;
   onDelete: (log: WorkoutLog) => void;
   onRestore: (row: Row) => void;
@@ -171,9 +172,12 @@ export default function ExerciseCard({
                 isCurrent={current === r.index}
                 saving={savingIndex === r.index}
                 onLog={(input) => {
-                  onLog(r, { ...input, notes: note });
-                  setNote('');
-                  setNoting(false);
+                  // The note is stored with the set optimistically, so it is
+                  // safe to clear it only once the set was actually logged.
+                  if (onLog(r, { ...input, notes: note })) {
+                    setNote('');
+                    setNoting(false);
+                  }
                 }}
                 onUpdate={onUpdate}
                 onDelete={onDelete}
@@ -356,7 +360,7 @@ function SetRow({
             disabled={saving || (!log && !valid)}
             onClick={tick}
           >
-            {saving ? '…' : dirty ? '💾' : '✓'}
+            {saving && !log ? '…' : dirty ? '💾' : '✓'}
           </button>
         </td>
       </tr>

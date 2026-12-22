@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -20,8 +20,9 @@ import {
 } from '../api/training';
 import { getActingAs } from '../api/acting';
 import { useExercises } from '../hooks';
-import { convertWeight, isTimed, setWeightUnit, toSeconds, useWeightUnit, type WeightUnit } from '../lib/units';
-import { dayString, dayToInstant } from '../lib/date';
+import { REP_UNIT, WEIGHT_UNIT_ID, convertWeight, isTimed, setWeightUnit, toSeconds, useWeightUnit, type WeightUnit } from '../lib/units';
+import { dayString, dayToInstant, logInstant } from '../lib/date';
+import { newId } from '../api/offline';
 import {
   bump,
   clock,
@@ -500,7 +501,6 @@ export default function WorkoutPage() {
   const planned = days.data?.find((d) => d.date === today);
   const entry = days.data && chosenDay ? entryFor(days.data, chosenDay, today) : planned;
   const plan = entry?.day && !entry.day.is_rest ? stepsOf(entry) : [];
-  const logs = dayLogs.data ?? [];
 
   // The workout in progress survives a reload or the app going to the background.
   const [state, setState] = useState<ActiveWorkout | null>(null);
@@ -529,6 +529,24 @@ export default function WorkoutPage() {
     if (state) saveWorkout(state);
   }, [state]);
   const update = (patch: Partial<ActiveWorkout>) => setState((s) => (s ? { ...s, ...patch } : s));
+  // Locally marked sets stay visible until the server's list carries them,
+  // even when a refetch answers from the kept copy or the queue.
+  const logs = useMemo(() => {
+    const server = dayLogs.data ?? [];
+    const pending = state?.pending ?? [];
+    if (!pending.length) return server;
+    const ids = new Set(server.map((l) => l.id));
+    return [...server, ...pending.filter((l) => !ids.has(l.id))];
+  }, [dayLogs.data, state?.pending]);
+  // The server has them now: forget the local copies.
+  useEffect(() => {
+    if (!dayLogs.data?.length || !state?.pending?.length) return;
+    const ids = new Set(dayLogs.data.map((l) => l.id));
+    if (state.pending.some((l) => ids.has(l.id))) {
+      update({ pending: state.pending.filter((l) => !ids.has(l.id)) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayLogs.data, state?.pending]);
   const edits = state?.edits ?? {};
   const edit = (next: WorkoutEdits) => update({ edits: next });
 
@@ -584,8 +602,11 @@ export default function WorkoutPage() {
   // The alarm for the screen locked: set with each rest, moved with ±15 s, cancelled when skipped.
   const restUntilNow = useRef<number | null>(null);
   restUntilNow.current = state?.restUntil ?? null;
-  // The session being started, shared by sets logged while it is in flight.
-  const starting = useRef<Promise<string> | null>(null);
+  // The session being started, shared by sets logged while it is in flight,
+  // keyed by the client-made session id so one id never opens two sessions.
+  const starting = useRef<{ id: string; promise: Promise<string> } | null>(null);
+  // Step keys whose send is in flight: a second tap never creates a second set.
+  const syncing = useRef<Set<string>>(new Set());
   function armRest(until: number) {
     const seconds = Math.round((until - Date.now()) / 1000);
     void scheduleRestEnd(seconds, sound).then((alarm) => {
@@ -660,29 +681,86 @@ export default function WorkoutPage() {
   const warmLogIds = new Set(done.filter((l, i) => l && steps[i].type === 'warmup').map((l) => l!.id));
   const workLogs = logs.filter((l) => !warmLogIds.has(l.id));
 
+  type AddInput = { step: Step; index: number; reps: number; kg: number | null; timed: boolean; notes: string };
+  type AddJob = AddInput & { localId: string; sessionId: string };
+
+  /**
+   * Mark a set done on this device at once: its check, note and rest timer do
+   * not wait for the backend. The log carries a client-made id, is kept in
+   * `state.pending` (persisted with the workout), and is sent in the
+   * background by the mutation below. A set already done, pending or being
+   * sent is never logged twice.
+   */
+  function logStep(input: AddInput): boolean {
+    const key = input.step.key;
+    if (syncing.current.has(key) || done[input.index] || Object.values(state?.placed ?? {}).includes(key)) return false;
+    const sessionId = state?.sessionId ?? newId();
+    const local: WorkoutLog = {
+      id: newId(),
+      date: logInstant(today, '18:00'),
+      session: sessionId,
+      routine: routine!.id,
+      iteration: entry?.iteration ?? null,
+      slot_entry: input.step.free ? null : input.step.set.slot_entry_id,
+      exercise: input.step.exercise,
+      repetitions: input.reps,
+      weight: input.kg,
+      repetitions_unit: input.timed ? REP_UNIT.seconds : REP_UNIT.repetitions,
+      weight_unit: input.kg !== null ? WEIGHT_UNIT_ID[unit] : null,
+      notes: input.notes.trim() || null,
+    };
+    // Optimistic: cache, pending copy, cursor and rest start now.
+    qc.setQueryData<WorkoutLog[]>(logsKey, (old) => (old?.some((l) => l.id === local.id) ? old : [...(old ?? []), local]));
+    setState((st) =>
+      st
+        ? {
+            ...st,
+            sessionId,
+            placed: { ...(st.placed ?? {}), [local.id]: key },
+            pending: [...(st.pending ?? []).filter((l) => l.id !== local.id), local],
+          }
+        : st,
+    );
+    const rest = restAfter(steps, input.index);
+    setCursor(input.index + 1);
+    const until = rest > 0 ? Date.now() + rest * 1000 : null;
+    restUntilNow.current = until;
+    update({ restUntil: until, restTotal: rest, restAlarm: undefined });
+    if (until) armRest(until);
+    // Background send: the user never sees it wait.
+    syncing.current.add(key);
+    add.mutate({ ...input, localId: local.id, sessionId });
+    return true;
+  }
+
   const add = useMutation({
-    mutationFn: async (input: { step: Step; index: number; reps: number; kg: number | null; timed: boolean; notes: string }) => {
-      let sessionId = state?.sessionId ?? null;
-      if (!sessionId) {
-        // Two sets tapped at once must not open two sessions: they share the
-        // first startSession until it lands (and finish would leave one open).
-        starting.current ??= startSession({
+    mutationFn: async (input: AddJob) => {
+      // Sets tapped together share the one startSession for this session id.
+      if (!starting.current || starting.current.id !== input.sessionId) {
+        const promise = startSession({
+          id: input.sessionId,
           routineId: routine!.id,
           dayId: entry?.day?.id ?? null,
           start: new Date(state?.startedAt ?? Date.now()),
         }).then(
           (s) => {
-            update({ sessionId: s.id });
+            // The server may keep the client-made id or assign its own:
+            // finish must close the session the server knows.
+            setState((st) => (st ? { ...st, sessionId: s.id } : st));
             return s.id;
           },
           (e: unknown) => {
-            starting.current = null;
+            if (starting.current?.id === input.sessionId) starting.current = null;
             throw e;
           },
         );
-        sessionId = await starting.current;
+        starting.current = { id: input.sessionId, promise };
       }
+      // The session the server knows (it may reassign the client-made id);
+      // when queued, the answer carries the client-made id, as sent.
+      const serverSessionId = await starting.current.promise;
       return logSet({
+        id: input.localId,
         routineId: routine!.id,
         iteration: entry?.iteration ?? null,
         exercise: input.step.exercise,
@@ -692,22 +770,38 @@ export default function WorkoutPage() {
         weightUnit: unit,
         timed: input.timed,
         day: today,
-        session: sessionId,
+        session: serverSessionId,
         notes: input.notes,
       });
     },
     onSuccess: (log, input) => {
-      const before = workLogs;
-      qc.setQueryData<WorkoutLog[]>(logsKey, (old) => [...(old ?? []), log]);
-      checkRecord(input.step, log, before);
-      setState((st) => (st ? { ...st, placed: { ...(st.placed ?? {}), [log.id]: input.step.key } } : st));
-      const rest = restAfter(steps, input.index);
-      setCursor(input.index + 1);
-      const until = rest > 0 ? Date.now() + rest * 1000 : null;
-      restUntilNow.current = until;
-      update({ restUntil: until, restTotal: rest, restAlarm: undefined });
-      if (until) armRest(until);
+      syncing.current.delete(input.step.key);
+      // The server's version (same id, or a new one) replaces the local copy;
+      // the pending copy is pruned once the day's list carries the set.
+      qc.setQueryData<WorkoutLog[]>(logsKey, (old) => {
+        const rest = (old ?? []).filter((l) => l.id !== input.localId && l.id !== log.id);
+        return [...rest, log];
+      });
+      if (log.id !== input.localId) {
+        setState((st) =>
+          st
+            ? {
+                ...st,
+                placed: { ...(st.placed ?? {}), [log.id]: input.step.key },
+                pending: (st.pending ?? []).map((l) => (l.id === input.localId ? log : l)),
+              }
+            : st,
+        );
+      }
+      // `workLogs` already holds the optimistic copy: the new set is not
+      // "before" itself, or it never beats the record.
+      checkRecord(input.step, log, workLogs.filter((l) => l.id !== input.localId && l.id !== log.id));
       qc.invalidateQueries({ queryKey: ['sessions', routine?.id] });
+    },
+    // A failed send never un-marks the set: the local copy stays in `pending`
+    // (and in the outbox when the client queued it) and the check stays on.
+    onError: (_e, input) => {
+      syncing.current.delete(input.step.key);
     },
   });
   const change = useMutation({
@@ -719,6 +813,15 @@ export default function WorkoutPage() {
     mutationFn: deleteWorkoutLog,
     onSuccess: (_v, id) => {
       qc.setQueryData<WorkoutLog[]>(logsKey, (old) => (old ?? []).filter((l) => l.id !== id));
+      setState((st) =>
+        st
+          ? {
+              ...st,
+              pending: (st.pending ?? []).filter((l) => l.id !== id),
+              placed: Object.fromEntries(Object.entries(st.placed ?? {}).filter(([logId]) => logId !== id)),
+            }
+          : st,
+      );
       qc.invalidateQueries({ queryKey: ['workout-logs', routine?.id] });
     },
   });
@@ -786,9 +889,9 @@ export default function WorkoutPage() {
     setConfirmEnd(false);
   }
 
-  const logRow = (r: Row, input: SetInput) => {
+  const logRow = (r: Row, input: SetInput): boolean => {
     unlockRestSound();
-    add.mutate({ step: r.step, index: r.index, ...input });
+    return logStep({ step: r.step, index: r.index, ...input });
   };
 
   const sheet = (() => {
@@ -1019,7 +1122,7 @@ export default function WorkoutPage() {
             saving={add.isPending}
             unit={unit}
             weightStep={stepOf(step.exercise)}
-            onDone={(reps, kg, timed, notes) => add.mutate({ step, index: current, reps, kg, timed, notes })}
+            onDone={(reps, kg, timed, notes) => logStep({ step, index: current, reps, kg, timed, notes })}
             onSkip={() => {
               update({ skipped: [...skippedKeys, step.key] });
               setCursor(current + 1);
@@ -1039,9 +1142,14 @@ export default function WorkoutPage() {
           + Añadir ejercicio
         </button>
       )}
-      {(add.isError || change.isError || remove.isError) && (
+      {(change.isError || remove.isError) && (
         <p className="error" role="alert">
           No se pudo guardar la serie. Revisa la conexión y vuelve a pulsar.
+        </p>
+      )}
+      {add.isError && (
+        <p className="error" role="alert">
+          La serie quedó marcada en este dispositivo y se enviará cuando haya conexión.
         </p>
       )}
       {toast && (

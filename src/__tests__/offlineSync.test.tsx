@@ -254,6 +254,8 @@ it('trains without signal: the workout opens from the copy and a set ticked wait
   );
   const card = await screen.findByRole('region', { name: 'Press de Banca' });
   await user.click(within(card).getByRole('button', { name: 'Hecha serie 1 de Press de Banca' }));
+  // The check and the rest timer are on screen at once, before any answer.
+  expect(screen.getByRole('region', { name: 'Descanso' })).toBeInTheDocument();
   expect(await screen.findByText(/Sin señal/)).toHaveTextContent('Sin señal · 1 serie pendiente de enviar');
   await waitFor(() => expect(within(card).getByRole('button', { name: 'Desmarcar serie 1 de Press de Banca' })).toBeInTheDocument());
   expect(s.logs).toEqual([]);
