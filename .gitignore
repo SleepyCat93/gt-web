@@ -8,3 +8,12 @@ coverage
 *.tsbuildinfo
 test-results
 playwright-report
+# Despliegue: secretos y archivos generados del servidor (ver deploy/README.md)
+**/prod.env
+deploy/**/geo/allowed.conf
+deploy/**/deny/state.tsv
+deploy/**/deny/cron.log
+deploy/**/deny/denied.conf.new
+deploy/**/geo/allowed.conf.new
+**/*.bak-*
+**/bak-*/
