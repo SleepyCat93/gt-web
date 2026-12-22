@@ -301,35 +301,43 @@ export default function DiaryPage() {
               </div>
             </div>
             <DayTrend days={trendDays} today={day} loaded={trend.isSuccess && !trendIngredients.pending} />
-            <button type="button" className="ghost small detail-toggle" aria-expanded={showDetail} onClick={() => setShowDetail((v) => !v)}>
-              {showDetail ? 'Ocultar detalle' : 'Detalle de nutrientes'}
+            <button type="button" className={`detail-toggle${showDetail ? ' open' : ''}`} aria-expanded={showDetail} onClick={() => setShowDetail((v) => !v)}>
+              <span>{showDetail ? 'Ocultar detalle' : 'Detalle de nutrientes'}</span>
+              <span className="detail-chevron" aria-hidden="true">›</span>
             </button>
             {showDetail && <NutrientDetail total={total} />}
             {confirmCopy ? (
-              <div className="summary-actions" role="alert">
-                <span className="small">El día de destino ya tiene comidas. ¿Añadir las de {formatDay(confirmCopy.from).toLowerCase()} igualmente?</span>
-                <button type="button" className="small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ ...confirmCopy, force: true })}>
-                  Añadir igualmente
-                </button>
-                <button type="button" className="ghost small" onClick={() => setConfirmCopy(null)}>
-                  Cancelar
-                </button>
+              <div className="copy-confirm" role="alert">
+                <p className="small">El día de destino ya tiene comidas. ¿Añadir las de {formatDay(confirmCopy.from).toLowerCase()} igualmente?</p>
+                <div className="copy-confirm-actions">
+                  <button type="button" className="small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ ...confirmCopy, force: true })}>
+                    Añadir igualmente
+                  </button>
+                  <button type="button" className="ghost small" onClick={() => setConfirmCopy(null)}>
+                    Cancelar
+                  </button>
+                </div>
               </div>
             ) : (
-              <div className="summary-actions">
-                <button type="button" className="ghost small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: addDays(day, -1), to: day })}>
-                  Copiar el día anterior
-                </button>
-                <button type="button" className="ghost small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: day, to: addDays(day, 1) })}>
-                  Copiar a mañana
-                </button>
-                <button type="button" className="ghost small" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: day, to: day, label: day })}>
-                  Exportar día (CSV)
-                </button>
-                <button type="button" className="ghost small" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: addDays(day, -6), to: day, label: `semana-${day}` })}>
-                  Exportar semana (CSV)
-                </button>
-              </div>
+              <>
+                <div className="copy-grid" role="group" aria-label="Copiar comidas entre días">
+                  <button type="button" className="ghost copy-btn" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: addDays(day, -1), to: day })}>
+                    <span aria-hidden="true">←</span> Copiar de ayer
+                  </button>
+                  <button type="button" className="ghost copy-btn" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: day, to: addDays(day, 1) })}>
+                    Copiar al día siguiente <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+                <div className="export-row">
+                  <span className="export-label">Exportar</span>
+                  <button type="button" className="ghost small export-btn" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: day, to: day, label: day })}>
+                    Día (CSV)
+                  </button>
+                  <button type="button" className="ghost small export-btn" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: addDays(day, -6), to: day, label: `semana-${day}` })}>
+                    Semana (CSV)
+                  </button>
+                </div>
+              </>
             )}
             {copyDay.isSuccess && !confirmCopy && <p className="muted small" role="status">Día copiado.</p>}
             {copyDay.isError && (

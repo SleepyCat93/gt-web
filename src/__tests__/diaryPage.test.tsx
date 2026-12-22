@@ -102,7 +102,7 @@ describe('DiaryPage trend', () => {
 describe('DiaryPage copy day', () => {
   it('asks before copying onto a day that already has entries and does not add yet', async () => {
     renderDiary();
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar el día anterior' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Copiar de ayer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('ya tiene comidas');
     expect(addLogItem).not.toHaveBeenCalled();
 
@@ -120,7 +120,7 @@ describe('DiaryPage copy day', () => {
       .mockResolvedValueOnce({ id: 'created-1' } as never)
       .mockRejectedValueOnce(new Error('server'));
     renderDiary();
-    await userEvent.click(await screen.findByRole('button', { name: 'Copiar el día anterior' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Copiar de ayer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo copiar el día');
     expect(deleteLogItem).toHaveBeenCalledWith('created-1');
   });
@@ -158,6 +158,26 @@ describe('DiaryPage ring mode switch', () => {
   });
 });
 
+describe('DiaryPage summary actions layout', () => {
+  it('shows the nutrient detail as a full-width disclosure and exports as a secondary row', async () => {
+    renderDiary();
+    const toggle = await screen.findByRole('button', { name: 'Detalle de nutrientes' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle).toHaveClass('detail-toggle');
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Ocultar detalle' })).toBeInTheDocument();
+
+    expect(screen.getByRole('group', { name: 'Copiar comidas entre días' })).toContainElement(
+      screen.getByRole('button', { name: 'Copiar de ayer' }),
+    );
+    expect(screen.getByRole('button', { name: 'Copiar al día siguiente' })).toBeInTheDocument();
+    expect(screen.getByText('Exportar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Día (CSV)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Semana (CSV)' })).toBeInTheDocument();
+  });
+});
+
 describe('DiaryPage CSV export', () => {
   it('downloads a day CSV with the header and the row', async () => {
     // jsdom's Blob has no text(); capture the parts through a minimal stand-in.
@@ -179,7 +199,7 @@ describe('DiaryPage CSV export', () => {
     });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     renderDiary();
-    await userEvent.click(await screen.findByRole('button', { name: 'Exportar día (CSV)' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Día (CSV)' }));
     await waitFor(() => expect(click).toHaveBeenCalledOnce());
     expect(captured).not.toBeNull();
     const text = await (captured as unknown as FakeBlob).text();
