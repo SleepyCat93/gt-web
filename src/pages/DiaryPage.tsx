@@ -330,10 +330,10 @@ export default function DiaryPage() {
                 </div>
                 <div className="export-row">
                   <span className="export-label">Exportar</span>
-                  <button type="button" className="ghost small export-btn" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: day, to: day, label: day })}>
+                  <button type="button" className="export-btn" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: day, to: day, label: day })}>
                     Día (CSV)
                   </button>
-                  <button type="button" className="ghost small export-btn" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: addDays(day, -6), to: day, label: `semana-${day}` })}>
+                  <button type="button" className="export-btn" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: addDays(day, -6), to: day, label: `semana-${day}` })}>
                     Semana (CSV)
                   </button>
                 </div>

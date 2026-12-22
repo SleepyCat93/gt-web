@@ -805,19 +805,21 @@ main.content:focus {
 .trend-bar { display: block; width: 100%; max-width: 28px; border-radius: 4px 4px 0 0; background: var(--teal); opacity: .75; }
 .trend-day.today .trend-bar { background: var(--accent); opacity: 1; }
 .trend-label { font-size: 0.7rem; color: var(--muted); }
-.detail-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; margin-top: 12px; padding: 10px 12px; background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; color: var(--text); text-align: left; }
+.detail-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 36px; margin-top: 12px; padding: 6px 4px; background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; color: var(--muted); font-size: 0.9rem; text-align: left; }
 .detail-toggle:hover { background: var(--bg); }
-.detail-chevron { display: inline-block; font-size: 1.1rem; line-height: 1; transition: transform .15s ease; }
+.detail-chevron { display: inline-block; font-size: 1rem; line-height: 1; transition: transform .15s ease; }
 .detail-toggle.open .detail-chevron { transform: rotate(90deg); }
 .nutrient-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 10px 0 0; }
 .nutrient-detail > div { display: flex; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
 .nutrient-detail dt { color: var(--muted); }
 .nutrient-detail dd { margin: 0; font-weight: 600; }
 .copy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
-.copy-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 8px; text-align: center; }
-.export-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.export-label { font-size: 0.8rem; color: var(--muted); }
-.export-btn { color: var(--muted); }
+button.copy-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 8px; font-size: 0.85rem; font-weight: 600; text-align: center; background: color-mix(in srgb, var(--accent) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border)); color: var(--text); }
+.summary-card button.copy-btn:hover { background: color-mix(in srgb, var(--accent) 26%, var(--card)); }
+.export-row { display: flex; align-items: center; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.export-label { font-size: 0.8rem; color: var(--muted); margin-right: 4px; }
+button.export-btn { min-height: 32px; min-width: 0; padding: 4px 6px; font-size: 0.8rem; font-weight: 500; background: transparent; border: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.summary-card button.export-btn:hover { background: transparent; color: var(--text); }
 .copy-confirm { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .copy-confirm p { margin: 0 0 10px; }
 .copy-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }

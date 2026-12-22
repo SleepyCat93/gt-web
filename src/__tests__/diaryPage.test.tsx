@@ -172,9 +172,13 @@ describe('DiaryPage summary actions layout', () => {
       screen.getByRole('button', { name: 'Copiar de ayer' }),
     );
     expect(screen.getByRole('button', { name: 'Copiar al día siguiente' })).toBeInTheDocument();
+    // Copy is the primary pair (amber tint via .copy-btn); export is a
+    // plain text link, not another bordered ghost button.
+    expect(screen.getByRole('button', { name: 'Copiar de ayer' })).toHaveClass('copy-btn');
+    expect(screen.getByRole('button', { name: 'Copiar al día siguiente' })).toHaveClass('copy-btn');
     expect(screen.getByText('Exportar')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Día (CSV)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Semana (CSV)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Día (CSV)' })).toHaveClass('export-btn');
+    expect(screen.getByRole('button', { name: 'Semana (CSV)' })).toHaveClass('export-btn');
   });
 });
 
