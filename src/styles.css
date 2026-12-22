@@ -787,7 +787,6 @@ button.add-set-btn:hover { background: color-mix(in srgb, var(--accent) 26%, var
 .wk-restbar .row { align-items: center; flex-wrap: wrap; }
 .rest-clock-small { font-size: 1.6rem; margin-right: auto; font-variant-numeric: tabular-nums; }
 .wk-restbar p { margin: 6px 0 0; }
-.wk-record { z-index: 25; bottom: calc(96px + env(safe-area-inset-bottom)); max-width: calc(100vw - 32px); }
 .wk-records ul { margin: 4px 0 8px; padding-left: 18px; }
 .wk-records h3 { margin: 8px 0 0; }
 
@@ -809,7 +808,9 @@ button.add-set-btn:hover { background: color-mix(in srgb, var(--accent) 26%, var
 @media (min-width: 1024px) {
   .sheet { bottom: auto; top: 50%; transform: translateY(-50%); border-radius: 16px; }
 }
-.wk-record { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
+/* A new record: at the top, clear of the rest timer. As `.toast.wk-record` so that the phone's
+   .toast rule, further down, cannot give it a bottom too and stretch it over the whole screen. */
+.toast.wk-record { z-index: 25; top: calc(12px + env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
 
 /* Diary summary: mode switch, mini trend, nutrient detail, copy actions. */
 .summary-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }

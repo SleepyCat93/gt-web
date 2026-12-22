@@ -72,6 +72,10 @@ test('the workout is a table of sets that can be changed for today', async ({ pa
   await bench.getByRole('button', { name: 'Hecha serie 2 de Press de banca' }).click();
   await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Nuevo récord de peso');
+  // A strip at the top, never a panel over the sets.
+  const record = (await page.getByRole('status').boundingBox())!;
+  expect(record.height).toBeLessThan(100);
+  expect(record.y).toBeLessThan(40);
   await page.screenshot({ path: `test-results/entreno-lista-${info_.project.name}.png`, fullPage: true });
 
   // The lat machine is taken: do the row instead.
