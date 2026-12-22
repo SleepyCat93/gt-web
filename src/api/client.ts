@@ -13,6 +13,7 @@ import {
   markTried,
   outbox,
   overlay,
+  parsePath,
   recall,
   remember,
   withId,
@@ -171,7 +172,12 @@ async function keptGet<T>(path: string, init: RequestInit, own: boolean, acting:
   } catch (e) {
     // A module this server lacks (404) is remembered as missing too.
     if (e instanceof ApiError && e.status === 404) remember(acting, path, NOT_FOUND);
-    if (!(e instanceof OfflineError)) throw e;
+    // A kept copy also answers when the server is busy or down (429/5xx):
+    // the user is not in a gym for that, but the data is the same. Not for
+    // text searches: a failed search must stay visible, not hide behind
+    // stale results (a lost connection still answers from the copy).
+    const transient = e instanceof ApiError && (e.status === 429 || e.status >= 500) && !path.includes('__search');
+    if (!(e instanceof OfflineError) && !transient) throw e;
     setConnection(false);
     if (copy === undefined) throw e;
     if (isNotFound(copy)) throw new ApiError(404, path, null);
@@ -192,11 +198,17 @@ async function queuedWrite<T>(
   acting: number | null,
   method: 'POST' | 'PATCH' | 'DELETE',
 ): Promise<T> {
-  let body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
-  if (method === 'POST') body = withId(body);
+  const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+  // The three UUID collections carry a client-made id on every attempt, so a
+  // retry after a dropped connection reuses it and cannot duplicate. The
+  // structural collections get one only when the change is actually queued:
+  // online writes go out exactly as the caller built them.
+  const uuidCollection = ['workoutsession', 'workoutlog', 'nutritiondiary'].includes(parsePath(path)?.collection ?? '');
+  const attemptBody = method === 'POST' && uuidCollection ? withId(body) : body;
+  const queuedBody = () => (method === 'POST' && !uuidCollection ? withId(body) : attemptBody);
   if (outbox().length || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     // Known offline: queue at once instead of waiting for the attempt to time out.
-    const result = enqueue(acting, path, method, body);
+    const result = enqueue(acting, path, method, queuedBody());
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setConnection(false);
     } else {
@@ -205,13 +217,16 @@ async function queuedWrite<T>(
     return result as T;
   }
   try {
-    const res = await send(path, { ...init, body: method === 'DELETE' ? undefined : JSON.stringify(body) }, own, true);
+    const res = await send(path, { ...init, body: method === 'DELETE' ? undefined : JSON.stringify(attemptBody) }, own, true);
     setConnection(true);
     return (res.status === 204 ? undefined : await res.json()) as T;
   } catch (e) {
+    // Only a lost connection queues the change. A 429/5xx must still throw:
+    // multi-step saves (import a diet, create a saved meal) roll back on
+    // failure, and a silently queued half-save would break that.
     if (!(e instanceof OfflineError)) throw e;
     setConnection(false);
-    const result = enqueue(acting, path, method, body);
+    const result = enqueue(acting, path, method, queuedBody());
     // It may have reached the server before the connection dropped.
     const last = outbox().at(-1);
     if (last && method === 'POST') markTried(last.n);

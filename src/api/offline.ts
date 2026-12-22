@@ -8,8 +8,9 @@
  *    Without a connection those answers come from here. A list never asked
  *    for (today's sets on a new day) is put together from the items of every
  *    copy of that list, filtered as the server would.
- *  - One queue of sets, sessions and diary entries saved without a
- *    connection. Each new one carries an id made here, so the same item sent
+ *  - One queue of sets, sessions, diary entries and structural changes
+ *    (plans, meals, routine edits…) saved without a connection. New items
+ *    in the UUID collections carry an id made here, so the same item sent
  *    twice (the answer was lost) is refused by wger with a 400 on `id` and
  *    nothing is duplicated. The queue goes out by itself, in order, when the
  *    server answers again. Until then every list shows its items as saved.
@@ -55,10 +56,23 @@ const KEPT = new Set([
   'shared-meal',
   'weightunit',
   'ingredientweightunit',
+  // Health: the check-in history and the photo list (images stay on the server).
+  'daily-check',
+  'gallery',
 ]);
 
-/** Collections whose changes wait in the queue when there is no connection. */
-const QUEUED = new Set(['workoutsession', 'workoutlog', 'nutritiondiary']);
+/**
+ * Collections whose changes wait in the queue when there is no connection.
+ * New items in these carry a UUID made here (wger 2.8), so sending the same
+ * one twice is refused with a 400 on `id` instead of duplicated. The rest of
+ * the structural collections (routine, day, slot, my-food…) only queue edits
+ * and deletions of items the server already made, whose ids are numeric and
+ * must not be invented here.
+ */
+const QUEUED = new Set(['workoutsession', 'workoutlog', 'nutritiondiary', 'nutritionplan', 'meal', 'mealitem']);
+const QUEUED_EXISTING = new Set([...QUEUED, 'routine', 'day', 'slot', 'slot-entry', 'my-food', 'client-goal', 'daily-check', 'gallery']);
+/** Personal records whose list can be made up from kept items when none was kept. */
+const SYNTHESIZE = new Set(['workoutsession', 'workoutlog', 'nutritiondiary']);
 
 const PREFIX = 'gt.off:';
 const OUTBOX = 'gt.outbox';
@@ -118,9 +132,9 @@ export const isKept = (path: string) => {
 
 export function isQueued(path: string, method: string): boolean {
   const p = parsePath(path);
-  if (!p || !QUEUED.has(p.collection)) return false;
-  if (method === 'POST') return p.rest === '';
-  return (method === 'PATCH' || method === 'DELETE') && p.id !== null;
+  if (!p) return false;
+  if (method === 'POST') return p.rest === '' && QUEUED.has(p.collection);
+  return (method === 'PATCH' || method === 'DELETE') && p.id !== null && QUEUED_EXISTING.has(p.collection);
 }
 
 // ---- Storage --------------------------------------------------------------------
@@ -329,15 +343,29 @@ export function recall(acting: number | null, path: string): unknown {
   const p = parsePath(path)!;
   if (p.id !== null) return itemsOf(acting, p.collection).get(p.id);
   if (p.rest !== '') return undefined;
+  // A text search over kept foods: the server's `name__search` cannot be
+  // answered by `matches`, but kept ingredient items carry their names.
+  if (p.collection === 'ingredientinfo' && p.params.has('name__search')) {
+    const term = p.params.get('name__search')!.trim().toLowerCase();
+    if (!term) return undefined;
+    const kept = [...itemsOf(acting, p.collection).values()];
+    if (!kept.length) return undefined;
+    const found = kept.filter((it) =>
+      (it.translations as { name?: unknown }[] | undefined)?.some((t) => typeof t.name === 'string' && t.name.toLowerCase().includes(term)),
+    );
+    return page(found, p.params);
+  }
   const items: Item[] = [];
   for (const it of itemsOf(acting, p.collection).values()) {
     const ok = matches(it, p.params);
     if (ok === null) return undefined;
     if (ok) items.push(it);
   }
-  // Only lists of the sets and the diary are safe to make up when none was
-  // kept: their items are the person's own records, all kept as they are seen.
-  if (!items.length && !QUEUED.has(p.collection)) return undefined;
+  // Only lists of the sets, sessions and diary are safe to make up when none
+  // was kept: their items are the person's own records, all kept as they are
+  // seen. Structural lists need an actual kept answer, or an empty page
+  // would hide that the connection is gone.
+  if (!items.length && !SYNTHESIZE.has(p.collection)) return undefined;
   return page(items, p.params);
 }
 
@@ -426,7 +454,7 @@ function currentItem(acting: number | null, collection: string, id: string): Ite
 /** The queue's changes laid over an answer from the server or from the copy. */
 export function overlay(acting: number | null, path: string, data: unknown): unknown {
   const p = parsePath(path);
-  if (!p || !QUEUED.has(p.collection)) return data;
+  if (!p || !QUEUED_EXISTING.has(p.collection)) return data;
   const mine = outbox().filter((c) => c.collection === p.collection && c.acting === acting);
   if (!mine.length) return data;
   if (p.id !== null && data && typeof data === 'object' && !isPaged(data)) {

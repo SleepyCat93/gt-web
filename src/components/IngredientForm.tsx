@@ -76,8 +76,9 @@ export default function IngredientForm({
   const save = useMutation({
     mutationFn: async (input: NewIngredient) => {
       const ing = await createIngredient(input);
-      // Foods typed in by the user go to their own list as well.
-      await rememberFood(ing.id, 'created');
+      // Foods typed in by the user go to their own list as well, without
+      // blocking the confirmation on that convenience call.
+      void rememberFood(ing.id, 'created');
       return ing;
     },
     onSuccess: (ing) => {

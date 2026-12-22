@@ -39,7 +39,9 @@ export default function AddFoodPage() {
   const addFood = useMutation({
     mutationFn: async (p: FoodPortion) => {
       const item = await addLogItem({ ...target(), ...p });
-      await rememberFood(p.ingredientId, 'logged');
+      // The food's own list is a convenience: never block the diary on it.
+      // Offline it queues like any other my-food change.
+      void rememberFood(p.ingredientId, 'logged');
       void qc.invalidateQueries({ queryKey: keys.myFoods });
       return item;
     },
