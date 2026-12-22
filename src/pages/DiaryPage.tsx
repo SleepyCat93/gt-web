@@ -129,6 +129,10 @@ export default function DiaryPage() {
   const share = (k: number) => (macroKcal > 0 ? k / macroKcal : 0);
   const [ringMode, setRingMode] = useState<RingMode>('both');
   const [showDetail, setShowDetail] = useState(false);
+  // Without any goal the Comido/Queda/Ambos switch changes nothing (there is
+  // no "left" to show), so offer the way to set goals instead of a dead control.
+  const hasGoals =
+    goals?.energy != null || goals?.protein != null || goals?.carbohydrates != null || goals?.fat != null;
 
   // Seven days ending on the shown day, for the mini trend under the summary.
   const trend = useQuery({
@@ -263,19 +267,25 @@ export default function DiaryPage() {
           <section className="card summary-card" aria-label="Resumen del día">
             <div className="summary-head">
               <h2>Resumen del día</h2>
-              <div className="seg" role="group" aria-label="Mostrar calorías">
-                {(
-                  [
-                    ['eaten', 'Comido'],
-                    ['left', 'Queda'],
-                    ['both', 'Ambos'],
-                  ] as const
-                ).map(([m, label]) => (
-                  <button key={m} type="button" aria-pressed={ringMode === m} className={ringMode === m ? 'on' : ''} onClick={() => setRingMode(m)}>
-                    {label}
-                  </button>
-                ))}
-              </div>
+              {hasGoals ? (
+                <div className="seg" role="group" aria-label="Mostrar calorías">
+                  {(
+                    [
+                      ['eaten', 'Comido'],
+                      ['left', 'Queda'],
+                      ['both', 'Ambos'],
+                    ] as const
+                  ).map(([m, label]) => (
+                    <button key={m} type="button" aria-pressed={ringMode === m} className={ringMode === m ? 'on' : ''} onClick={() => setRingMode(m)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="muted small summary-goals-hint">
+                  Sin objetivos: <Link to="/ajustes">define tus calorías y macros</Link> para ver lo que queda.
+                </p>
+              )}
             </div>
             <div className="summary">
               <CalorieRing eaten={total.energy} goal={goals?.energy ?? null} mode={ringMode} />

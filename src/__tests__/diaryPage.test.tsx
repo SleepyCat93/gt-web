@@ -37,6 +37,12 @@ vi.mock('../api/diets', () => ({
 }));
 vi.mock('../components/ActivitySummary', () => ({ default: () => null }));
 vi.mock('../components/DietOfDay', () => ({ default: () => null }));
+// Mutable so a test can drop every goal and exercise the no-goals branch.
+let mockGoals: { energy: number | null; protein: number | null; carbohydrates: number | null; fat: number | null } = {
+  energy: 2000, protein: 100, carbohydrates: 200, fat: 60,
+};
+let mockLogItems: typeof sourceItem[] = [];
+
 vi.mock('../hooks', () => ({
   keys: {
     day: (planId: string, day: string) => ['day', planId, day],
@@ -46,12 +52,12 @@ vi.mock('../hooks', () => ({
     data: {
       planId: 'diary',
       meals: [{ id: 'm0', plan: 'diary', name: 'Desayuno', time: '08:00' }],
-      goals: { energy: 2000, protein: 100, carbohydrates: 200, fat: 60 },
+      goals: mockGoals,
     },
     isPending: false, isError: false,
   }),
-  useDayLog: () => ({ data: [], isPending: false, isError: false }),
-  useGoals: () => ({ energy: 2000, protein: 100, carbohydrates: 200, fat: 60 }),
+  useDayLog: () => ({ data: mockLogItems, isPending: false, isError: false }),
+  useGoals: () => mockGoals,
   useIngredientsState: () => ({ map: new Map([[1, ingredient]]), pending: false }),
   useLoggedDays: () => ({ data: new Set<string>() }),
 }));
@@ -69,6 +75,8 @@ function renderDiary() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockGoals = { energy: 2000, protein: 100, carbohydrates: 200, fat: 60 };
+  mockLogItems = [];
   vi.mocked(getDayLog).mockImplementation(async (_plan, day) => (day === DAY ? [existingItem] : [sourceItem]));
   vi.mocked(getRangeLog).mockResolvedValue([sourceItem]);
   vi.mocked(getIngredient).mockResolvedValue(ingredient as never);
@@ -110,6 +118,29 @@ describe('DiaryPage copy day', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Copiar el día anterior' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo copiar el día');
     expect(deleteLogItem).toHaveBeenCalledWith('created-1');
+  });
+});
+
+describe('DiaryPage ring mode switch', () => {
+  it('shows the Comido/Queda/Ambos switch when there are goals and changes the centre number', async () => {
+    mockLogItems = [existingItem]; // 50 g of a 100 kcal/100 g ingredient
+    renderDiary();
+    const queda = await screen.findByRole('button', { name: 'Queda' });
+    expect(screen.getByTestId('day-kcal')).toHaveTextContent('50');
+    await userEvent.click(queda);
+    // 2000 kcal goal minus the 50 kcal eaten.
+    expect(screen.getByTestId('day-left')).toHaveTextContent('1950');
+    expect(await screen.findByText('Quedan 1950 kcal')).toBeInTheDocument();
+  });
+
+  it('hides the dead switch without goals and links to Ajustes instead', async () => {
+    mockGoals = { energy: null, protein: null, carbohydrates: null, fat: null };
+    renderDiary();
+    expect(await screen.findByText(/Sin objetivos:/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /define tus calorías y macros/ })).toHaveAttribute('href', '/ajustes');
+    expect(screen.queryByRole('button', { name: 'Comido' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Queda' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ambos' })).not.toBeInTheDocument();
   });
 });
 
