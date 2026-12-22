@@ -15,7 +15,7 @@ const info = (id: number, name: string) => ({
 
 /** A phone with one bar of signal: once `hang` is on, requests leave and no answer ever comes. */
 async function gym(page: Page) {
-  const state = { hang: false, sessions: [] as Record<string, unknown>[], logs: [] as Record<string, unknown>[] };
+  const state = { hang: false, hangReads: false, sessions: [] as Record<string, unknown>[], logs: [] as Record<string, unknown>[] };
   await fakeWger(page, {
     extra: (path, req) => {
       const post = req.method() === 'POST';
@@ -34,7 +34,7 @@ async function gym(page: Page) {
   });
   // Tried before fakeWger's own route: the last one registered goes first.
   await page.route(/\/(api|allauth)\//, async (route) => {
-    if (!state.hang) return route.fallback();
+    if (!state.hang && !(state.hangReads && route.request().method() === 'GET')) return route.fallback();
     await new Promise(() => undefined);
   });
   return state;
@@ -105,4 +105,31 @@ test('the app opens with no connection at all', async ({ page, context }) => {
   await context.setOffline(true);
   await page.goto('/ejercicios/entreno');
   await expect(page.getByRole('region', { name: 'Prensa' })).toBeVisible({ timeout: 5_000 });
+});
+
+test('sets sent by themselves stay ticked when the list of the day cannot be read again', async ({ page }) => {
+  test.setTimeout(60_000);
+  const server = await gym(page);
+  await signIn(page);
+  await page.goto('/ejercicios/entreno');
+  const card = page.getByRole('region', { name: 'Prensa' });
+  await expect(card).toBeVisible();
+
+  // Two sets without an answer; then the signal is just enough to send them, not to read.
+  server.hang = true;
+  for (const n of [1, 2]) {
+    await card.getByRole('button', { name: `Hecha serie ${n} de Prensa` }).click();
+    await expect(card.getByRole('button', { name: `Desmarcar serie ${n} de Prensa` })).toBeVisible({ timeout: 20_000 });
+  }
+  server.hangReads = true;
+  server.hang = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(() => server.logs.length, { timeout: 25_000 }).toBe(2);
+  // Longer than any reading waits before settling for what is kept.
+  await page.waitForTimeout(8_000);
+  for (const n of [1, 2]) await expect(card.getByRole('button', { name: `Desmarcar serie ${n} de Prensa` })).toBeVisible();
+  // Nor when the app is opened again.
+  await page.reload();
+  for (const n of [1, 2]) await expect(card.getByRole('button', { name: `Desmarcar serie ${n} de Prensa` })).toBeVisible({ timeout: 10_000 });
+  expect(server.logs).toHaveLength(2);
 });
