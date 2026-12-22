@@ -230,17 +230,26 @@ let afterSend: (() => void) | null = null;
  * says so, when the app comes back to the screen, and every 20 seconds while
  * something waits. `onSent` refreshes what is on screen.
  */
-export function startOutboxSync(onSent: () => void): void {
+export function startOutboxSync(onSent: () => void): () => void {
   afterSend = onSent;
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') run();
+  };
   const run = () => {
     if (outbox().length) void flushOutbox();
   };
   window.addEventListener('online', run);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') run();
-  });
-  window.setInterval(run, 20_000);
+  document.addEventListener('visibilitychange', onVisible);
+  const timer = window.setInterval(run, 20_000);
   run();
+  // main.tsx starts this once for the whole app; the cleanup keeps it safe
+  // if it is ever mounted from a component instead.
+  return () => {
+    window.removeEventListener('online', run);
+    document.removeEventListener('visibilitychange', onVisible);
+    window.clearInterval(timer);
+    if (afterSend === onSent) afterSend = null;
+  };
 }
 
 /**

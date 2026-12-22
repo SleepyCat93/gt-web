@@ -42,9 +42,17 @@ const pages = {
   CyclePage: () => import('./pages/CyclePage'),
 };
 
-/** Download every page in the background (they then work offline too). */
+/** Download every page in the background (they then work offline too).
+ * The bottom-nav destinations go first, the rest only after a pause, so a
+ * first visit on a metered connection does not fetch all 17 chunks at once. */
 export function prefetchPages(): void {
-  Object.values(pages).forEach((load) => void load().catch(() => undefined));
+  const first = ['WorkoutPage', 'CheckInPage', 'ReportsPage'] as const;
+  first.forEach((key) => void pages[key]().catch(() => undefined));
+  window.setTimeout(() => {
+    Object.entries(pages)
+      .filter(([key]) => !(first as readonly string[]).includes(key))
+      .forEach(([, load]) => void load().catch(() => undefined));
+  }, 4_000);
 }
 
 const AddFoodPage = lazy(pages.AddFoodPage);

@@ -29,6 +29,20 @@ export default defineConfig(({ mode }) => {
   const target = env.WGER_URL || 'http://127.0.0.1:3204';
   return {
     plugins: [react()],
+    build: {
+      rollupOptions: {
+        output: {
+          // Stable vendor chunks: they change rarely, so a page update does
+          // not force the browser to re-download React and the query lib.
+          manualChunks: (id: string) => {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/react-router-dom/')) return 'react';
+            if (id.includes('/@tanstack/react-query/')) return 'query';
+            return undefined;
+          },
+        },
+      },
+    },
     define: {
       __APP_VERSION__: JSON.stringify(buildVersion(commit)),
       // The exact source of this build, for the AGPL link in «Acerca de».
