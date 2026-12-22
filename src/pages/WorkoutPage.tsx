@@ -236,6 +236,8 @@ function SetPanel({
   name,
   category,
   image,
+  exerciseIndex,
+  exerciseCount,
   doneToday,
   previous,
   saving,
@@ -252,6 +254,8 @@ function SetPanel({
   name: string;
   category: string | null;
   image: string | null;
+  exerciseIndex: number;
+  exerciseCount: number;
   doneToday: WorkoutLog[];
   previous: WorkoutLog[];
   saving: boolean;
@@ -297,6 +301,7 @@ function SetPanel({
 
   return (
     <section className="card now" aria-label="Serie actual">
+      {image && <img className="now-img" src={image} alt="" loading="lazy" />}
       <div className="now-head">
         <button type="button" className="wk-thumb" onClick={onInfo} aria-label={`Cómo se hace: ${name}`}>
           {image ? <img src={image} alt="" loading="lazy" /> : <span aria-hidden="true">?</span>}
@@ -316,12 +321,17 @@ function SetPanel({
       </div>
       {/* The set's label (warm-up, back-off…) shares the line, so the buttons below never move */}
       <p className="now-set">
-        Serie {step.setNo} de {step.setsOfExercise}
+        Ejercicio {exerciseIndex} de {exerciseCount} · Serie {step.setNo} de {step.setsOfExercise}
         {step.type !== 'normal' && !step.set.comment && <span className="pill gap">{SET_TYPES[step.type].label}</span>}
         {step.set.comment && <span className="pill gap">{step.set.comment}</span>}
       </p>
-      {target && <p className="now-target">Objetivo: {target}</p>}
-      {before && <p className="muted small">La última vez: {setText(before, unit)}</p>}
+      {(target || before) && (
+        <p className="now-context">
+          {target && <span>Objetivo: <strong>{target}</strong></span>}
+          {target && before && <span aria-hidden="true"> · </span>}
+          {before && <span className="muted">Última vez: {setText(before, unit)}</span>}
+        </p>
+      )}
       <form onSubmit={submit}>
         {timed && <Stopwatch target={plannedSeconds(step.set)} onStop={(sec) => setReps(String(sec))} />}
         <div className={withWeight ? 'steppers' : 'steppers one'}>
@@ -1117,6 +1127,8 @@ export default function WorkoutPage() {
             name={nameOf(step.exercise)}
             category={names.get(step.exercise)?.category ?? null}
             image={names.get(step.exercise)?.images?.[0] ?? null}
+            exerciseIndex={order.indexOf(step.exercise) + 1}
+            exerciseCount={order.length}
             doneToday={logs.filter((l) => l.exercise === step.exercise)}
             previous={previousOf(step.exercise)}
             saving={add.isPending}

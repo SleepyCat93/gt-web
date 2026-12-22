@@ -5,9 +5,16 @@ export interface Totals {
   protein: number;
   carbohydrates: number;
   fat: number;
+  /** Per 100 g on the ingredient; 0 when the ingredient does not record it. */
+  fiber: number;
+  sugar: number;
+  saturatedFat: number;
+  sodium: number;
 }
 
-export const ZERO: Totals = { energy: 0, protein: 0, carbohydrates: 0, fat: 0 };
+export const ZERO: Totals = { energy: 0, protein: 0, carbohydrates: 0, fat: 0, fiber: 0, sugar: 0, saturatedFat: 0, sodium: 0 };
+
+const num = (v: string | number | null | undefined) => (v == null || v === '' ? 0 : Number(v) || 0);
 
 /** Grams eaten: amount is grams, or a number of the chosen weight unit. */
 export function grams(item: Pick<LogItem, 'amount' | 'weight_unit'>, ingredient?: Ingredient): number {
@@ -25,6 +32,10 @@ export function itemTotals(item: Pick<LogItem, 'amount' | 'weight_unit'>, ingred
     protein: Number(ingredient.protein) * f,
     carbohydrates: Number(ingredient.carbohydrates) * f,
     fat: Number(ingredient.fat) * f,
+    fiber: num(ingredient.fiber) * f,
+    sugar: num(ingredient.carbohydrates_sugar) * f,
+    saturatedFat: num(ingredient.fat_saturated) * f,
+    sodium: num(ingredient.sodium) * f,
   };
 }
 
@@ -35,6 +46,10 @@ export function sum(list: Totals[]): Totals {
       protein: a.protein + b.protein,
       carbohydrates: a.carbohydrates + b.carbohydrates,
       fat: a.fat + b.fat,
+      fiber: a.fiber + b.fiber,
+      sugar: a.sugar + b.sugar,
+      saturatedFat: a.saturatedFat + b.saturatedFat,
+      sodium: a.sodium + b.sodium,
     }),
     ZERO,
   );

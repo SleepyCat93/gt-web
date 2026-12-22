@@ -11,6 +11,10 @@ const yogurt: Ingredient = {
   protein: '4.0',
   carbohydrates: '5.0',
   fat: '3.0',
+  fiber: '1.0',
+  carbohydrates_sugar: '4.5',
+  fat_saturated: '1.5',
+  sodium: '0.1',
   weight_units: [{ id: 9, name: 'Tarrina', gram: 125 }],
 };
 
@@ -51,6 +55,13 @@ describe('nutrients', () => {
   });
   it('is zero while the ingredient is loading', () => {
     expect(itemTotals({ amount: 100, weight_unit: null }).energy).toBe(0);
+  });
+  it('scales the extra nutrients the ingredient records', () => {
+    const t = itemTotals({ amount: 2, weight_unit: 9 }, yogurt);
+    expect(t.fiber).toBeCloseTo(2.5);
+    expect(t.sugar).toBeCloseTo(11.25);
+    expect(t.saturatedFat).toBeCloseTo(3.75);
+    expect(t.sodium).toBeCloseTo(0.25);
   });
   it('sums totals', () => {
     expect(sum([itemTotals({ amount: 100, weight_unit: null }, yogurt), itemTotals({ amount: 100, weight_unit: null }, yogurt)]).energy).toBe(120);

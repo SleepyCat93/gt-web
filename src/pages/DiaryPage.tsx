@@ -4,13 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { activeOn, dietLogs, listAssigned } from '../api/diets';
 import ActivitySummary from '../components/ActivitySummary';
 import DietOfDay from '../components/DietOfDay';
-import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
+import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, getDayLog, getRangeLog, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
 import { keys, useDayLog, useDiary, useGoals, useIngredientsState, useLoggedDays } from '../hooks';
 import Loading from '../components/Loading';
 import { addDays, dayString, formatDay } from '../lib/date';
 import Icon from '../components/Icon';
 import { grams, itemTotals, sum } from '../lib/nutrients';
-import CalorieRing from '../components/CalorieRing';
+import CalorieRing, { type RingMode } from '../components/CalorieRing';
 import MacroBar from '../components/MacroBar';
 import MonthCalendar from '../components/MonthCalendar';
 import { isDesktop } from '../lib/desktop';
@@ -127,6 +127,57 @@ export default function DiaryPage() {
   const goals = useGoals();
   const macroKcal = total.protein * 4 + total.carbohydrates * 4 + total.fat * 9;
   const share = (k: number) => (macroKcal > 0 ? k / macroKcal : 0);
+  const [ringMode, setRingMode] = useState<RingMode>('both');
+  const [showDetail, setShowDetail] = useState(false);
+
+  // Seven days ending on the shown day, for the mini trend under the summary.
+  const trend = useQuery({
+    queryKey: ['trend', diary.data?.planId ?? '', day],
+    queryFn: () => getRangeLog(diary.data!.planId, addDays(day, -6), addDays(day, 1)),
+    enabled: diary.data !== undefined,
+  });
+  const trendIngredients = useIngredientsState(trend.data?.map((i) => i.ingredient) ?? []);
+  const trendDays = (() => {
+    const rows = trend.data ?? [];
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(day, i - 6);
+      const kcal = sum(rows.filter((r) => dayString(new Date(r.datetime)) === d).map((r) => itemTotals(r, trendIngredients.map.get(r.ingredient)))).energy;
+      return { day: d, kcal };
+    });
+  })();
+
+  // Copy a whole day's diary entries onto another day (yesterday → this day,
+  // or this day → tomorrow). Diet ticks are assignments, not diary entries,
+  // so only the diary plan's own items are copied.
+  const planId = diary.data?.planId;
+  const copyDay = useMutation({
+    mutationFn: async ({ from, to }: { from: string; to: string }) => {
+      if (!planId) throw new Error('no diary plan');
+      const src = await getDayLog(planId, from);
+      await Promise.all(
+        src
+          .filter((i) => i.meal)
+          .map((i) =>
+            addLogItem({
+              planId,
+              mealId: i.meal!,
+              mealTime: diary.data?.meals.find((m) => m.id === i.meal)?.time ?? null,
+              ingredientId: i.ingredient,
+              amount: Number(i.amount),
+              weightUnitId: i.weight_unit,
+              day: to,
+            }),
+          ),
+      );
+      return to;
+    },
+    onSuccess: (to) => {
+      if (planId) {
+        qc.invalidateQueries({ queryKey: keys.day(planId, to) });
+        qc.invalidateQueries({ queryKey: keys.month(planId, to.slice(0, 7)) });
+      }
+    },
+  });
 
   if (diary.isError || log.isError) {
     return (
@@ -158,13 +209,50 @@ export default function DiaryPage() {
       {/* On a desktop: meals on the left, the day's numbers and the month on the right. */}
       <div className="split">
         <div className="split-side">
-          <section className="card summary" aria-label="Resumen del día">
-            <CalorieRing eaten={total.energy} goal={goals?.energy ?? null} />
-            <div className="macros">
-              <MacroBar label="Proteína" value={total.protein} goal={goals?.protein ?? null} kind="p" kcalShare={share(total.protein * 4)} />
-              <MacroBar label="Hidratos" value={total.carbohydrates} goal={goals?.carbohydrates ?? null} kind="c" kcalShare={share(total.carbohydrates * 4)} />
-              <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" kcalShare={share(total.fat * 9)} />
+          <section className="card summary-card" aria-label="Resumen del día">
+            <div className="summary-head">
+              <h2>Resumen del día</h2>
+              <div className="seg" role="group" aria-label="Mostrar calorías">
+                {(
+                  [
+                    ['eaten', 'Comido'],
+                    ['left', 'Queda'],
+                    ['both', 'Ambos'],
+                  ] as const
+                ).map(([m, label]) => (
+                  <button key={m} type="button" aria-pressed={ringMode === m} className={ringMode === m ? 'on' : ''} onClick={() => setRingMode(m)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
+            <div className="summary">
+              <CalorieRing eaten={total.energy} goal={goals?.energy ?? null} mode={ringMode} />
+              <div className="macros">
+                <MacroBar label="Proteína" value={total.protein} goal={goals?.protein ?? null} kind="p" kcalShare={share(total.protein * 4)} mode={ringMode} />
+                <MacroBar label="Hidratos" value={total.carbohydrates} goal={goals?.carbohydrates ?? null} kind="c" kcalShare={share(total.carbohydrates * 4)} mode={ringMode} />
+                <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" kcalShare={share(total.fat * 9)} mode={ringMode} />
+              </div>
+            </div>
+            <DayTrend days={trendDays} today={day} loaded={trend.isSuccess} />
+            <button type="button" className="ghost small detail-toggle" aria-expanded={showDetail} onClick={() => setShowDetail((v) => !v)}>
+              {showDetail ? 'Ocultar detalle' : 'Detalle de nutrientes'}
+            </button>
+            {showDetail && <NutrientDetail total={total} />}
+            <div className="summary-actions">
+              <button type="button" className="ghost small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: addDays(day, -1), to: day })}>
+                Copiar el día anterior
+              </button>
+              <button type="button" className="ghost small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: day, to: addDays(day, 1) })}>
+                Copiar a mañana
+              </button>
+            </div>
+            {copyDay.isSuccess && <p className="muted small" role="status">Día copiado.</p>}
+            {copyDay.isError && (
+              <p className="error small" role="alert">
+                No se pudo copiar el día. Inténtalo otra vez.
+              </p>
+            )}
           </section>
 
           <ActivitySummary day={day} />
@@ -222,6 +310,49 @@ export default function DiaryPage() {
         </div>
       )}
     </>
+  );
+}
+
+/** Seven kcal bars ending on the shown day; nothing until the range loads. */
+function DayTrend({ days, today, loaded }: { days: { day: string; kcal: number }[]; today: string; loaded: boolean }) {
+  if (!loaded || days.every((d) => d.kcal === 0)) return null;
+  const max = Math.max(...days.map((d) => d.kcal), 1);
+  const letters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  return (
+    <div className="trend" aria-label="Calorías de los últimos siete días">
+      {days.map((d) => {
+        const [y, m, dd] = d.day.split('-').map(Number);
+        const wd = (new Date(y, m - 1, dd).getDay() + 6) % 7;
+        return (
+          <div key={d.day} className={`trend-day${d.day === today ? ' today' : ''}`} title={`${formatDay(d.day)}: ${Math.round(d.kcal)} kcal`}>
+            <span className="trend-bar" style={{ height: `${Math.max(4, Math.round((d.kcal / max) * 48))}px` }} />
+            <span className="trend-label">{letters[wd]}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The nutrients the ingredient data actually records; hidden when a value is 0. */
+function NutrientDetail({ total }: { total: ReturnType<typeof sum> }) {
+  const rows: { label: string; value: number; unit: string }[] = [
+    { label: 'Fibra', value: total.fiber, unit: 'g' },
+    { label: 'Azúcares', value: total.sugar, unit: 'g' },
+    { label: 'Grasa saturada', value: total.saturatedFat, unit: 'g' },
+    { label: 'Sodio', value: total.sodium, unit: 'g' },
+    { label: 'Sal', value: total.sodium * 2.5, unit: 'g' },
+  ].filter((r) => r.value > 0);
+  if (!rows.length) return <p className="muted small">Los alimentos de este día no registran fibra, azúcares ni sodio.</p>;
+  return (
+    <dl className="nutrient-detail">
+      {rows.map((r) => (
+        <div key={r.label}>
+          <dt>{r.label}</dt>
+          <dd>{r.value.toFixed(1)} {r.unit}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

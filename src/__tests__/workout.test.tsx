@@ -170,8 +170,8 @@ it('guides a workout set by set, with rest and a summary', async () => {
 
   const panel = await screen.findByRole('region', { name: 'Serie actual' });
   expect(await within(panel).findByRole('heading', { name: 'Press de Banca' })).toBeInTheDocument();
-  expect(within(panel).getByText('Serie 1 de 2')).toBeInTheDocument();
-  expect(within(panel).getByText('Objetivo: 8-12 rep × 40 kg')).toBeInTheDocument();
+  expect(within(panel).getByText(/Ejercicio 1 de 1 · Serie 1 de 2/)).toBeInTheDocument();
+  expect(panel.textContent).toContain('Objetivo: 8-12 rep × 40 kg');
   expect(within(panel).getByLabelText('Kg')).toHaveValue('40');
   await user.click(within(panel).getByRole('button', { name: 'Más kg' }));
   expect(within(panel).getByLabelText('Kg')).toHaveValue('42.5');
@@ -195,7 +195,7 @@ it('guides a workout set by set, with rest and a summary', async () => {
   await user.click(within(rest).getByRole('button', { name: 'Saltar descanso' }));
 
   const second = await screen.findByRole('region', { name: 'Serie actual' });
-  expect(within(second).getByText('Serie 2 de 2')).toBeInTheDocument();
+  expect(within(second).getByText(/Ejercicio 1 de 1 · Serie 2 de 2/)).toBeInTheDocument();
   // Starts from what was just lifted.
   expect(within(second).getByLabelText('Kg')).toHaveValue('42.5');
   expect(within(second).getByText('Serie 1: 9 rep × 42.5 kg')).toBeInTheDocument();
@@ -220,13 +220,13 @@ it('asks twice before ending with sets left, and skipping a set moves on', async
   renderAt('/ejercicios/entreno');
   const panel = await screen.findByRole('region', { name: 'Serie actual' });
   await user.click(within(panel).getByRole('button', { name: 'Saltar esta serie' }));
-  expect(await screen.findByText('Serie 2 de 2')).toBeInTheDocument();
+  expect(await screen.findByText(/Ejercicio 1 de 1 · Serie 2 de 2/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Terminar' }));
   // Nothing logged: nothing to save.
   const summary = await screen.findByRole('region', { name: 'Resumen' });
   expect(within(summary).getByText('Aún no has hecho ninguna serie')).toBeInTheDocument();
   await user.click(within(summary).getByRole('button', { name: 'Seguir entrenando' }));
-  expect(await screen.findByText('Serie 2 de 2')).toBeInTheDocument();
+  expect(await screen.findByText(/Ejercicio 1 de 1 · Serie 2 de 2/)).toBeInTheDocument();
   expect(calls.some((c) => c.method !== 'GET' && c.url.startsWith('/api/v2/workout'))).toBe(false);
 });
 
@@ -240,7 +240,7 @@ it('picks up a workout already started today', async () => {
   const user = userEvent.setup();
   await user.click(start);
   const panel = await screen.findByRole('region', { name: 'Serie actual' });
-  expect(within(panel).getByText('Serie 2 de 2')).toBeInTheDocument();
+  expect(within(panel).getByText(/Ejercicio 1 de 1 · Serie 2 de 2/)).toBeInTheDocument();
   expect(screen.getByText('1 de 2 series')).toBeInTheDocument();
 });
 
@@ -253,7 +253,7 @@ it('switches to lb during the workout and saves the set in lb', async () => {
   expect(within(panel).getByLabelText('Kg')).toHaveValue('40');
   await user.click(within(panel).getByRole('button', { name: 'Cambiar a lb' }));
   expect(within(panel).getByLabelText('Lb')).toHaveValue('88');
-  expect(within(panel).getByText('Objetivo: 8-12 rep × 88 lb')).toBeInTheDocument();
+  expect(panel.textContent).toContain('Objetivo: 8-12 rep × 88 lb');
   await user.click(within(panel).getByRole('button', { name: 'Más lb' }));
   expect(within(panel).getByLabelText('Lb')).toHaveValue('93');
   await user.click(within(panel).getByRole('button', { name: '✓ Serie hecha' }));
@@ -277,7 +277,7 @@ it('times a plank instead of counting repetitions', async () => {
     renderAt('/ejercicios/entreno');
     const panel = await screen.findByRole('region', { name: 'Serie actual' });
     expect(await within(panel).findByRole('heading', { name: 'Plancha' })).toBeInTheDocument();
-    expect(within(panel).getByText('Objetivo: 45 s')).toBeInTheDocument();
+    expect(panel.textContent).toContain('Objetivo: 45 s');
     expect(within(panel).getByLabelText('Segundos')).toHaveValue('45');
     expect(within(panel).queryByLabelText('Kg')).not.toBeInTheDocument();
     expect(within(panel).getByRole('timer', { name: 'Cronómetro' })).toHaveTextContent('0:00');
