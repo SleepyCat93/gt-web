@@ -8,6 +8,7 @@ import { dayString, shortDay } from '../lib/date';
 import { duration, useWeightUnit } from '../lib/units';
 import { progressByExercise, volumeByGroup, type ExerciseProgress } from '../lib/progress';
 import { LineChart } from '../components/Chart';
+import Loading from '../components/Loading';
 
 const n = (v: number, digits = 1) => v.toLocaleString('es-ES', { maximumFractionDigits: digits });
 
@@ -65,7 +66,7 @@ export default function ProgressPage() {
           </button>
         ))}
       </div>
-      {logs.isLoading && <p className="muted">Cargando…</p>}
+      {logs.isLoading && <Loading small />}
       {logs.isError && <p className="error">No se pudo cargar el historial.</p>}
       {logs.isSuccess && progress.length === 0 && <p className="muted">No hay series apuntadas en este periodo.</p>}
 

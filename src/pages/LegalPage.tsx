@@ -175,8 +175,9 @@ function Notice() {
       </p>
       <p>
         <strong>Sin señal:</strong> para que puedas entrenar y apuntar comidas sin cobertura, la app guarda en tu móvil (o en tu
-        navegador) una copia de tu rutina, tus series, tus dietas y tu diario de comidas, y las series y comidas que apuntes sin
-        señal hasta enviarlas. No guarda medicación, analíticas, fotos, medidas ni check-in. Todo se borra al cerrar la sesión. Si
+        navegador) una copia de tu rutina, las imágenes de sus ejercicios, tus series, tus dietas, tu diario de comidas y tus
+        check-in diarios, y lo que apuntes sin señal hasta enviarlo. No guarda medicación, analíticas, medidas ni las imágenes de
+        tus fotos de progreso (solo su lista). Todo se borra al cerrar la sesión. Si
         usas la web en un ordenador compartido, cierra la sesión al terminar.
       </p>
       <p>

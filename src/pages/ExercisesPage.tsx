@@ -240,7 +240,7 @@ export default function ExercisesPage() {
   const add = useMutation({ mutationFn: logSet, onSuccess: refresh });
   const remove = useMutation({ mutationFn: deleteWorkoutLog, onSuccess: refresh });
 
-  if (routines.isLoading) return <Loading cards={3} />;
+  if (routines.isLoading) return <Loading />;
   if (routines.isError) return <p className="error">No se pudieron cargar las rutinas.</p>;
   if (!routine)
     return (
@@ -342,7 +342,7 @@ export default function ExercisesPage() {
         </section>
 
         <div className="split-main">
-          {days.isLoading && <Loading text="Cargando rutina…" />}
+          {days.isLoading && <Loading small text="Cargando rutina…" />}
           {days.data && !entry && <p className="muted">Este día está fuera de la rutina.</p>}
           {entry && (!entry.day || entry.day.is_rest) && (
             <section className="card">

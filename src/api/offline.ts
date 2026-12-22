@@ -15,10 +15,11 @@
  *    nothing is duplicated. The queue goes out by itself, in order, when the
  *    server answers again. Until then every list shows its items as saved.
  *
- * Medication, lab results, photos, body measurements, check-ins and the cycle
- * are never kept here.
+ * Medication, lab results, body measurements and the cycle are never kept
+ * here, nor the progress photos themselves (only their list).
  */
 import { dayString } from '../lib/date';
+import { forgetMedia } from '../lib/keptMedia';
 
 /** Collections whose answers are kept for use without a connection. */
 const KEPT = new Set([
@@ -76,6 +77,8 @@ const SYNTHESIZE = new Set(['workoutsession', 'workoutlog', 'nutritiondiary']);
 
 const PREFIX = 'gt.off:';
 const OUTBOX = 'gt.outbox';
+/** When everything needed without a connection was last downloaded (offlinePack.ts). */
+export const PACKED = 'gt.offpack';
 /** Characters kept at most (localStorage holds about 5 million). */
 const MAX_CHARS = 3_000_000;
 
@@ -160,13 +163,22 @@ function ownKeys(): string[] {
   return out;
 }
 
-/** Make room: forget the copies used longest ago. */
+/**
+ * Copies the workout and the diet cannot open without. They are written once
+ * and seldom again, so by age alone they would be the first to go; day-by-day
+ * lists, which can be put together from other copies, go before them.
+ */
+const ESSENTIAL = new Set(['userprofile', 'consent', 'processor-agreement', 'language', 'routine', 'exerciseinfo', 'nutritionplan', 'meal', 'mealitem', 'ingredientinfo']);
+const ESSENTIAL_BONUS_MS = 60 * 86_400_000;
+
+/** Make room: forget the copies written longest ago. */
 function evict(need: number) {
   const s = storage();
   if (!s) return;
   const entries = ownKeys().map((k) => {
     const v = s.getItem(k) ?? '';
-    const t = Number(v.slice(0, v.indexOf('|'))) || 0;
+    const essential = ESSENTIAL.has(parsePath(k.slice(k.indexOf('|') + 1))?.collection ?? '');
+    const t = (Number(v.slice(0, v.indexOf('|'))) || 0) + (essential ? ESSENTIAL_BONUS_MS : 0);
     return { k, t, size: v.length + k.length };
   });
   let total = entries.reduce((a, e) => a + e.size, 0);
@@ -181,6 +193,21 @@ function evict(need: number) {
 /** Kept in place of an answer when the server said 404. */
 export const NOT_FOUND = { __notFound: true } as const;
 export const isNotFound = (d: unknown) => !!d && typeof d === 'object' && (d as { __notFound?: boolean }).__notFound === true;
+/** Kept in place of an answer when the server said 403: «not a trainer», «not gym staff». */
+export const FORBIDDEN = { __forbidden: true } as const;
+export const isForbidden = (d: unknown) => !!d && typeof d === 'object' && (d as { __forbidden?: boolean }).__forbidden === true;
+
+/** When the copy of exactly this path was written (ms), or null without one. */
+export function copyTime(acting: number | null, path: string): number | null {
+  const v = storage()?.getItem(keyOf(acting, path));
+  return v ? Number(v.slice(0, v.indexOf('|'))) || 0 : null;
+}
+
+/** Whether any answer of this path's collection is kept, so a list put together from them means something. */
+export function hasCopies(acting: number | null, path: string): boolean {
+  const collection = parsePath(path)?.collection;
+  return ownKeys().some((k) => k.startsWith(`${PREFIX}${acting ?? ''}|/api/v2/${collection}/`));
+}
 
 /** Keep the server's answer to a GET. */
 export function remember(acting: number | null, path: string, data: unknown): void {
@@ -211,6 +238,25 @@ function read(key: string): unknown {
   }
 }
 
+/**
+ * Like read, without parsing again a copy that has not changed: one workout
+ * asks for the same lists once per exercise. Only for reading items, never to
+ * hand out (the caller could change it).
+ */
+const parsed = new Map<string, { raw: string; data: unknown }>();
+function readShared(key: string): unknown {
+  const raw = storage()?.getItem(key);
+  if (!raw) {
+    parsed.delete(key);
+    return undefined;
+  }
+  const hit = parsed.get(key);
+  if (hit && hit.raw === raw) return hit.data;
+  const data = read(key);
+  parsed.set(key, { raw, data });
+  return data;
+}
+
 const isPaged = (d: unknown): d is Paged => !!d && typeof d === 'object' && Array.isArray((d as Paged).results);
 
 /** Every item of a collection in any kept list or detail, by id. */
@@ -221,8 +267,8 @@ function itemsOf(acting: number | null, collection: string): Map<string, Item> {
     if (!k.startsWith(head)) continue;
     const p = parsePath(k.slice(k.indexOf('|') + 1));
     if (!p || p.collection !== collection || (p.rest !== '' && p.id === null)) continue;
-    const d = read(k);
-    if (isNotFound(d)) continue;
+    const d = readShared(k);
+    if (isNotFound(d) || isForbidden(d)) continue;
     const items = isPaged(d) ? d.results : p.id !== null && d && typeof d === 'object' ? [d as Item] : [];
     for (const it of items) if (it.id !== undefined) out.set(String(it.id), it);
   }
@@ -389,8 +435,16 @@ export function outbox(): QueuedChange[] {
 function saveOutbox(list: QueuedChange[]) {
   const s = storage();
   if (!s) return;
-  if (list.length) s.setItem(OUTBOX, JSON.stringify(list));
-  else s.removeItem(OUTBOX);
+  if (list.length) {
+    const value = JSON.stringify(list);
+    try {
+      s.setItem(OUTBOX, value);
+    } catch {
+      // Full: what the person did comes before any copy of what the server has.
+      evict(MAX_CHARS);
+      s.setItem(OUTBOX, value);
+    }
+  } else s.removeItem(OUTBOX);
   changed();
 }
 
@@ -439,7 +493,8 @@ export function enqueue(acting: number | null, path: string, method: 'POST' | 'P
     saveOutbox(list.filter((c) => !(c.collection === p.collection && c.id === id)));
     return undefined;
   } else {
-    const n = list.reduce((a, c) => Math.max(a, c.n), 0) + 1;
+    // Never a number used before, not even by a change already sent.
+    const n = list.reduce((a, c) => Math.max(a, c.n), Date.now()) + 1;
     list.push({ n, method, collection: p.collection, id, body: method === 'DELETE' ? {} : body, acting });
     result = method === 'DELETE' ? undefined : { ...(currentItem(acting, p.collection, id) ?? {}), ...body, id };
   }
@@ -447,15 +502,25 @@ export function enqueue(acting: number | null, path: string, method: 'POST' | 'P
   return result;
 }
 
+/** The item as it stands: the kept copy (if any) with the changes that wait. */
 function currentItem(acting: number | null, collection: string, id: string): Item | undefined {
-  return itemsOf(acting, collection).get(id);
+  let item = itemsOf(acting, collection).get(id);
+  for (const c of outbox())
+    if (c.collection === collection && c.acting === acting && c.id === id && c.method !== 'DELETE') item = { ...item, ...c.body };
+  return item;
 }
 
 /** The queue's changes laid over an answer from the server or from the copy. */
 export function overlay(acting: number | null, path: string, data: unknown): unknown {
   const p = parsePath(path);
-  if (!p || !QUEUED_EXISTING.has(p.collection)) return data;
-  const mine = outbox().filter((c) => c.collection === p.collection && c.acting === acting);
+  return p && QUEUED_EXISTING.has(p.collection) ? layOver(acting, path, data, outbox()) : data;
+}
+
+/** Changes laid, in order, over an answer to a GET. */
+export function layOver(acting: number | null, path: string, data: unknown, changes: Omit<QueuedChange, 'n'>[]): unknown {
+  const p = parsePath(path);
+  if (!p) return data;
+  const mine = changes.filter((c) => c.collection === p.collection && c.acting === acting);
   if (!mine.length) return data;
   if (p.id !== null && data && typeof data === 'object' && !isPaged(data)) {
     let item = data as Item;
@@ -498,12 +563,46 @@ export function overlay(acting: number | null, path: string, data: unknown): unk
   };
 }
 
+/**
+ * A change the server has taken goes into the kept copies too: until each
+ * list is asked for again, they would otherwise show it undone.
+ */
+export function applyToCopies(change: Omit<QueuedChange, 'n'>): void {
+  const s = storage();
+  if (!s) return;
+  const head = `${PREFIX}${change.acting ?? ''}|/api/v2/${change.collection}/`;
+  for (const k of ownKeys()) {
+    if (!k.startsWith(head)) continue;
+    const path = k.slice(k.indexOf('|') + 1);
+    const data = read(k);
+    if (data === undefined || isNotFound(data) || isForbidden(data)) continue;
+    const next = layOver(change.acting, path, data, [change]);
+    if (next === data) continue;
+    try {
+      const raw = s.getItem(k)!;
+      if (next === undefined) s.setItem(k, `${Date.now()}|${JSON.stringify(NOT_FOUND)}`);
+      else s.setItem(k, `${raw.slice(0, raw.indexOf('|'))}|${JSON.stringify(next)}`);
+    } catch {
+      // No room: a missing copy is better than a wrong one.
+      s.removeItem(k);
+    }
+  }
+}
+
+let wipes = 0;
+/** Changes with every sign-out: an answer asked for before it must not be kept after. */
+export const offlineEpoch = () => wipes;
+
 /** Wipe the copy and the queue: on signing out, nothing stays on the device. */
 export function forgetOffline(): void {
+  wipes++;
+  parsed.clear();
+  forgetMedia();
   const s = storage();
   if (!s) return;
   ownKeys().forEach((k) => s.removeItem(k));
   s.removeItem(OUTBOX);
+  s.removeItem(PACKED);
   changed();
 }
 

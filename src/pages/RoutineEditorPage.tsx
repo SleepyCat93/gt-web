@@ -22,6 +22,7 @@ import {
 import { addDays, dayString } from '../lib/date';
 import ExercisePicker from '../components/ExercisePicker';
 import DeleteRoutine from '../components/DeleteRoutine';
+import Loading from '../components/Loading';
 
 const DEFAULT_PLAN: ExercisePlan = { sets: 3, repetitions: 8, maxRepetitions: 12, weight: null, rest: 90 };
 
@@ -364,7 +365,7 @@ export default function RoutineEditorPage() {
             Los días se repiten en este orden desde la fecha de inicio, uno por día. Al acabar la lista se espera al lunes
             siguiente, así que empieza en lunes y pon días de descanso entre los de entreno.
           </p>
-          {structure.isLoading && <p className="muted">Cargando…</p>}
+          {structure.isLoading && <Loading small />}
           {days.map((d) => (
             <DayCard key={d.id} day={d} onChanged={refresh} />
           ))}

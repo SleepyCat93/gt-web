@@ -4,8 +4,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { vi } from 'vitest';
 import App from '../App';
+import OfflineNotice from '../components/OfflineNotice';
 import { login, logout } from '../api/auth';
-import { api, flushOutbox, type Page } from '../api/client';
+import { api, flushOutbox, startOutboxSync, type Page } from '../api/client';
 import { OfflineError } from '../api/net';
 import { enqueue, matches, outbox, overlay, recall } from '../api/offline';
 import type { PlannedSet, RoutineDay, WorkoutLog } from '../api/training';
@@ -21,6 +22,8 @@ const today = dayString();
 function server() {
   const state = {
     down: false,
+    /** One bar of signal: requests leave and no answer comes. */
+    hang: false,
     logs: [] as Record<string, unknown>[],
     sessions: [] as Record<string, unknown>[],
     diary: [] as Record<string, unknown>[],
@@ -53,6 +56,8 @@ function server() {
       const method = init.method ?? 'GET';
       const body = typeof init.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : undefined;
       if (state.down) throw new TypeError('Failed to fetch');
+      if (state.hang)
+        await new Promise((_r, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
       state.calls.push({ method, url: url.pathname + url.search, body });
       const json = (b: unknown, status = 200) =>
         new Response(status === 204 ? null : JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
@@ -256,9 +261,12 @@ it('trains without signal: the workout opens from the copy and a set ticked wait
   await user.click(within(card).getByRole('button', { name: 'Hecha serie 1 de Press de Banca' }));
   // The check and the rest timer are on screen at once, before any answer.
   expect(screen.getByRole('region', { name: 'Descanso' })).toBeInTheDocument();
-  expect(await screen.findByText(/Sin señal/)).toHaveTextContent('Sin señal · 1 serie pendiente de enviar');
   await waitFor(() => expect(within(card).getByRole('button', { name: 'Desmarcar serie 1 de Press de Banca' })).toBeInTheDocument());
+  expect(outbox().map((c) => c.collection)).toEqual(['workoutsession', 'workoutlog']);
   expect(s.logs).toEqual([]);
+  // The person is never told: it goes out by itself.
+  expect(document.querySelector('.offline-strip')).toBeNull();
+  expect(screen.queryByText(/sin señal|pendiente|enviar/i)).not.toBeInTheDocument();
 
   // Signal again: it goes out by itself.
   s.down = false;
@@ -266,5 +274,54 @@ it('trains without signal: the workout opens from the copy and a set ticked wait
   await flushOutbox();
   await waitFor(() => expect(s.logs).toHaveLength(1));
   expect(s.logs[0]).toMatchObject({ exercise: 73, slot_entry: 543, weight: 40, repetitions: 8 });
-  await waitFor(() => expect(screen.queryByText(/pendiente de enviar/)).not.toBeInTheDocument());
+  expect(within(card).getByRole('button', { name: 'Desmarcar serie 1 de Press de Banca' })).toBeInTheDocument();
+});
+
+it('with one bar of signal the copy answers instead of waiting', async () => {
+  const s = server();
+  await login('cliente1', '123456');
+  const path = '/api/v2/workoutlog/?routine=86&ordering=-date&limit=500';
+  s.logs.push({ id: 'a', exercise: 73, routine: 86, date: '2026-12-01T18:00:00Z' });
+  await api(path);
+
+  s.hang = true;
+  const from = Date.now();
+  expect((await api<Page<WorkoutLog>>(path)).results.map((l) => l.id)).toEqual(['a']);
+  expect(Date.now() - from).toBeLessThan(2_000);
+});
+
+it('a set does not wait for a server that does not answer, and goes out as soon as the connection is back', async () => {
+  const s = server();
+  await login('cliente1', '123456');
+  const stop = startOutboxSync(() => undefined);
+  await api('/api/v2/workoutlog/?routine=86&ordering=-date&limit=500');
+  s.hang = true;
+  const from = Date.now();
+  const log = await api<WorkoutLog>('/api/v2/workoutlog/', { method: 'POST', body: JSON.stringify({ routine: 86, exercise: 73, repetitions: 8, weight: 40 }) });
+  expect(Date.now() - from).toBeLessThan(2_000);
+  expect(outbox()).toHaveLength(1);
+
+  // The request left hanging is not waited for: another one is made.
+  s.hang = false;
+  window.dispatchEvent(new Event('online'));
+  await waitFor(() => expect(outbox()).toEqual([]));
+  expect(s.logs.map((l) => l.id)).toEqual([log.id]);
+  stop();
+});
+
+it('tells the person only about a set the server refuses for good', async () => {
+  const s = server();
+  await login('cliente1', '123456');
+  s.down = true;
+  await api('/api/v2/workoutlog/', { method: 'POST', body: JSON.stringify({ routine: 86, exercise: 73, repetitions: 8, weight: 40 }) });
+  s.down = false;
+  const real = globalThis.fetch;
+  vi.stubGlobal('fetch', vi.fn(async (u: string, i: RequestInit = {}) =>
+    i.method === 'POST' ? new Response(JSON.stringify({ weight: ['No válido'] }), { status: 400 }) : real(u, i)));
+  render(<OfflineNotice />);
+  expect(screen.queryByRole('button', { name: 'Entendido' })).toBeNull();
+  await flushOutbox();
+  await userEvent.click(await screen.findByRole('button', { name: 'Entendido' }));
+  expect(screen.queryByRole('button', { name: 'Entendido' })).toBeNull();
+  expect(outbox()).toEqual([]);
 });

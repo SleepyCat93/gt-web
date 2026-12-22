@@ -16,6 +16,10 @@ const ORIGIN = 'https://app.test';
 let store: Map<string, Map<string, Response>>;
 let html: string;
 let offline: boolean;
+/** Files of the build the server fails to give. */
+let missing: Set<string>;
+/** The page never arrives (one bar of signal). */
+let pageStalled: boolean;
 let storageBroken: boolean;
 /** Storage that never answers (a very slow disk). */
 let storageStalled: boolean;
@@ -61,11 +65,15 @@ function startWorker() {
     skipWaiting: async () => undefined,
     clients: { claim: async () => undefined },
   };
-  const fetch = async () => {
+  const fetch = async (req: string | { url: string }) => {
     if (offline) throw new TypeError('Failed to fetch');
+    const path = new URL(keyOf(req)).pathname;
+    if (missing.has(path)) throw new TypeError('Failed to fetch');
+    if (path.startsWith('/assets/')) return new Response(`js ${path}`);
+    if (pageStalled) await new Promise(() => undefined);
     return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html' } });
   };
-  vm.runInContext(SOURCE, vm.createContext({ self, caches, fetch, Response, URL, Promise, console }));
+  vm.runInContext(SOURCE, vm.createContext({ self, caches, fetch, Response, URL, Promise, console, setTimeout, clearTimeout }));
 
   async function lifecycle(type: 'install' | 'activate') {
     let done: Promise<unknown> = Promise.resolve();
@@ -113,6 +121,8 @@ beforeEach(() => {
   store = new Map();
   html = '';
   offline = false;
+  missing = new Set();
+  pageStalled = false;
   storageBroken = false;
   storageStalled = false;
 });
@@ -215,4 +225,54 @@ it('instalar una versión nueva no pisa la página guardada de la versión anter
   await sw.install();
   expect(await store.get('cattrainer-shell-index-AAA.js')!.get(`${ORIGIN}/`)!.text()).toBe('página AAA');
   expect(await store.get('cattrainer-shell-index-BBB.js')!.get(`${ORIGIN}/`)!.text()).toContain('/assets/index-BBB.js');
+});
+
+/** A page as the build writes it, with the list of all its files. */
+const pageWith = (entry: string, ...files: string[]) =>
+  `<!doctype html><script type="module" src="/assets/${entry}.js"></script><meta name="app-files" content="${[entry, ...files].map((f) => `/assets/${f}.js`).join(' ')}">`;
+const filesIn = (entry: string) => [...(store.get(`cattrainer-shell-${entry}.js`)?.keys() ?? [])].map((u) => u.replace(ORIGIN, '')).filter((u) => u.startsWith('/assets/')).sort();
+
+it('al instalarse guarda todas las pantallas, también las que nunca se han abierto', async () => {
+  html = pageWith('index-AAA', 'WorkoutPage-1', 'DiaryPage-1');
+  const sw = startWorker();
+  await sw.install();
+  expect(filesIn('index-AAA')).toEqual(['/assets/DiaryPage-1.js', '/assets/WorkoutPage-1.js', '/assets/index-AAA.js']);
+  offline = true;
+  expect(await (await sw.asset('/assets/WorkoutPage-1.js')).text()).toBe('js /assets/WorkoutPage-1.js');
+});
+
+it('un archivo que comparten dos versiones se guarda en las dos', async () => {
+  const sw = startWorker();
+  for (const v of ['index-AAA', 'index-BBB', 'index-CCC']) {
+    html = pageWith(v, 'comun-1');
+    await sw.load();
+  }
+  expect(filesIn('index-CCC')).toContain('/assets/comun-1.js');
+});
+
+it('una versión nueva a medio descargar no sustituye a la que funciona entera, ni al reintentarlo', async () => {
+  html = pageWith('index-AAA', 'WorkoutPage-1');
+  await startWorker().load();
+  html = pageWith('index-BBB', 'WorkoutPage-2');
+  missing.add('/assets/WorkoutPage-2.js');
+  await startWorker().install();
+  await startWorker().load();
+  await startWorker().load();
+  offline = true;
+  expect(await (await startWorker().load()).text()).toContain('index-AAA');
+  // Whole at last: now it is the one.
+  offline = false;
+  missing.clear();
+  await startWorker().load();
+  offline = true;
+  expect(await (await startWorker().load()).text()).toContain('index-BBB');
+});
+
+it('con una señal que no contesta, abre la página guardada en vez de esperar', async () => {
+  html = pageWith('index-AAA');
+  await startWorker().load();
+  pageStalled = true;
+  const from = Date.now();
+  expect(await (await startWorker().answerOf('index-BBB')).text()).toContain('index-AAA');
+  expect(Date.now() - from).toBeLessThan(3000);
 });

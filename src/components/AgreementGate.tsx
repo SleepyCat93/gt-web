@@ -7,6 +7,7 @@ import { logout } from '../api/auth';
 import { retryUnlessOffline } from '../api/net';
 import { AGREEMENT_VERSION } from '../legal/holder';
 import ProcessorAgreementText from '../legal/ProcessorAgreementText';
+import Loading from './Loading';
 
 /**
  * Trainers accept the data processing agreement (GDPR art. 28) before working
@@ -17,7 +18,7 @@ import ProcessorAgreementText from '../legal/ProcessorAgreementText';
  */
 export default function AgreementGate({ children }: { children: ReactNode }) {
   const agreement = useQuery({ queryKey: ['processor-agreement'], queryFn: getAgreement, staleTime: Infinity, retry: retryUnlessOffline });
-  if (agreement.isPending) return <p className="muted">Cargando…</p>;
+  if (agreement.isPending) return <Loading />;
   if (!needsAgreement(agreement.data)) return <>{children}</>;
   return <AgreementForm />;
 }

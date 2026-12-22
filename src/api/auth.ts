@@ -1,5 +1,5 @@
 import { appHeaders, serverUrl } from './server';
-import { netFetch, OfflineError } from './net';
+import { jsonOf, netFetch, OfflineError } from './net';
 /**
  * Sign-in against wger's allauth "app" API (JWT). The access token lives in
  * memory only; the refresh token is kept so a reload stays signed in: in the
@@ -302,7 +302,7 @@ export function refreshAccess(): Promise<string | null> {
         }
         throw new OfflineError();
       }
-      const tokens = pickTokens(await res.json());
+      const tokens = pickTokens(await jsonOf(res));
       // Signed out while the request was in flight: the new tokens belong to
       // nobody here, and assigning them would keep the app «signed in». But
       // the server already rotated the pair, and logout's revoke may have

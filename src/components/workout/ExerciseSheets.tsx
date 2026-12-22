@@ -8,6 +8,7 @@ import {
 } from '../../api/training';
 import { api, type Page } from '../../api/client';
 import Sheet from '../Sheet';
+import KeptImg from '../KeptImg';
 import { LineChart } from '../Chart';
 import { progressByExercise } from '../../lib/progress';
 import { localDay } from '../../lib/reports';
@@ -26,12 +27,12 @@ export function ExerciseInfoSheet({ exercise, onClose }: { exercise: Exercise; o
       {exercise.video ? (
         <video className="wk-media" src={exercise.video} controls playsInline muted loop preload="metadata" poster={images[0]} />
       ) : (
-        images[0] && <img className="wk-media" src={images[0]} alt={`Cómo se hace: ${exercise.name}`} loading="lazy" decoding="async" />
+        images[0] && <KeptImg className="wk-media" src={images[0]} alt={`Cómo se hace: ${exercise.name}`} loading="lazy" decoding="async" />
       )}
       {images.length > 1 && (
         <div className="wk-media-more">
           {images.slice(1, 4).map((src) => (
-            <img key={src} src={src} alt="" loading="lazy" />
+            <KeptImg key={src} src={src} alt="" loading="lazy" />
           ))}
         </div>
       )}

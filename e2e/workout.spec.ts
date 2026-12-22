@@ -86,7 +86,7 @@ test('the workout is a table of sets that can be changed for today', async ({ pa
   await page.screenshot({ path: `test-results/entreno-guiado-${info_.project.name}.png` });
 });
 
-test('without signal the workout opens from the copy and sets wait to be sent', async ({ page }, info_) => {
+test('without signal the workout opens from the copy and sets go out later by themselves', async ({ page }, info_) => {
   const logs: Record<string, unknown>[] = [];
   await fakeWger(page, {
     extra: (path, req) => {
@@ -119,8 +119,8 @@ test('without signal the workout opens from the copy and sets wait to be sent', 
   const bench = page.getByRole('region', { name: 'Press de banca' });
   await expect(bench.getByLabel('Kg serie 2 de Press de banca')).toHaveValue('60');
   await bench.getByRole('button', { name: 'Hecha serie 2 de Press de banca' }).click();
-  await expect(page.getByText(/Sin señal/)).toContainText('1 serie pendiente de enviar');
   await expect(bench.getByRole('button', { name: 'Desmarcar serie 2 de Press de banca' })).toBeVisible();
+  await expect(page.getByText(/sin señal|pendiente|enviar/i)).toHaveCount(0);
   await page.screenshot({ path: `test-results/entreno-sin-senal-${info_.project.name}.png`, fullPage: true });
   expect(logs).toHaveLength(0);
 
@@ -141,8 +141,7 @@ test('without signal the workout opens from the copy and sets wait to be sent', 
       if (path === '/api/v2/workoutlog/') return { body: list(logs) };
     },
   });
-  await page.getByRole('button', { name: 'Enviar ahora' }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => logs.length).toBe(1);
   expect(logs[0]).toMatchObject({ exercise: 73, slot_entry: 543, weight: 60 });
-  await expect(page.getByText(/pendiente de enviar/)).toHaveCount(0);
 });

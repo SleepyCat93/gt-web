@@ -66,6 +66,7 @@ import { recordOf, recordText } from '../lib/records';
 import ExerciseCard, { type Row, type SetInput } from '../components/workout/ExerciseCard';
 import { ExerciseActions, ExerciseChooser, ExerciseHistorySheet, ExerciseInfoSheet } from '../components/workout/ExerciseSheets';
 import Loading from '../components/Loading';
+import KeptImg from '../components/KeptImg';
 import DoneSets from '../components/DoneSets';
 import { RestAlertsAsk } from '../components/LockedAlerts';
 import { setsLeftText } from '../lib/setsLeft';
@@ -240,7 +241,6 @@ function SetPanel({
   exerciseCount,
   doneToday,
   previous,
-  saving,
   unit,
   weightStep,
   onDone,
@@ -258,7 +258,6 @@ function SetPanel({
   exerciseCount: number;
   doneToday: WorkoutLog[];
   previous: WorkoutLog[];
-  saving: boolean;
   unit: WeightUnit;
   weightStep: number;
   onDone: (reps: number, kg: number | null, timed: boolean, notes: string) => void;
@@ -301,10 +300,10 @@ function SetPanel({
 
   return (
     <section className="card now" aria-label="Serie actual">
-      {image && <img className="now-img" src={image} alt="" loading="lazy" />}
+      {image && <KeptImg className="now-img" src={image} alt="" loading="lazy" />}
       <div className="now-head">
         <button type="button" className="wk-thumb" onClick={onInfo} aria-label={`Cómo se hace: ${name}`}>
-          {image ? <img src={image} alt="" loading="lazy" /> : <span aria-hidden="true">?</span>}
+          {image ? <KeptImg src={image} alt="" loading="lazy" /> : <span aria-hidden="true">?</span>}
         </button>
         <div className="grow">
           <p className="muted small now-kicker">
@@ -364,8 +363,8 @@ function SetPanel({
             />
           </label>
         )}
-        <button type="submit" className="done-btn" disabled={saving}>
-          {saving ? 'Guardando…' : '✓ Serie hecha'}
+        <button type="submit" className="done-btn">
+          ✓ Serie hecha
         </button>
       </form>
       <button className="text-action skip" onClick={onSkip}>
@@ -820,7 +819,12 @@ export default function WorkoutPage() {
   const change = useMutation({
     mutationFn: (input: { log: WorkoutLog; reps: number; kg: number | null; timed: boolean; notes: string }) =>
       updateWorkoutLog(input.log.id, { repetitions: input.reps, weight: input.kg, weightUnit: unit, notes: input.notes, timed: input.timed }),
-    onSuccess: (log) => qc.setQueryData<WorkoutLog[]>(logsKey, (old) => (old ?? []).map((l) => (l.id === log.id ? log : l))),
+    onSuccess: (log) => {
+      const merge = (l: WorkoutLog) => (l.id === log.id ? { ...l, ...log } : l);
+      qc.setQueryData<WorkoutLog[]>(logsKey, (old) => (old ?? []).map(merge));
+      // A set still on its way is shown from its local copy: that one changes too.
+      setState((st) => (st?.pending?.length ? { ...st, pending: st.pending.map(merge) } : st));
+    },
   });
   const remove = useMutation({
     mutationFn: deleteWorkoutLog,
@@ -854,7 +858,7 @@ export default function WorkoutPage() {
     },
   });
 
-  if (routines.isLoading || days.isLoading || dayLogs.isLoading) return <Loading cards={1} />;
+  if (routines.isLoading || days.isLoading || dayLogs.isLoading) return <Loading />;
   if (routines.isError || days.isError) return <p className="error">No se pudo cargar la rutina.</p>;
   if (!routine || !entry?.day || entry.day.is_rest || plan.length === 0)
     return (
@@ -1091,7 +1095,6 @@ export default function WorkoutPage() {
                 unit={unit}
                 weightStep={stepOf(id)}
                 current={current}
-                savingIndex={add.isPending ? add.variables?.index ?? null : null}
                 onLog={logRow}
                 onUpdate={(log, input) => change.mutate({ log, ...input })}
                 onDelete={(log) => remove.mutate(log.id)}
@@ -1134,7 +1137,6 @@ export default function WorkoutPage() {
             exerciseCount={order.length}
             doneToday={logs.filter((l) => l.exercise === step.exercise)}
             previous={previousOf(step.exercise)}
-            saving={add.isPending}
             unit={unit}
             weightStep={stepOf(step.exercise)}
             onDone={(reps, kg, timed, notes) => logStep({ step, index: current, reps, kg, timed, notes })}
@@ -1164,7 +1166,7 @@ export default function WorkoutPage() {
       )}
       {add.isError && (
         <p className="error" role="alert">
-          La serie quedó marcada en este dispositivo y se enviará cuando haya conexión.
+          No se pudo guardar la serie. Desmárcala y vuelve a marcarla.
         </p>
       )}
       {toast && (

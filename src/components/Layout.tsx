@@ -19,7 +19,7 @@ import PasskeyOffer from './PasskeyOffer';
 import { AppLockOffer } from './AppLock';
 import OfflineNotice from './OfflineNotice';
 import BottomNav from './BottomNav';
-import { useConnection } from '../api/connection';
+import { useRefused } from '../api/connection';
 
 export const SECTIONS: Section[] = [
   { to: '/', label: 'Diario', icon: 'diary' },
@@ -117,10 +117,9 @@ export default function Layout() {
   ].filter((g) => g.items.length > 0);
   const sections = drawerGroups.flatMap((g) => g.items);
   const here = currentSection([...sections, SETTINGS], location.pathname);
-  // Banners in the fixed stack show one at a time: offline outranks a
-  // half-done workout, so the workout banner waits until the strip is gone.
-  const conn = useConnection();
-  const offlineVisible = !conn.online || conn.pending > 0 || !!conn.refused;
+  // Banners in the fixed stack show one at a time: a change that was lost
+  // outranks a half-done workout.
+  const refused = useRefused();
   // While acting, the profile query is the client's; the header names who is being worked on.
   const who = acting ? acting.name : (profile.data?.username ?? '');
   const email = acting ? 'Trabajando como este cliente' : (profile.data?.email ?? '');
@@ -202,7 +201,7 @@ export default function Layout() {
       </aside>
       <div className="layout-banners">
         <OfflineNotice />
-        <WorkoutBanner owner={acting?.id ?? null} suppressed={offlineVisible} />
+        <WorkoutBanner owner={acting?.id ?? null} suppressed={!!refused} />
       </div>
       <InstallHint />
       <PasskeyOffer />

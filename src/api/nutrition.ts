@@ -1,4 +1,4 @@
-import { api, apiAll, dayInstantRange, instantRange, type Page } from './client';
+import { api, apiAll, apiFresh, dayInstantRange, instantRange, type Page } from './client';
 import { dayString, logInstant } from '../lib/date';
 import { spanishLanguageId } from './language';
 
@@ -87,14 +87,19 @@ export interface Diary {
 /** Find or create the diary plan and its four meals. */
 export async function ensureDiary(): Promise<Diary> {
   const plans = await api<Page<Plan>>('/api/v2/nutritionplan/?limit=100');
-  let plan = plans.results.find((p) => p.description === DIARY_PLAN_NAME);
+  const isDiary = (p: Plan) => p.description === DIARY_PLAN_NAME;
+  // Created only when the server itself says it is missing: the list may come
+  // from a copy older than the plan, and a second diary would split the days.
+  let plan = plans.results.find(isDiary) ?? (await apiFresh<Page<Plan>>('/api/v2/nutritionplan/?limit=100')).results.find(isDiary);
   if (!plan) {
     plan = await api<Plan>('/api/v2/nutritionplan/', {
       method: 'POST',
       body: JSON.stringify({ description: DIARY_PLAN_NAME, only_logging: true }),
     });
   }
-  const existing = await api<Page<Meal>>(`/api/v2/meal/?plan=${plan.id}&limit=100`);
+  const mealsPath = `/api/v2/meal/?plan=${plan.id}&limit=100`;
+  let existing = await api<Page<Meal>>(mealsPath);
+  if (MEAL_NAMES.some((name) => !existing.results.some((m) => m.name === name))) existing = await apiFresh<Page<Meal>>(mealsPath);
   const meals: Meal[] = [];
   for (const name of MEAL_NAMES) {
     const found = existing.results.find((m) => m.name === name);
@@ -238,7 +243,8 @@ export interface FoodPortion {
 
 async function ensureSavedPlan(): Promise<string> {
   const plans = await api<Page<Plan>>('/api/v2/nutritionplan/?limit=100');
-  const found = plans.results.find((p) => p.description === SAVED_PLAN_NAME);
+  const isSaved = (p: Plan) => p.description === SAVED_PLAN_NAME;
+  const found = plans.results.find(isSaved) ?? (await apiFresh<Page<Plan>>('/api/v2/nutritionplan/?limit=100')).results.find(isSaved);
   if (found) return found.id;
   const plan = await api<Plan>('/api/v2/nutritionplan/', {
     method: 'POST',

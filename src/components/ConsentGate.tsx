@@ -6,6 +6,7 @@ import { logout } from '../api/auth';
 import { OfflineError, retryUnlessOffline } from '../api/net';
 import Offline from './Offline';
 import { APP_NAME } from '../legal/holder';
+import Loading from './Loading';
 
 /**
  * Asks for the explicit consent to the processing of health data before
@@ -16,7 +17,7 @@ import { APP_NAME } from '../legal/holder';
  */
 export default function ConsentGate({ children }: { children: ReactNode }) {
   const consent = useQuery({ queryKey: ['consent'], queryFn: getConsent, staleTime: Infinity, retry: retryUnlessOffline });
-  if (consent.isPending) return <p className="muted">Cargando…</p>;
+  if (consent.isPending) return <Loading />;
   // The first request after opening the app: if the server does not answer, say so instead of loading for ever.
   if (consent.error instanceof OfflineError)
     return <Offline retrying={consent.isFetching} onRetry={() => void consent.refetch()} />;

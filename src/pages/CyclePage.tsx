@@ -6,6 +6,7 @@ import { FLOWS, SYMPTOMS, expected, forecast, type CycleDay } from '../lib/cycle
 import { addDays, dayString, formatDay, shortDay } from '../lib/date';
 import MonthCalendar from '../components/MonthCalendar';
 import { useActingAs } from '../hooks';
+import Loading from '../components/Loading';
 
 function DayForm({ day, row, readOnly }: { day: string; row: CycleDay | undefined; readOnly: boolean }) {
   const qc = useQueryClient();
@@ -77,7 +78,7 @@ export default function CyclePage() {
       <h1 className="day">Ciclo{acting ? ` de ${acting.name}` : ''}</h1>
     </header>
   );
-  if (settings.isLoading) return <p className="muted">Cargando…</p>;
+  if (settings.isLoading) return <Loading />;
   if (!settings.data?.enabled)
     return (
       <>

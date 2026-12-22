@@ -1,7 +1,8 @@
 /// <reference types="vitest" />
-import { defineConfig, loadEnv } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
+import { loaderSvg } from './src/brand/logo';
 
 /**
  * The commit being built: GIT_COMMIT (the Docker build has no .git, so it gets
@@ -23,12 +24,34 @@ function buildVersion(commit: string): string {
   return commit ? `${commit.slice(0, 7)} (${day})` : day;
 }
 
+/**
+ * index.html's two additions: the loading cat, on screen before any code
+ * arrives, and the list of the build's files, so the service worker
+ * (public/sw.js) can keep them all and every screen opens without a
+ * connection. Only pdf.js, heavy and used by trainers importing a diet with a
+ * connection anyway, is left to be kept when first used.
+ */
+function appPage(): Plugin {
+  return {
+    name: 'app-page',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        const page = html.replace('<!-- loading -->', `<div class="loading" aria-busy="true"><span>${loaderSvg()}</span><p>Cargando…</p></div>`);
+        const files = Object.keys(bundle ?? {}).filter((f) => /^assets\/.+\.(js|css|woff2?)$/.test(f) && !/^assets\/pdf/.test(f));
+        if (!files.length) return page;
+        return { html: page, tags: [{ tag: 'meta', attrs: { name: 'app-files', content: files.map((f) => `/${f}`).join(' ') }, injectTo: 'head' }] };
+      },
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const commit = buildCommit();
   const target = env.WGER_URL || 'http://127.0.0.1:3204';
   return {
-    plugins: [react()],
+    plugins: [react(), appPage()],
     build: {
       rollupOptions: {
         output: {

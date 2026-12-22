@@ -46,6 +46,30 @@ export async function netFetch(url: string, init: RequestInit = {}, ms = TIMEOUT
   }
 }
 
+/** How long an answer's body may take once its headers are here. */
+const BODY_TIMEOUT_MS = 30_000;
+
+/**
+ * An answer's JSON. A weak signal can bring the headers and then nothing: the
+ * wait ends here too, or whoever shares the request would wait for ever.
+ */
+export async function jsonOf(res: Response): Promise<unknown> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      res.json().catch((e: unknown) => {
+        // Not JSON is an answer; a body cut half way is a lost connection.
+        throw e instanceof SyntaxError ? e : new OfflineError();
+      }),
+      new Promise((_resolve, reject) => {
+        timer = setTimeout(() => reject(new OfflineError()), BODY_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** React Query retry policy: once for server errors, never when offline (it would only double the wait). */
 export function retryUnlessOffline(failures: number, error: unknown): boolean {
   return !(error instanceof OfflineError) && failures < 1;
