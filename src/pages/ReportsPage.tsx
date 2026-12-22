@@ -54,9 +54,9 @@ export default function ReportsPage() {
   const from = periodStart(period, today);
   const daily = PERIODS.find((p) => p.id === period)!.days <= 91;
 
-  const weights = useQuery({ queryKey: ['report-weights', from], queryFn: () => weightsSince(from) });
-  const food = useQuery({ queryKey: ['report-food', from, today], queryFn: () => foodLogsBetween(from, addDays(today, 1)) });
-  const workouts = useQuery({ queryKey: ['report-workouts', from], queryFn: () => workoutLogsSince(from) });
+  const weights = useQuery({ queryKey: ['report-weights', from], queryFn: () => weightsSince(from), staleTime: 60_000 });
+  const food = useQuery({ queryKey: ['report-food', from, today], queryFn: () => foodLogsBetween(from, addDays(today, 1)), staleTime: 60_000 });
+  const workouts = useQuery({ queryKey: ['report-workouts', from], queryFn: () => workoutLogsSince(from), staleTime: 60_000 });
   const steps = useActivity('steps', from);
   const cardio = useActivity('cardio', from);
   const activityGoal = useClientGoal().data;

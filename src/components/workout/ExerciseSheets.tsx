@@ -26,7 +26,7 @@ export function ExerciseInfoSheet({ exercise, onClose }: { exercise: Exercise; o
       {exercise.video ? (
         <video className="wk-media" src={exercise.video} controls playsInline muted loop preload="metadata" poster={images[0]} />
       ) : (
-        images[0] && <img className="wk-media" src={images[0]} alt={`Cómo se hace: ${exercise.name}`} />
+        images[0] && <img className="wk-media" src={images[0]} alt={`Cómo se hace: ${exercise.name}`} loading="lazy" decoding="async" />
       )}
       {images.length > 1 && (
         <div className="wk-media-more">

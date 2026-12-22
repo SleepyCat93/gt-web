@@ -485,24 +485,27 @@ export default function WorkoutPage() {
   const [open, setOpen] = useState<Open>(null);
   const [stepsVersion, setStepsVersion] = useState(0);
 
-  const routines = useQuery({ queryKey: ['routines'], queryFn: listRoutines });
+  const routines = useQuery({ queryKey: ['routines'], queryFn: listRoutines, staleTime: 60_000 });
   const routine =
     routines.data?.find((r) => r.id === asked) ?? (routines.data ? currentRoutine(routines.data, today, pickedRoutine(owner)) : null);
   const days = useQuery({
     queryKey: ['routine-days', routine?.id],
     queryFn: () => getRoutineDays(routine!.id),
     enabled: !!routine,
+    staleTime: 60_000,
   });
   const logsKey = ['workout-logs', routine?.id, today];
   const dayLogs = useQuery({
     queryKey: logsKey,
     queryFn: () => getDayWorkoutLogs(routine!.id, today),
     enabled: !!routine,
+    staleTime: 30_000,
   });
   const history = useQuery({
     queryKey: ['sessions', routine?.id],
     queryFn: () => recentSessions(routine!.id),
     enabled: !!routine,
+    staleTime: 60_000,
   });
 
   // Today's planned day, or the one chosen to do instead (?dia=, or the one left half done).

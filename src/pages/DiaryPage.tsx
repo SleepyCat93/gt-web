@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { activeOn, dietLogs, listAssigned } from '../api/diets';
 import ActivitySummary from '../components/ActivitySummary';
 import DietOfDay from '../components/DietOfDay';
-import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, getDayLog, getRangeLog, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
+import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, getDayLog, getIngredient, getRangeLog, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
 import { keys, useDayLog, useDiary, useGoals, useIngredientsState, useLoggedDays } from '../hooks';
 import Loading from '../components/Loading';
 import { addDays, dayString, formatDay } from '../lib/date';
@@ -135,47 +135,98 @@ export default function DiaryPage() {
     queryKey: ['trend', diary.data?.planId ?? '', day],
     queryFn: () => getRangeLog(diary.data!.planId, addDays(day, -6), addDays(day, 1)),
     enabled: diary.data !== undefined,
+    staleTime: 60_000,
   });
   const trendIngredients = useIngredientsState(trend.data?.map((i) => i.ingredient) ?? []);
-  const trendDays = (() => {
-    const rows = trend.data ?? [];
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = addDays(day, i - 6);
-      const kcal = sum(rows.filter((r) => dayString(new Date(r.datetime)) === d).map((r) => itemTotals(r, trendIngredients.map.get(r.ingredient)))).energy;
-      return { day: d, kcal };
-    });
-  })();
+  // One pass over the range, grouped by local day; memoized so a render
+  // (e.g. switching the ring mode) does not recompute every total.
+  const trendDays = useMemo(() => {
+    const byDay = new Map<string, number>();
+    for (const row of trend.data ?? []) {
+      const d = dayString(new Date(row.datetime));
+      byDay.set(d, (byDay.get(d) ?? 0) + itemTotals(row, trendIngredients.map.get(row.ingredient)).energy);
+    }
+    return Array.from({ length: 7 }, (_, i) => ({ day: addDays(day, i - 6), kcal: byDay.get(addDays(day, i - 6)) ?? 0 }));
+  }, [trend.data, trendIngredients.map, day]);
 
   // Copy a whole day's diary entries onto another day (yesterday → this day,
   // or this day → tomorrow). Diet ticks are assignments, not diary entries,
   // so only the diary plan's own items are copied.
   const planId = diary.data?.planId;
+  // When the destination already has entries, ask before adding on top.
+  const [confirmCopy, setConfirmCopy] = useState<{ from: string; to: string } | null>(null);
   const copyDay = useMutation({
-    mutationFn: async ({ from, to }: { from: string; to: string }) => {
+    mutationFn: async ({ from, to, force = false }: { from: string; to: string; force?: boolean }) => {
       if (!planId) throw new Error('no diary plan');
       const src = await getDayLog(planId, from);
-      await Promise.all(
-        src
-          .filter((i) => i.meal)
-          .map((i) =>
-            addLogItem({
-              planId,
-              mealId: i.meal!,
-              mealTime: diary.data?.meals.find((m) => m.id === i.meal)?.time ?? null,
-              ingredientId: i.ingredient,
-              amount: Number(i.amount),
-              weightUnitId: i.weight_unit,
-              day: to,
-            }),
-          ),
-      );
-      return to;
-    },
-    onSuccess: (to) => {
-      if (planId) {
-        qc.invalidateQueries({ queryKey: keys.day(planId, to) });
-        qc.invalidateQueries({ queryKey: keys.month(planId, to.slice(0, 7)) });
+      const dest = await getDayLog(planId, to);
+      if (!force && dest.length > 0) return { needsConfirm: true as const, from, to };
+      const created: string[] = [];
+      try {
+        // One at a time: with Promise.all a failure midway left a partial
+        // copy and a retry duplicated what had already gone through.
+        for (const i of src.filter((x) => x.meal)) {
+          const made = await addLogItem({
+            planId,
+            mealId: i.meal!,
+            mealTime: diary.data?.meals.find((m) => m.id === i.meal)?.time ?? null,
+            ingredientId: i.ingredient,
+            amount: Number(i.amount),
+            weightUnitId: i.weight_unit,
+            day: to,
+          });
+          created.push(made.id);
+        }
+      } catch (err) {
+        // Roll back what this attempt added so the day is not left half-copied.
+        await Promise.allSettled(created.map((id) => deleteLogItem(id)));
+        throw err;
       }
+      return { needsConfirm: false as const, to };
+    },
+    onSuccess: (res) => {
+      if (res.needsConfirm) {
+        setConfirmCopy({ from: res.from, to: res.to });
+        return;
+      }
+      setConfirmCopy(null);
+      if (planId) {
+        qc.invalidateQueries({ queryKey: keys.day(planId, res.to) });
+        qc.invalidateQueries({ queryKey: keys.month(planId, res.to.slice(0, 7)) });
+      }
+    },
+  });
+
+  // Download the diary as CSV (one day, or the week ending on the shown day).
+  const exportCsv = useMutation({
+    mutationFn: async ({ from, to, label }: { from: string; to: string; label: string }) => {
+      if (!planId) throw new Error('no diary plan');
+      const rows = await getRangeLog(planId, from, addDays(to, 1));
+      const ingById = new Map<number, Ingredient>();
+      await Promise.all(
+        [...new Set(rows.map((r) => r.ingredient))].map(async (id) => {
+          try {
+            ingById.set(id, await getIngredient(id));
+          } catch {
+            /* keep the row with the id as name and 0 macros */
+          }
+        }),
+      );
+      const mealName = (id: string | null) => diary.data?.meals.find((m) => m.id === id)?.name ?? '';
+      const esc = (v: unknown) => `"${String(v ?? '').replaceAll('"', '""')}"`;
+      const csv = [
+        'fecha;comida;alimento;cantidad;unidad;kcal;proteina_g;hidratos_g;grasa_g',
+        ...rows.map((r) => {
+          const t = itemTotals(r, ingById.get(r.ingredient));
+          return [dayString(new Date(r.datetime)), mealName(r.meal), ingById.get(r.ingredient)?.name ?? `Alimento ${r.ingredient}`, r.amount, r.weight_unit ?? '', Math.round(t.energy), t.protein.toFixed(1), t.carbohydrates.toFixed(1), t.fat.toFixed(1)].map(esc).join(';');
+        }),
+      ].join('\n');
+      const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `diario-${label}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     },
   });
 
@@ -234,20 +285,38 @@ export default function DiaryPage() {
                 <MacroBar label="Grasa" value={total.fat} goal={goals?.fat ?? null} kind="f" kcalShare={share(total.fat * 9)} mode={ringMode} />
               </div>
             </div>
-            <DayTrend days={trendDays} today={day} loaded={trend.isSuccess} />
+            <DayTrend days={trendDays} today={day} loaded={trend.isSuccess && !trendIngredients.pending} />
             <button type="button" className="ghost small detail-toggle" aria-expanded={showDetail} onClick={() => setShowDetail((v) => !v)}>
               {showDetail ? 'Ocultar detalle' : 'Detalle de nutrientes'}
             </button>
             {showDetail && <NutrientDetail total={total} />}
-            <div className="summary-actions">
-              <button type="button" className="ghost small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: addDays(day, -1), to: day })}>
-                Copiar el día anterior
-              </button>
-              <button type="button" className="ghost small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: day, to: addDays(day, 1) })}>
-                Copiar a mañana
-              </button>
-            </div>
-            {copyDay.isSuccess && <p className="muted small" role="status">Día copiado.</p>}
+            {confirmCopy ? (
+              <div className="summary-actions" role="alert">
+                <span className="small">El día de destino ya tiene comidas. ¿Añadir las de {formatDay(confirmCopy.from).toLowerCase()} igualmente?</span>
+                <button type="button" className="small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ ...confirmCopy, force: true })}>
+                  Añadir igualmente
+                </button>
+                <button type="button" className="ghost small" onClick={() => setConfirmCopy(null)}>
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <div className="summary-actions">
+                <button type="button" className="ghost small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: addDays(day, -1), to: day })}>
+                  Copiar el día anterior
+                </button>
+                <button type="button" className="ghost small" disabled={copyDay.isPending} onClick={() => copyDay.mutate({ from: day, to: addDays(day, 1) })}>
+                  Copiar a mañana
+                </button>
+                <button type="button" className="ghost small" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: day, to: day, label: day })}>
+                  Exportar día (CSV)
+                </button>
+                <button type="button" className="ghost small" disabled={exportCsv.isPending} onClick={() => exportCsv.mutate({ from: addDays(day, -6), to: day, label: `semana-${day}` })}>
+                  Exportar semana (CSV)
+                </button>
+              </div>
+            )}
+            {copyDay.isSuccess && !confirmCopy && <p className="muted small" role="status">Día copiado.</p>}
             {copyDay.isError && (
               <p className="error small" role="alert">
                 No se pudo copiar el día. Inténtalo otra vez.
@@ -319,12 +388,12 @@ function DayTrend({ days, today, loaded }: { days: { day: string; kcal: number }
   const max = Math.max(...days.map((d) => d.kcal), 1);
   const letters = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   return (
-    <div className="trend" aria-label="Calorías de los últimos siete días">
+    <div className="trend" role="img" aria-label={`Calorías de los últimos siete días: ${days.map((d) => `${formatDay(d.day)} ${Math.round(d.kcal)} kcal`).join(', ')}`}>
       {days.map((d) => {
         const [y, m, dd] = d.day.split('-').map(Number);
         const wd = (new Date(y, m - 1, dd).getDay() + 6) % 7;
         return (
-          <div key={d.day} className={`trend-day${d.day === today ? ' today' : ''}`} title={`${formatDay(d.day)}: ${Math.round(d.kcal)} kcal`}>
+          <div key={d.day} className={`trend-day${d.day === today ? ' today' : ''}`} aria-hidden="true">
             <span className="trend-bar" style={{ height: `${Math.max(4, Math.round((d.kcal / max) * 48))}px` }} />
             <span className="trend-label">{letters[wd]}</span>
           </div>

@@ -54,7 +54,7 @@ function ConsentForm({ version }: { version: string }) {
         <input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} />
         <span>
           He leído la{' '}
-          <Link to="/privacidad" target="_blank">
+          <Link to="/privacidad" target="_blank" rel="noreferrer">
             política de privacidad
           </Link>{' '}
           y doy mi consentimiento explícito para que se traten mis datos de salud con esa finalidad, y para que mi entrenador los vea
@@ -65,7 +65,7 @@ function ConsentForm({ version }: { version: string }) {
         <input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
         <span>
           Acepto las{' '}
-          <Link to="/condiciones" target="_blank">
+          <Link to="/condiciones" target="_blank" rel="noreferrer">
             condiciones de uso
           </Link>{' '}
           y entiendo que {APP_NAME} no da consejo médico.

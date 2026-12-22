@@ -49,7 +49,7 @@ function AgreementForm() {
         <ProcessorAgreementText />
       </div>
       <p className="muted small">
-        También lo tienes en <Link to="/acuerdo-encargado" target="_blank">su propia página</Link> y en Ajustes.
+        También lo tienes en <Link to="/acuerdo-encargado" target="_blank" rel="noreferrer">su propia página</Link> y en Ajustes.
       </p>
       <label className="check">
         <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
