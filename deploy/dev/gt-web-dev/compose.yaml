@@ -1,0 +1,22 @@
+name: gtwebdev
+# Web del cliente (gt-web) de PRUEBAS. Se construye desde ~/src/gt-web y habla con wger-dev
+# por la red interna de wger-dev (servicio nginx). Solo escucha en 127.0.0.1:3205.
+services:
+  gtweb:  # no llamarlo "web": en la red wgerdev_default chocaría con el web de wger (nginx de wger repartía peticiones a gt-web → 502)
+    build:
+      context: ${GT_WEB_SRC:-/home/luissa/src/gt-web}
+    image: local/gt-web:dev
+    restart: unless-stopped
+    environment:
+      WGER_UPSTREAM: http://nginx:80
+    ports:
+      - "127.0.0.1:3205:80"
+    networks:
+      - wgerdev
+      - gtgateway   # red propia de la pasarela pública (09/12)
+networks:
+  wgerdev:
+    name: wgerdev_default
+    external: true
+  gtgateway:
+    external: true

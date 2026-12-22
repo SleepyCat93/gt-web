@@ -1,6 +1,6 @@
 # Public gateway of the pilot (see nginx.conf.template). On luigi it lives in
 # /opt/docker/gt-public-dev with this file, the template and a .env (600) with
-# GT_APP_KEY (and the switches GT_PUBLIC_WEB, GT_GEO_FILTER). Funnel publishes 127.0.0.1:3206 on https://luigi.tailddf2b1.ts.net:10000
+# GT_APP_KEY (and the switches GT_PUBLIC_WEB, GT_GEO_FILTER). TESTS: tailscale serve publishes 127.0.0.1:3206 on https://luigi.tailddf2b1.ts.net:16443 (tailnet only). Production (Funnel :10000) is /opt/docker/cattrainer-prod
 #
 # Network: the gateway is the only container Internet reaches, so it joins a
 # network of its own with just the three it forwards to (web, nginx, gtweb),

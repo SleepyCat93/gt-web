@@ -1,0 +1,184 @@
+# CatTrainer PRODUCCIÓN (pila separada de pruebas, creada el 2026-12-05).
+# Red propia (ctprod_default): no se une a la de pruebas, así que los nombres web/db/nginx no chocan.
+#   127.0.0.1:3304 -> nginx de wger (tailnet :17443, solo staff/admin)
+#   127.0.0.1:3306 -> pasarela pública (Funnel :10000)
+#   gt-web solo detrás de la pasarela (sin puerto propio)
+# Imágenes fijas: se promueven con ~/bin/desplegar-produccion.sh (nunca se compilan aquí).
+# Fotos y media en /mnt/storage/cattrainer-prod/media (guardián: si el disco no está, no arranca).
+name: ctprod
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 10m, max-file: "5"}
+x-guard: &guard
+  type: bind
+  source: /mnt/storage/.docker-guard/ready
+  target: /run/storage-mounted
+  read_only: true
+  bind: {create_host_path: false}
+x-media: &media
+  type: bind
+  source: /mnt/storage/cattrainer-prod/media
+  target: /home/wger/media
+  bind: {create_host_path: false}
+
+services:
+  web:
+    image: ${WGER_IMAGE:?falta WGER_IMAGE en .env}
+    logging: *logging
+    env_file: [./config/prod.env]
+    depends_on:
+      db: {condition: service_healthy}
+      cache: {condition: service_healthy}
+    volumes:
+      - static:/home/wger/static
+      - *media
+      - *guard
+    expose: [8000]
+    networks: [default, gateway]
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "-O", "/dev/null", "http://localhost:8000/api/v2/version/"]
+      interval: 10s
+      timeout: 5s
+      start_period: 300s
+      retries: 5
+    restart: unless-stopped
+
+  celery_worker:
+    image: ${WGER_IMAGE}
+    logging: *logging
+    command: /start-worker
+    env_file: [./config/prod.env]
+    volumes:
+      - static:/home/wger/static:ro
+      - *media
+      - *guard
+    depends_on:
+      web: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "celery", "-A", "wger", "inspect", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  celery_beat:
+    image: ${WGER_IMAGE}
+    logging: *logging
+    command: /start-beat
+    env_file: [./config/prod.env]
+    volumes:
+      - celery-beat:/home/wger/beat/
+    depends_on:
+      celery_worker: {condition: service_healthy}
+    restart: unless-stopped
+
+  db:
+    image: docker.io/postgres:15-alpine
+    logging: *logging
+    shm_size: 256mb
+    env_file: [./config/prod.env]
+    environment: [TZ=Europe/Madrid]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data/
+    expose: [5432]
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "effective_cache_size=768MB",
+              "-c", "work_mem=8MB", "-c", "random_page_cost=1.1", "-c", "max_connections=30"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U \"$$POSTGRES_USER\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  cache:
+    image: docker.io/redis
+    logging: *logging
+    expose: [6379]
+    volumes:
+      - ./config/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    healthcheck:
+      test: redis-cli ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  nginx:
+    image: docker.io/nginx:stable
+    logging: *logging
+    depends_on: [web]
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static:/wger/static:ro
+      - type: bind
+        source: /mnt/storage/cattrainer-prod/media
+        target: /wger/media
+        read_only: true
+        bind: {create_host_path: false}
+      - *guard
+    ports: ["127.0.0.1:3304:80"]
+    networks: [default, gateway]
+    healthcheck:
+      test: ["CMD", "service", "nginx", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  gtweb:
+    image: ${GTWEB_IMAGE:?falta GTWEB_IMAGE en .env}
+    logging: *logging
+    environment:
+      WGER_UPSTREAM: http://nginx:80
+    ports: ["127.0.0.1:3305:80"]  # web de CatTrainer para staff por tailnet (:18443), sin pasarela
+    networks: [default, gateway]
+    restart: unless-stopped
+
+  gateway:
+    image: nginx:1.30-alpine
+    logging: *logging
+    environment:
+      GT_APP_KEY: ${GT_APP_KEY:?falta GT_APP_KEY en .env}
+      GT_PUBLIC_WEB: ${GT_PUBLIC_WEB:-off}
+      GT_GEO_FILTER: ${GT_GEO_FILTER:-off}
+      NGINX_ENVSUBST_FILTER: ^GT_
+    # En el repo la pasarela vive en deploy/gateway/ (fuente única). En luigi
+    # se copia esa carpeta a /opt/docker/cattrainer-prod/gateway/ y ahí el
+    # compose apunta a ./gateway/ (ver deploy/README.md).
+    volumes:
+      - ../gateway/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ../gateway/web-headers.conf:/etc/nginx/web-headers.conf:ro
+      - ../gateway/geo:/etc/nginx/geo:ro
+      - ../gateway/deny:/etc/nginx/deny:ro
+    # Endurecida (09/12): sistema de ficheros de solo lectura, sin escalar privilegios,
+    # solo las capacidades que necesita nginx y límites de memoria y procesos.
+    # Solo está en la red "gateway" (web, nginx y gtweb): no alcanza db ni cache.
+    read_only: true
+    tmpfs: [/var/cache/nginx, /var/run, /tmp, /etc/nginx/conf.d]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    mem_limit: 256m
+    pids_limit: 200
+    ports: ["127.0.0.1:3306:80"]
+    networks: [gateway]
+    depends_on: [web, gtweb, nginx]
+    restart: unless-stopped
+
+networks:
+  default:
+  # Red propia de la pasarela pública: solo gateway + web, nginx y gtweb (no db ni cache).
+  # No es "internal: true" porque entonces Docker no publicaría 127.0.0.1:3306 para Funnel.
+  gateway:
+
+volumes:
+  postgres-data:
+  celery-beat:
+  static:

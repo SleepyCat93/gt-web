@@ -12,8 +12,12 @@ WINDOW="${GT_DENY_WINDOW:-10}"
 STATE=state.tsv          # address <TAB> listed-until (epoch)
 touch "$STATE"
 now=$(date +%s)
+# Compose file of the stack that owns this gateway. In this repo the gateway
+# lives at deploy/gateway/, so ../compose.yaml; on luigi the same tree is
+# copied under /opt/docker/cattrainer-prod/gateway/, so ../../compose.yaml.
+COMPOSE_FILE="${GT_COMPOSE_FILE:-../compose.yaml}"
 
-docker compose -f ../compose.yaml logs --no-log-prefix --since "${WINDOW}m" gateway 2>/dev/null \
+docker compose -f "$COMPOSE_FILE" logs --no-log-prefix --since "${WINDOW}m" gateway 2>/dev/null \
   | python3 -c '
 import json, sys, collections, ipaddress
 limit = int(sys.argv[1])
@@ -42,7 +46,7 @@ awk -v now="$now" -F'\t' '$2 > now' "$STATE" > "$STATE.new" && mv "$STATE.new" "
 { echo "# Rewritten by update-deny.sh at $(date -u +%FT%TZ)"; awk -F'\t' '{print $1" 1;"}' "$STATE"; } > denied.conf.new
 if ! cmp -s <(grep -v '^#' denied.conf.new) <(grep -v '^#' denied.conf); then
   mv denied.conf.new denied.conf
-  docker compose -f ../compose.yaml exec -T gateway nginx -t && docker compose -f ../compose.yaml exec -T gateway nginx -s reload
+  docker compose -f "$COMPOSE_FILE" exec -T gateway nginx -t && docker compose -f "$COMPOSE_FILE" exec -T gateway nginx -s reload
   echo "Deny list: $(grep -vc '^#' denied.conf) addresses"
 else
   rm denied.conf.new

@@ -44,6 +44,15 @@ limit_conn_status 429;
 map_hash_bucket_size 128;  # room for the 48-character key
 # An empty key would let everything in: then nginx refuses to start
 # (duplicate "" entry), which is what we want.
+# Exercise pictures and videos under /media/ are public and the Android app
+# (origin https://localhost) shows them in img/video tags, so they may be
+# loaded cross-origin. Everything else stays same-origin; /media/gallery/ is 404.
+map $uri $gt_corp {
+    default             "same-origin";
+    ~^/media/gallery/   "same-origin";
+    ~^/media/           "cross-origin";
+}
+
 map $http_x_gt_app $gt_key_ok {
     default 0;
     ""      0;
@@ -89,7 +98,7 @@ geo $remote_addr $gt_country_ok {
 # from outside Spain and Venezuela. They hold no personal data.
 map $uri $gt_geo_exempt {
     default 0;
-    "~^/(privacidad|condiciones|aviso-legal|privacypolicy\.html|favicon\.svg)$" 1;
+    "~^/(privacidad|condiciones|aviso-legal|acuerdo-encargado|privacypolicy\.html|favicon\.svg)$" 1;
     "~^/assets/" 1;
 }
 map "$gt_geo_on:$gt_country_ok:$gt_geo_exempt" $gt_geo_refuse {
@@ -140,7 +149,7 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "no-referrer" always;
     add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
-    add_header Cross-Origin-Resource-Policy "same-origin" always;
+    add_header Cross-Origin-Resource-Policy $gt_corp always;
     add_header Cache-Control "no-store" always;
     proxy_hide_header X-Frame-Options;
     add_header X-Frame-Options "DENY" always;
