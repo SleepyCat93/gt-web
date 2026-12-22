@@ -1,6 +1,7 @@
-import { useCallback, useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { findByBarcode, type Ingredient } from '../api/nutrition';
 import BarcodeScanner, { cameraScanSupported } from './BarcodeScanner';
+import Icon from './Icon';
 
 /**
  * Barcode typed or read with the camera. The server tries its own foods, then
@@ -21,6 +22,7 @@ export default function BarcodeLookup({
 }) {
   const [barcode, setBarcode] = useState('');
   const [scanning, setScanning] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [miss, setMiss] = useState<string | null>(null);
   // The code being looked up, and a lookup that failed (network, server busy).
   const [looking, setLooking] = useState<string | null>(null);
@@ -58,25 +60,42 @@ export default function BarcodeLookup({
 
   return (
     <section className="card">
+      {cameraScanSupported() && (
+        <button
+          type="button"
+          className="scan-btn"
+          disabled={!!looking}
+          onClick={() => setScanning(true)}
+        >
+          <Icon name="scan" size={22} /> Escanear con la cámara
+        </button>
+      )}
+      <p className="barcode-alt"><span>o escribe el código</span></p>
       <form onSubmit={onBarcodeSubmit} className="row">
         <label className="grow">
           Código de barras
-          <input inputMode="numeric" value={barcode} onChange={(e) => setBarcode(e.target.value)} />
+          <input
+            ref={inputRef}
+            inputMode="numeric"
+            value={barcode}
+            onChange={(e) => setBarcode(e.target.value)}
+          />
         </label>
-        <button type="submit" disabled={!!looking}>
+        <button type="submit" className="ghost" disabled={!!looking}>
           Buscar
         </button>
-        {cameraScanSupported() && (
-          <button type="button" onClick={() => setScanning(true)}>
-            📷 Escanear
-          </button>
-        )}
       </form>
       {hint && <p className="muted small">{hint}</p>}
       {!cameraScanSupported() && (
         <p className="muted small">Este navegador no puede escanear con la cámara: escribe el código.</p>
       )}
-      {scanning && <BarcodeScanner onCode={(c) => void lookup(c)} onClose={() => setScanning(false)} />}
+      {scanning && (
+        <BarcodeScanner
+          onCode={(c) => void lookup(c)}
+          onClose={() => setScanning(false)}
+          onManual={() => inputRef.current?.focus()}
+        />
+      )}
       {looking && (
         <p className="muted" role="status">
           Buscando {looking} en nuestros alimentos y en bases de datos públicas…

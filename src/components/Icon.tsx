@@ -19,6 +19,8 @@ const PATHS = {
   close: 'M6 6l12 12 M18 6L6 18',
   star: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9L12 3.5Z',
   calendar: 'M4 6h16v14H4V6Z M4 10h16 M8 3v4 M16 3v4',
+  scan: 'M4 8V6a2 2 0 0 1 2-2h2 M16 4h2a2 2 0 0 1 2 2v2 M20 16v2a2 2 0 0 1-2 2h-2 M8 20H6a2 2 0 0 1-2-2v-2 M4 12h16',
+  flash: 'M13 2 4 14h6l-1 8 9-12h-6l1-8Z',
 } as const;
 
 export type IconName = keyof typeof PATHS;
