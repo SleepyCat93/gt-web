@@ -5,7 +5,7 @@ import { activeOn, dietLogs, listAssigned } from '../api/diets';
 import ActivitySummary from '../components/ActivitySummary';
 import DietOfDay from '../components/DietOfDay';
 import { MEAL_NAMES, MEAL_TIMES, addLogItem, createSavedMeal, deleteLogItem, getDayLog, getIngredient, getRangeLog, type Ingredient, type LogItem, type Meal } from '../api/nutrition';
-import { keys, useDayLog, useDiary, useGoals, useIngredientsState, useLoggedDays } from '../hooks';
+import { keys, useActingAs, useDayLog, useDiary, useGoals, useIngredientsState, useLoggedDays, useMyClients } from '../hooks';
 import Loading from '../components/Loading';
 import { addDays, dayString, formatDay } from '../lib/date';
 import Icon from '../components/Icon';
@@ -130,9 +130,12 @@ export default function DiaryPage() {
   const [ringMode, setRingMode] = useState<RingMode>('both');
   const [showDetail, setShowDetail] = useState(false);
   // Without any goal the Comido/Queda/Ambos switch changes nothing (there is
-  // no "left" to show), so offer the way to set goals instead of a dead control.
+  // no "left" to show), so hide it. Goals are the trainer's call (same rule as
+  // SettingsPage): only a trainer — acting as a client or with clients — can set
+  // them, so a plain client just gets told that instead of a dead link.
   const hasGoals =
     goals?.energy != null || goals?.protein != null || goals?.carbohydrates != null || goals?.fat != null;
+  const canSetGoals = !!useActingAs() || !!useMyClients().data;
 
   // Seven days ending on the shown day, for the mini trend under the summary.
   const trend = useQuery({
@@ -281,10 +284,12 @@ export default function DiaryPage() {
                     </button>
                   ))}
                 </div>
-              ) : (
+              ) : canSetGoals ? (
                 <p className="muted small summary-goals-hint">
-                  Sin objetivos: <Link to="/ajustes">define tus calorías y macros</Link> para ver lo que queda.
+                  Sin objetivos: <Link to="/ajustes">define sus calorías y macros</Link> para ver lo que queda.
                 </p>
+              ) : (
+                <p className="muted small summary-goals-hint">Sin objetivos: los pone tu entrenador.</p>
               )}
             </div>
             <div className="summary">

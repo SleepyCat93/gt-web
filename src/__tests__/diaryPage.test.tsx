@@ -42,6 +42,8 @@ let mockGoals: { energy: number | null; protein: number | null; carbohydrates: n
   energy: 2000, protein: 100, carbohydrates: 200, fat: 60,
 };
 let mockLogItems: typeof sourceItem[] = [];
+// null = plain client (goals are the trainer's call); [] = trainer with clients.
+let mockClientsData: unknown = null;
 
 vi.mock('../hooks', () => ({
   keys: {
@@ -56,6 +58,8 @@ vi.mock('../hooks', () => ({
     },
     isPending: false, isError: false,
   }),
+  useActingAs: () => null,
+  useMyClients: () => ({ data: mockClientsData }),
   useDayLog: () => ({ data: mockLogItems, isPending: false, isError: false }),
   useGoals: () => mockGoals,
   useIngredientsState: () => ({ map: new Map([[1, ingredient]]), pending: false }),
@@ -77,6 +81,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockGoals = { energy: 2000, protein: 100, carbohydrates: 200, fat: 60 };
   mockLogItems = [];
+  mockClientsData = null;
   vi.mocked(getDayLog).mockImplementation(async (_plan, day) => (day === DAY ? [existingItem] : [sourceItem]));
   vi.mocked(getRangeLog).mockResolvedValue([sourceItem]);
   vi.mocked(getIngredient).mockResolvedValue(ingredient as never);
@@ -133,14 +138,23 @@ describe('DiaryPage ring mode switch', () => {
     expect(await screen.findByText('Quedan 1950 kcal')).toBeInTheDocument();
   });
 
-  it('hides the dead switch without goals and links to Ajustes instead', async () => {
+  it('hides the dead switch without goals and tells a plain client the trainer sets them', async () => {
     mockGoals = { energy: null, protein: null, carbohydrates: null, fat: null };
     renderDiary();
-    expect(await screen.findByText(/Sin objetivos:/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /define tus calorías y macros/ })).toHaveAttribute('href', '/ajustes');
+    expect(await screen.findByText('Sin objetivos: los pone tu entrenador.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /define/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Comido' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Queda' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ambos' })).not.toBeInTheDocument();
+  });
+
+  it('links a trainer without goals to Ajustes, where they can set them', async () => {
+    mockGoals = { energy: null, protein: null, carbohydrates: null, fat: null };
+    mockClientsData = []; // a trainer: useMyClients returns data (SettingsPage's rule)
+    renderDiary();
+    expect(await screen.findByText(/Sin objetivos:/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /define sus calorías y macros/ })).toHaveAttribute('href', '/ajustes');
+    expect(screen.queryByRole('button', { name: 'Queda' })).not.toBeInTheDocument();
   });
 });
 
