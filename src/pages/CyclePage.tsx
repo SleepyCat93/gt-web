@@ -108,6 +108,7 @@ export default function CyclePage() {
   return (
     <>
       {header}
+      <div className="cycle-split">
       <section className="card" aria-label="Resumen del ciclo">
         {f.cycleDay === null ? (
           <p>Apunta el primer día de tu regla y aquí verás en qué día del ciclo estás y cuándo se espera la siguiente.</p>
@@ -143,6 +144,7 @@ export default function CyclePage() {
         }}
       />
       <DayForm key={selected} day={selected} row={byDay.get(selected)} readOnly={!!acting} />
+      </div>
     </>
   );
 }

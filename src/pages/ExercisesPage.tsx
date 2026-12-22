@@ -245,9 +245,7 @@ export default function ExercisesPage() {
   if (!routine)
     return (
       <>
-        <header className="topbar">
-          <h1 className="sr-only">Ejercicios</h1>
-        </header>
+        <h1 className="sr-only">Ejercicios</h1>
         <section className="card">
           <p>Aún no tienes ninguna rutina.</p>
           <p className="muted small">Crea la tuya o espera a que tu entrenador te prepare una.</p>
@@ -271,9 +269,7 @@ export default function ExercisesPage() {
 
   return (
     <>
-      <header className="topbar">
-        <h1 className="sr-only">Ejercicios</h1>
-      </header>
+      <h1 className="sr-only">Ejercicios</h1>
       {saved && (
         <p className="notice" role="status">
           ✓ Entreno guardado. ¡Buen trabajo!

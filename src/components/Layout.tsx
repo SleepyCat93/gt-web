@@ -18,6 +18,8 @@ import InstallHint from './InstallHint';
 import PasskeyOffer from './PasskeyOffer';
 import { AppLockOffer } from './AppLock';
 import OfflineNotice from './OfflineNotice';
+import BottomNav from './BottomNav';
+import { useConnection } from '../api/connection';
 
 export const SECTIONS: Section[] = [
   { to: '/', label: 'Diario', icon: 'diary' },
@@ -105,13 +107,20 @@ export default function Layout() {
   // Gym managers get «Equipo» to assign clients to trainers.
   // Only when the user turned it on; a trainer working as them sees it read-only.
   const cycle = useQuery({ queryKey: ['cycle-settings', acting?.id ?? 'me'], queryFn: getCycleSettings, staleTime: 60_000 });
-  const sections = [
-    ...SECTIONS.filter((s) => s !== SETTINGS),
-    ...(cycle.data?.enabled ? [CYCLE] : []),
-    ...(clients.data ? (acting ? COACH.slice(0, 1) : COACH) : []),
-    ...(members.data && !acting ? [MANAGER] : []),
-  ];
+  const byTo = new Map(SECTIONS.map((s) => [s.to, s]));
+  const pick = (...tos: string[]) => tos.map((to) => byTo.get(to)).filter((s): s is Section => !!s);
+  const drawerGroups: { title: string; items: Section[] }[] = [
+    { title: 'Diario y salud', items: [...pick('/', '/checkin', '/medicacion', '/analiticas'), ...(cycle.data?.enabled ? [CYCLE] : [])] },
+    { title: 'Entrenamiento', items: pick('/ejercicios', '/informes') },
+    { title: 'Entrenador', items: [...(clients.data ? (acting ? COACH.slice(0, 1) : COACH) : []), ...(members.data && !acting ? [MANAGER] : [])] },
+    { title: 'Mis datos', items: pick('/alimentos') },
+  ].filter((g) => g.items.length > 0);
+  const sections = drawerGroups.flatMap((g) => g.items);
   const here = currentSection([...sections, SETTINGS], location.pathname);
+  // Banners in the fixed stack show one at a time: offline outranks a
+  // half-done workout, so the workout banner waits until the strip is gone.
+  const conn = useConnection();
+  const offlineVisible = !conn.online || conn.pending > 0 || !!conn.refused;
   // While acting, the profile query is the client's; the header names who is being worked on.
   const who = acting ? acting.name : (profile.data?.username ?? '');
   const email = acting ? 'Trabajando como este cliente' : (profile.data?.email ?? '');
@@ -129,33 +138,35 @@ export default function Layout() {
 
   return (
     <>
-      {acting && (
-        <div className="acting" role="status">
-          <span>
-            Trabajando como <strong>{acting.name}</strong>
-          </span>
-          <button className="small" onClick={backToMe}>
-            Volver a mi cuenta
-          </button>
-        </div>
-      )}
-      <header className={location.pathname === '/ejercicios/entreno' ? 'appbar focus-hidden' : 'appbar'}>
-        <button
-          ref={menuButton}
-          className="iconbtn"
-          aria-label="Abrir menú"
-          aria-expanded={open}
-          aria-controls="drawer"
-          onClick={() => setOpenAt(location.pathname)}
-        >
-          <Icon name="menu" size={22} />
-        </button>
-        {here && (
-          <span className="appbar-title">
-            <Icon name={here.icon} /> {here.label}
-          </span>
+      <div className="sticky-stack">
+        {acting && (
+          <div className="acting" role="status">
+            <span>
+              Trabajando como <strong>{acting.name}</strong>
+            </span>
+            <button className="small" onClick={backToMe}>
+              Volver a mi cuenta
+            </button>
+          </div>
         )}
-      </header>
+        <header className={location.pathname === '/ejercicios/entreno' ? 'appbar focus-hidden' : 'appbar'}>
+          <button
+            ref={menuButton}
+            className="iconbtn"
+            aria-label="Abrir menú"
+            aria-expanded={open}
+            aria-controls="drawer"
+            onClick={() => setOpenAt(location.pathname)}
+          >
+            <Icon name="menu" size={22} />
+          </button>
+          {here && (
+            <span className="appbar-title">
+              <Icon name={here.icon} /> {here.label}
+            </span>
+          )}
+        </header>
+      </div>
       <div className={open ? 'scrim show' : 'scrim'} aria-hidden="true" onClick={close} />
       <aside id="drawer" className={open ? 'drawer open' : 'drawer'} aria-label="Menú">
         <div className="drawer-brand">
@@ -174,23 +185,33 @@ export default function Layout() {
           </button>
         </div>
         <nav className="drawer-nav" aria-label="Secciones">
-          {sections.map((s) => (
-            <Item key={s.to} s={s} />
+          {drawerGroups.map((g) => (
+            <div className="drawer-group" key={g.title}>
+              <p className="drawer-group-title" aria-hidden="true">
+                {g.title}
+              </p>
+              {g.items.map((s) => (
+                <Item key={s.to} s={s} />
+              ))}
+            </div>
           ))}
           <div className="drawer-foot">
             <Item s={SETTINGS} />
           </div>
         </nav>
       </aside>
-      <OfflineNotice />
+      <div className="layout-banners">
+        <OfflineNotice />
+        <WorkoutBanner owner={acting?.id ?? null} suppressed={offlineVisible} />
+      </div>
       <InstallHint />
       <PasskeyOffer />
       {!acting && <AppLockOffer />}
-      <WorkoutBanner owner={acting?.id ?? null} />
       {/* A page still downloading keeps the menu on screen. */}
       <Suspense fallback={<Loading />}>
         <Outlet />
       </Suspense>
+      <BottomNav onMenu={() => setOpenAt(location.pathname)} />
       <MedicationReminders />
       <HealthAutoSync />
     </>
@@ -198,9 +219,9 @@ export default function Layout() {
 }
 
 /** A workout left open today (the app was closed mid-session): one tap back into it. */
-function WorkoutBanner({ owner }: { owner: number | null }) {
+function WorkoutBanner({ owner, suppressed }: { owner: number | null; suppressed?: boolean }) {
   const location = useLocation();
-  if (location.pathname.startsWith('/ejercicios')) return null;
+  if (suppressed || location.pathname.startsWith('/ejercicios')) return null;
   const w = workoutInProgress(owner, dayString());
   if (!w) return null;
   return (

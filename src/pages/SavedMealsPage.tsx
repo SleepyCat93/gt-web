@@ -106,10 +106,6 @@ export default function SavedMealsPage() {
 
   return (
     <div className="wide">
-      <header className="topbar">
-        <h1 className="sr-only">Alimentos</h1>
-      </header>
-
       <div className="narrow">
         {newFood !== null ? (
           <IngredientForm

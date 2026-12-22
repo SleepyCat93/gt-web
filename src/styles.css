@@ -123,6 +123,9 @@ button.ghost.danger-text { color: var(--error); border-color: var(--error); }
 .drawer-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .avatar { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-weight: 700; font-size: 1.1rem; }
 .drawer-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.drawer-group { display: flex; flex-direction: column; gap: 2px; }
+.drawer-group + .drawer-group { margin-top: 10px; }
+.drawer-group-title { margin: 6px 12px 2px; font-size: 0.72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .drawer-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
 .navlink { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; color: var(--text); text-decoration: none; font-size: 0.95rem; }
 .navlink:hover { background: var(--bg); }
@@ -197,7 +200,7 @@ a.button-link, label.button-link { cursor: pointer; font-size: 0.8rem; padding: 
 
 /* Data tables (Alimentos): a table on wide screens, one card per row on a phone. */
 .wide { width: 100%; }
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .wide { width: min(1080px, calc(100vw - 64px)); margin-left: calc((100% - min(1080px, calc(100vw - 64px))) / 2); }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -616,7 +619,16 @@ a.start, .done-btn { background: var(--accent); color: var(--accent-text); }
   .meal li:hover, .draft:hover { background: color-mix(in srgb, var(--border) 30%, transparent); }
 
   /* Two columns: the main list on the left, a side column (summary, calendar) on the right. */
-  .split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: 'main side' 'main after'; grid-template-rows: auto 1fr; column-gap: 24px; align-items: start; }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-areas: 'main side' 'main after'; grid-template-rows: auto 1fr; column-gap: 24px; row-gap: 24px; align-items: start; }
+  /* Forms and editors: a readable column, not the full 1200 px. */
+  .desk-reading { max-width: 820px; margin: 0 auto; }
+  .desk-reading > :first-child { margin-top: 0; }
+  /* Progress: muscle groups in three across, the table stays full width below. */
+  .progress-groups .group-volume { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .progress-groups .group-volume li { margin-bottom: 0; }
+  .cycle-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .cycle-split > :first-child { margin-top: 0; }
+  .cycle-split > :last-child { grid-column: 1 / -1; }
   .split-main { grid-area: main; }
   .split-side { grid-area: side; }
   .split-after { grid-area: after; }
@@ -749,9 +761,73 @@ main.content:focus {
   .sheet { bottom: auto; top: 50%; transform: translateY(-50%); border-radius: 16px; }
 }
 .wk-record { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
-.workout.with-restbar { padding-bottom: 170px; }
+/* Fixed reserve so the list does not jump when the rest bar appears. */
+.workout.with-restbar { padding-bottom: 168px; }
 
 /* Android app locked: the fingerprint, the face or the screen lock opens it. */
 .app-lock { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
 .app-lock h1 { margin: 0; font-size: 1.3rem; }
 .app-lock .done-btn { max-width: 320px; }
+
+/* Layout pass P1: fixed header stack, bottom nav, fixed banners (mobile first). */
+.sticky-stack {
+  position: sticky;
+  top: env(safe-area-inset-top);
+  z-index: 10;
+  background: var(--bg);
+  margin-bottom: 12px;
+}
+.sticky-stack .appbar { margin-bottom: 0; }
+.sticky-stack .acting { margin-bottom: 8px; }
+.acting { position: static; box-shadow: none; }
+.bottomnav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  display: flex;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.bottomnav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 2px;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 0;
+  font-size: 0.72rem;
+  text-decoration: none;
+}
+.bottomnav-item .icon { width: 22px; height: 22px; }
+.bottomnav-item.on { color: var(--text); font-weight: 600; }
+.layout-banners {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(64px + env(safe-area-inset-bottom));
+  z-index: 11;
+  margin: 0 auto;
+  max-width: 560px;
+}
+.layout-banners .offline-strip,
+.layout-banners .notice { margin-bottom: 0; }
+.layout-banners:empty { display: none; }
+@media (max-width: 1023px) {
+  .content { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .toast { bottom: calc(128px + env(safe-area-inset-bottom)); }
+  .jump { top: calc(52px + env(safe-area-inset-top)); }
+}
+@media (min-width: 1024px) {
+  .bottomnav { display: none; }
+  .sticky-stack { margin-bottom: 20px; }
+  .layout-banners { bottom: calc(16px + env(safe-area-inset-bottom)); }
+}

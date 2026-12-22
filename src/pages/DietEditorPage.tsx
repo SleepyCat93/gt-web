@@ -201,7 +201,7 @@ export default function DietEditorPage() {
   }
 
   return (
-    <>
+    <div className="desk-reading">
       <header className="topbar">
         <button className="ghost" onClick={() => navigate('/dietas')} aria-label="Volver">
           ‹
@@ -263,6 +263,6 @@ export default function DietEditorPage() {
           </form>
         </>
       )}
-    </>
+    </div>
   );
 }

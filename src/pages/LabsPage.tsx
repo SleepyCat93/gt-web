@@ -300,17 +300,11 @@ export default function LabsPage() {
   const results = useQuery({ queryKey: ['lab-results'], queryFn: listLabResults });
   const [adding, setAdding] = useState(false);
   const acting = useActingAs();
-  const header = (
-    <header className="topbar">
-      <h1 className="sr-only">Analíticas</h1>
-    </header>
-  );
   if (results.isLoading) return <Loading />;
   if (results.isError) return <p className="error">No se pudieron cargar las analíticas.</p>;
   if (results.data === null)
     return (
       <>
-        {header}
         <p className="muted">Este servidor aún no tiene el módulo de analíticas.</p>
       </>
     );
@@ -329,7 +323,6 @@ export default function LabsPage() {
 
   return (
     <>
-      {header}
       <section className="card datacard" aria-label="Resultados">
         {acting ? (
           <p className="muted sub">Solo las añade tu cliente.</p>

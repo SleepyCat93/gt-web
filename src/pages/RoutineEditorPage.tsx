@@ -329,7 +329,7 @@ export default function RoutineEditorPage() {
   }
 
   return (
-    <>
+    <div className="desk-reading">
       <header className="topbar">
         <button className="ghost" onClick={() => navigate('/ejercicios')} aria-label="Volver">
           ‹
@@ -387,6 +387,6 @@ export default function RoutineEditorPage() {
           )}
         </>
       )}
-    </>
+    </div>
   );
 }

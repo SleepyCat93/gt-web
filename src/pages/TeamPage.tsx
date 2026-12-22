@@ -161,28 +161,27 @@ export default function TeamPage() {
 
   return (
     <>
-      <header className="topbar">
-        <h1 className="sr-only">Equipo</h1>
-      </header>
       <p className="muted small">
         Cada entrenador solo ve y puede «Trabajar como» los clientes que tiene aquí. Un cliente puede tener más de un
         entrenador.
       </p>
       <NewAccount trainers={trainers} onCreated={refresh} />
       {trainers.length === 0 && <p className="muted">No hay entrenadores en el gimnasio.</p>}
-      {trainers.map((t) => (
-        <TrainerCard key={t.id} trainer={t} clients={rows.filter((c) => c.trainer === t.id)} candidates={candidates} onChanged={refresh} />
-      ))}
-      {assignments.isSuccess && (
-        <section className="card" aria-label="Sin entrenador">
-          <h2>Sin entrenador</h2>
-          {unassigned.length === 0 ? (
-            <p className="muted small">Todos los clientes tienen entrenador.</p>
-          ) : (
-            <p>{unassigned.map(memberName).join(', ')}</p>
-          )}
-        </section>
-      )}
+      <div className="desk-grid">
+        {trainers.map((t) => (
+          <TrainerCard key={t.id} trainer={t} clients={rows.filter((c) => c.trainer === t.id)} candidates={candidates} onChanged={refresh} />
+        ))}
+        {assignments.isSuccess && (
+          <section className="card" aria-label="Sin entrenador">
+            <h2>Sin entrenador</h2>
+            {unassigned.length === 0 ? (
+              <p className="muted small">Todos los clientes tienen entrenador.</p>
+            ) : (
+              <p>{unassigned.map(memberName).join(', ')}</p>
+            )}
+          </section>
+        )}
+      </div>
       <Accounts members={all} me={profile.data?.username ?? null} onChanged={refresh} />
     </>
   );

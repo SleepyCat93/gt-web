@@ -70,7 +70,7 @@ export default function ProgressPage() {
       {logs.isSuccess && progress.length === 0 && <p className="muted">No hay series apuntadas en este periodo.</p>}
 
       {groups.length > 0 && (
-        <section className="card" aria-label="Por grupo muscular">
+        <section className="card progress-groups" aria-label="Por grupo muscular">
           <h2>Por grupo muscular</h2>
           <ul className="plain group-volume">
             {groups.map((g) => (

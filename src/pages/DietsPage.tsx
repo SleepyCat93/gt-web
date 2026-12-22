@@ -185,6 +185,7 @@ export default function DietsPage() {
       )}
       {library.isLoading && <Loading cards={1} />}
       {library.data?.length === 0 && <p className="muted">Aún no tienes dietas guardadas.</p>}
+      <div className="desk-grid">
       {(library.data ?? []).map((d) => (
         <section key={d.id} className="card" aria-label={d.name}>
           <div className="meal-head">
@@ -233,6 +234,7 @@ export default function DietsPage() {
           )}
         </section>
       ))}
+      </div>
     </>
   );
 }
