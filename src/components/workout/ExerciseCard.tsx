@@ -155,7 +155,7 @@ export default function ExerciseCard({
             r.skipped && !r.log ? (
               <tr key={r.step.key} className="wk-row skipped">
                 <td colSpan={5}>
-                  <button type="button" className="ghost small" onClick={() => onRestore(r)}>
+                  <button type="button" className="text-action" onClick={() => onRestore(r)}>
                     Serie {r.step.setNo} saltada · Recuperar
                   </button>
                 </td>
@@ -187,11 +187,11 @@ export default function ExerciseCard({
         </tbody>
       </table>
       <div className="row wk-card-foot">
-        <button type="button" className="ghost small" onClick={onAddSet}>
+        <button type="button" className="add-set-btn" onClick={onAddSet}>
           + Serie
         </button>
         {!noting ? (
-          <button type="button" className="ghost small" onClick={() => setNoting(true)}>
+          <button type="button" className="text-action" onClick={() => setNoting(true)}>
             + Nota
           </button>
         ) : (

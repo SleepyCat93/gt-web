@@ -329,7 +329,7 @@ function SetPanel({
         <p className="now-context">
           {target && <span>Objetivo: <strong>{target}</strong></span>}
           {target && before && <span aria-hidden="true"> · </span>}
-          {before && <span className="muted">Última vez: {setText(before, unit)}</span>}
+          {before && <span className="now-prev">Última vez: {setText(before, unit)}</span>}
         </p>
       )}
       <form onSubmit={submit}>
@@ -341,12 +341,12 @@ function SetPanel({
         {(!withWeight || !withNotes) && (
           <div className="row center">
             {!withWeight && (
-              <button type="button" className="ghost small add-weight" onClick={() => setWithWeight(true)}>
+              <button type="button" className="text-action add-weight" onClick={() => setWithWeight(true)}>
                 + Añadir peso
               </button>
             )}
             {!withNotes && (
-              <button type="button" className="ghost small add-weight" onClick={() => setWithNotes(true)}>
+              <button type="button" className="text-action add-weight" onClick={() => setWithNotes(true)}>
                 + Nota
               </button>
             )}
@@ -368,7 +368,7 @@ function SetPanel({
           {saving ? 'Guardando…' : '✓ Serie hecha'}
         </button>
       </form>
-      <button className="ghost small skip" onClick={onSkip}>
+      <button className="text-action skip" onClick={onSkip}>
         Saltar esta serie
       </button>
       <DoneSets logs={doneToday} unit={unit} editable onUpdated={onUpdated} onDelete={onDelete} />

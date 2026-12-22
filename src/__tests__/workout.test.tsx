@@ -219,6 +219,8 @@ it('asks twice before ending with sets left, and skipping a set moves on', async
   const user = userEvent.setup();
   renderAt('/ejercicios/entreno');
   const panel = await screen.findByRole('region', { name: 'Serie actual' });
+  // Skipping is a plain-text action under the big done button, not a ghost button.
+  expect(within(panel).getByRole('button', { name: 'Saltar esta serie' })).toHaveClass('text-action');
   await user.click(within(panel).getByRole('button', { name: 'Saltar esta serie' }));
   expect(await screen.findByText(/Ejercicio 1 de 1 · Serie 2 de 2/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Terminar' }));

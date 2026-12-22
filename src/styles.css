@@ -288,6 +288,9 @@ a.start { display: block; text-align: center; padding: 14px; margin: 4px 0 12px;
 .now { text-align: center; }
 .now-img { width: 100%; max-height: 190px; object-fit: cover; border-radius: 10px; margin-bottom: 10px; background: #fff; }
 .now-context { margin: 0 0 4px; }
+.now-prev { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--border)); background: color-mix(in srgb, var(--teal) 10%, var(--card)); color: var(--teal); font-size: 0.85rem; font-weight: 600; }
+.text-action { min-height: 32px; padding: 4px 6px; font-size: 0.85rem; font-weight: 500; background: transparent; border: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.text-action:hover { color: var(--text); }
 @media (max-width: 1023px) {
   /* Keep the done button reachable while scrolling a long guided set. */
   .workout .now .done-btn { position: sticky; bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 4; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
@@ -760,7 +763,10 @@ main.content:focus {
 .wk-setno { font-weight: 700; width: 36px; }
 .wk-setno.t-warmup { color: var(--c); }
 .wk-setno.t-dropset, .wk-setno.t-failure { color: var(--error); }
-.wk-prev { background: none; border: 0; padding: 4px 2px; color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.wk-prev { min-height: 32px; padding: 3px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--border)); background: color-mix(in srgb, var(--teal) 10%, var(--card)); color: var(--teal); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.wk-prev:hover { background: color-mix(in srgb, var(--teal) 20%, var(--card)); }
+button.add-set-btn { min-height: 36px; padding: 6px 12px; font-size: 0.85rem; font-weight: 600; background: color-mix(in srgb, var(--accent) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border)); color: var(--text); }
+button.add-set-btn:hover { background: color-mix(in srgb, var(--accent) 26%, var(--card)); }
 .wk-sets button.check { width: 44px; height: 44px; padding: 0; font-size: 1.15rem; }
 .wk-steps-row td, .wk-note-row td { padding-top: 0; }
 .wk-note-row td { text-align: left; }

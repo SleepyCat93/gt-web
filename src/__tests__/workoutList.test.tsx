@@ -203,7 +203,10 @@ it('shows every set in a table, filled in, and saves each with one tap', async (
   expect(within(card).getByLabelText('Kg serie 1 de Press de Banca')).toHaveValue('40');
   expect(within(card).getByLabelText('Repeticiones serie 2 de Press de Banca')).toHaveValue('8');
   // Last time, set by set.
-  expect(await within(card).findByRole('button', { name: 'Copiar la última vez: 7 rep × 40 kg' })).toBeInTheDocument();
+  const prev = await within(card).findByRole('button', { name: 'Copiar la última vez: 7 rep × 40 kg' });
+  expect(prev).toBeInTheDocument();
+  // Previous set is a teal reference pill, not a bordered ghost button.
+  expect(prev).toHaveClass('wk-prev');
 
   // A barbell goes up 2.5 kg a tap.
   await user.click(within(card).getByLabelText('Kg serie 1 de Press de Banca'));
@@ -260,6 +263,9 @@ it('adds an exercise and a set, and shows how an exercise is done', async () => 
   renderAt('/ejercicios/entreno');
 
   const card = await screen.findByRole('region', { name: 'Press de Banca' });
+  // Foot actions are differentiated: + Serie is amber, + Nota is plain text.
+  expect(within(card).getByRole('button', { name: '+ Serie' })).toHaveClass('add-set-btn');
+  expect(within(card).getByRole('button', { name: '+ Nota' })).toHaveClass('text-action');
   await user.click(within(card).getByRole('button', { name: '+ Serie' }));
   expect(within(card).getByLabelText('Kg serie 3 de Press de Banca')).toHaveValue('40');
 
