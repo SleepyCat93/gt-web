@@ -183,7 +183,7 @@ export default function DietsPage() {
           {notice}
         </p>
       )}
-      {library.isLoading && <Loading cards={1} />}
+      {library.isLoading && <Loading small />}
       {library.data?.length === 0 && <p className="muted">Aún no tienes dietas guardadas.</p>}
       <div className="desk-grid">
       {(library.data ?? []).map((d) => (

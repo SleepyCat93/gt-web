@@ -412,7 +412,7 @@ it('ticks a diet meal without signal and sends it when the signal is back', asyn
   const diet = await screen.findByRole('region', { name: 'Dieta Definición' });
   await user.click(await within(diet).findByRole('button', { name: 'Marcar Desayuno como hecha' }));
   await waitFor(() => expect(screen.getByTestId('day-kcal')).toHaveTextContent('278'));
-  expect(screen.getByText(/Sin señal/)).toHaveTextContent('1 comida pendiente de enviar');
+  expect(screen.queryByText(/sin señal|pendiente de enviar/i)).not.toBeInTheDocument();
   expect(outbox()).toHaveLength(1);
   // Tried once, with no answer.
   const tried = posts(calls, '/api/v2/nutritiondiary/');

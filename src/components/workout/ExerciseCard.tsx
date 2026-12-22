@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import KeptImg from '../KeptImg';
 import type { Exercise, WorkoutLog } from '../../api/training';
 import { convertWeight, isTimed, setWeightUnit, toSeconds, type WeightUnit } from '../../lib/units';
 import {
@@ -54,7 +55,6 @@ export default function ExerciseCard({
   unit,
   weightStep,
   current,
-  savingIndex,
   onLog,
   onUpdate,
   onDelete,
@@ -72,7 +72,6 @@ export default function ExerciseCard({
   weightStep: number;
   /** The set to do next in the whole workout, to mark it. */
   current: number | null;
-  savingIndex: number | null;
   /** False when the set was already logged: the note is then kept. */
   onLog: (row: Row, input: SetInput) => boolean;
   onUpdate: (log: WorkoutLog, input: SetInput) => void;
@@ -111,7 +110,7 @@ export default function ExerciseCard({
     <section className="card wk-card" aria-label={name}>
       <header className="wk-card-head">
         <button type="button" className="wk-thumb" onClick={onInfo} aria-label={`Cómo se hace: ${name}`}>
-          {image ? <img src={image} alt="" loading="lazy" /> : <span aria-hidden="true">?</span>}
+          {image ? <KeptImg src={image} alt="" loading="lazy" /> : <span aria-hidden="true">?</span>}
         </button>
         <div className="wk-card-title">
           <h2>
@@ -170,7 +169,6 @@ export default function ExerciseCard({
                 weightStep={weightStep}
                 suggestion={suggestions[i]}
                 isCurrent={current === r.index}
-                saving={savingIndex === r.index}
                 onLog={(input) => {
                   // The note is stored with the set optimistically, so it is
                   // safe to clear it only once the set was actually logged.
@@ -219,7 +217,6 @@ function SetRow({
   weightStep,
   suggestion,
   isCurrent,
-  saving,
   onLog,
   onUpdate,
   onDelete,
@@ -231,7 +228,6 @@ function SetRow({
   weightStep: number;
   suggestion: { reps: number | null; kg: number | null; last: WorkoutLog | null };
   isCurrent: boolean;
-  saving: boolean;
   onLog: (input: Omit<SetInput, 'notes'>) => void;
   onUpdate: (log: WorkoutLog, input: SetInput) => void;
   onDelete: (log: WorkoutLog) => void;
@@ -357,10 +353,10 @@ function SetRow({
             className={`check${log && !dirty ? ' on' : ''}`}
             aria-pressed={!!log && !dirty}
             aria-label={log ? (dirty ? `Guardar cambios de la ${label}` : `Desmarcar ${label}`) : `Hecha ${label}`}
-            disabled={saving || (!log && !valid)}
+            disabled={!log && !valid}
             onClick={tick}
           >
-            {saving && !log ? '…' : dirty ? '💾' : '✓'}
+            {dirty ? '💾' : '✓'}
           </button>
         </td>
       </tr>

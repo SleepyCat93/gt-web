@@ -6,8 +6,10 @@
  * /media/: personal and health data stay off the device's cache.
  *
  *  - Page loads, the manifest and the icons: network first; without a
- *    network, the cached copy (the app then shows its own «Sin conexión»
- *    screen). The cache is named after the build's entry bundle, so a new
+ *    network, or when the page takes longer than PAGE_WAIT_MS (a weak
+ *    signal), the cached copy. All the files a build is made of (the page
+ *    lists them) are kept with its page, so every screen opens without a
+ *    connection. The cache is named after the build's entry bundle, so a new
  *    deploy rotates it; the previous build's cache stays for the tabs still
  *    open on it, and older ones are deleted.
  *  - /assets/ and /sounds/: cache first (their names carry the build's
@@ -32,6 +34,8 @@ const SHELL = [
   "/icons/icon-192.png",
   "/icons/icon-512.png",
 ];
+/** How long a page load may take when there is a kept page to show instead. */
+const PAGE_WAIT_MS = 2000;
 const NEVER = ["/api/", "/allauth/", "/media/"];
 
 /** The build caches, oldest first: CacheStorage keeps them in creation order. */
@@ -66,6 +70,34 @@ function buildOf(html) {
   return entry ? `${PREFIX}${entry[0].slice("/assets/".length)}` : null;
 }
 
+/** Every file of a page's build, as the build wrote them in it (vite.config.ts). */
+function filesOf(html) {
+  const list = html.match(/<meta name="app-files" content="([^"]*)"/);
+  return list ? list[1].split(" ").filter((f) => f.startsWith("/assets/")) : [];
+}
+
+/** Keep the files that are not kept yet, a few at a time. False if any is still missing. */
+async function keepFiles(name, files) {
+  const c = await caches.open(name);
+  const left = [...files];
+  let all = true;
+  const worker = async () => {
+    for (let f = left.shift(); f; f = left.shift()) {
+      try {
+        if (await caches.match(f, { cacheName: name, ignoreVary: true })) continue;
+        // A file two builds share is copied: the older build's cache goes some day.
+        const res = (await caches.match(f, { ignoreVary: true })) || (await fetch(f));
+        if (!res.ok) throw new Error(`${res.status}`);
+        await c.put(f, res);
+      } catch {
+        all = false;
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return all;
+}
+
 /*
  * The new version's files go into its own build's cache, named from the page
  * the server gives now. The newest cache there is still belongs to the
@@ -76,11 +108,13 @@ function buildOf(html) {
 async function installShell() {
   let name = null;
   let page = null;
+  let files = [];
   try {
     const res = await fetch("/", { cache: "no-store" });
     if (res.ok) {
       const html = await res.text();
       name = buildOf(html);
+      files = filesOf(html);
       page = new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } });
     }
   } catch {
@@ -91,10 +125,16 @@ async function installShell() {
     name = FIRST;
   }
   const c = await caches.open(name);
+  // A new version cut off half way: its page is not kept, so the previous one,
+  // which works whole, still is the one that opens without a connection.
+  const before = await hasPage();
+  if (!(await keepFiles(name, files)) && before) page = null;
   // Each file on its own: one missing (a renamed icon, a blip) must not
   // cancel the whole install, which addAll would do.
   await Promise.all(
-    SHELL.map((u) => (u === "/" && page ? c.put("/", page) : c.add(u)).catch(() => undefined)),
+    SHELL.filter((u) => u !== "/" || page || !before).map((u) =>
+      (u === "/" && page ? c.put("/", page) : c.add(u)).catch(() => undefined),
+    ),
   );
 }
 
@@ -137,14 +177,32 @@ async function rotateToBuild(html) {
  * does the newest other build that has one answer: its files sit in its own
  * cache, so it still works, which the browser's error page would not.
  */
-async function offlinePage() {
+async function keptPage() {
   const live = await activeCache();
   const newestFirst = [live, ...(await buildCaches()).filter((k) => k !== live).reverse()];
   for (const cacheName of newestFirst) {
     const page = await caches.match("/", { cacheName });
     if (page) return page;
   }
-  return Response.error();
+  return null;
+}
+const hasPage = async () => !!(await keptPage());
+
+/*
+ * The page: the network's if it comes in time, else the kept one. The late
+ * answer is still kept, for the next time.
+ */
+async function openPage(fromNetwork) {
+  let timer;
+  const inTime = await Promise.race([
+    fromNetwork.catch(() => null),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), PAGE_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (inTime && inTime.status < 500) return inTime;
+  return (await keptPage()) || inTime || fromNetwork.catch(() => Response.error());
 }
 
 /*
@@ -154,6 +212,15 @@ async function offlinePage() {
 async function keepPage(res) {
   try {
     const html = await res.text();
+    const name = buildOf(html);
+    const files = filesOf(html);
+    if (name && files.length) {
+      const known = !!(await caches.match("/", { cacheName: name }));
+      const all = await keepFiles(name, files);
+      // A new version cut off half way: the one that works whole stays as
+      // the page to open without a connection.
+      if (!all && !known && (await hasPage())) return;
+    }
     await rotateToBuild(html);
     await keep("/", new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } }));
   } catch {
@@ -182,16 +249,20 @@ self.addEventListener("fetch", (event) => {
   if (NEVER.some((p) => url.pathname.startsWith(p))) return;
 
   if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req).then(
-        (res) => {
-          // The page goes out at once; keeping its copy carries on behind it.
-          if (res.ok) event.waitUntil(keepPage(res.clone()));
-          return res;
-        },
-        () => offlinePage(),
+    // Copied before the page is handed over, which uses its body up.
+    let copy = null;
+    const fromNetwork = fetch(req).then((res) => {
+      if (res.ok) copy = res.clone();
+      return res;
+    });
+    // The page goes out at once; keeping its copy carries on behind it.
+    event.waitUntil(
+      fromNetwork.then(
+        () => (copy ? keepPage(copy) : undefined),
+        () => undefined,
       ),
     );
+    event.respondWith(openPage(fromNetwork));
     return;
   }
 
@@ -199,7 +270,9 @@ self.addEventListener("fetch", (event) => {
     // Cache first: their names carry the build's hash, so their content
     // never changes under the same address.
     event.respondWith(
-      caches.match(req).then(
+      // ignoreVary: kept by this worker, asked for by the page as a module; the
+      // different Origin header must not make it look like another file.
+      caches.match(req, { ignoreVary: true }).then(
         (hit) =>
           hit ||
           fetch(req).then((res) => {

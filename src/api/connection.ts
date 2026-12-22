@@ -1,63 +1,25 @@
 import { useSyncExternalStore } from 'react';
-import { onOutboxChange, outbox } from './offline';
 
 /**
- * Whether the server answered the last request, and how many changes wait to
- * be sent: what the «Sin señal» notice shows.
+ * What the person does goes out by itself, without a word. The one thing they
+ * are told about is a change the server refused for good while it waited: it
+ * is not saved, and only they can do it again.
  */
-let online = true;
-/** A change the server refused for good while it waited in the queue. */
 let refused: string | null = null;
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
-
-export function setConnection(ok: boolean): void {
-  if (online === ok) return;
-  online = ok;
-  notify();
-}
 
 export function setRefused(message: string | null): void {
   if (refused === message) return;
   refused = message;
-  notify();
+  listeners.forEach((l) => l());
 }
 
-export const isOnline = () => online;
-
-export interface ConnectionState {
-  online: boolean;
-  /** Changes waiting, of any kind. */
-  pending: number;
-  sets: number;
-  meals: number;
-  /** Why a change saved without signal was lost, when one was. */
-  refused: string | null;
-}
-
-let snapshot: ConnectionState = { online, pending: 0, sets: 0, meals: 0, refused };
-function current(): ConnectionState {
-  const list = outbox();
-  const next = {
-    online,
-    pending: list.length,
-    sets: list.filter((c) => c.collection === 'workoutlog').length,
-    meals: list.filter((c) => c.collection === 'nutritiondiary').length,
-    refused,
-  };
-  if ((Object.keys(next) as (keyof ConnectionState)[]).some((k) => next[k] !== snapshot[k])) snapshot = next;
-  return snapshot;
-}
-
-function subscribe(l: () => void): () => void {
+const current = () => refused;
+const subscribe = (l: () => void) => {
   listeners.add(l);
-  const off = onOutboxChange(l);
-  return () => {
-    listeners.delete(l);
-    off();
-  };
-}
+  return () => listeners.delete(l);
+};
 
-export function useConnection(): ConnectionState {
+export function useRefused(): string | null {
   return useSyncExternalStore(subscribe, current, current);
 }

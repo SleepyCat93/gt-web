@@ -248,7 +248,7 @@ export default function DiaryPage() {
   }
 
   // Wait for the day and its foods instead of flashing 0 kcal and «…» first.
-  if (diary.isPending || log.isPending || assigned.isPending || (todays.length > 0 && ticked.isPending) || (ingredientsPending && items.length + dietItems.length > 0)) return <Loading cards={3} />;
+  if (diary.isPending || log.isPending || assigned.isPending || (todays.length > 0 && ticked.isPending) || (ingredientsPending && items.length + dietItems.length > 0)) return <Loading />;
 
   return (
     <>

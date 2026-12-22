@@ -15,6 +15,7 @@ import { useIngredients } from '../hooks';
 import { grams, itemTotals, sum } from '../lib/nutrients';
 import FoodPicker from '../components/FoodPicker';
 import AmountForm from '../components/AmountForm';
+import Loading from '../components/Loading';
 
 const r = Math.round;
 
@@ -208,7 +209,7 @@ export default function DietEditorPage() {
         </button>
         <h1 className="day">Editar dieta</h1>
       </header>
-      {diet.isLoading && <p className="muted">Cargando…</p>}
+      {diet.isLoading && <Loading small />}
       {diet.isError && <p className="error">No se pudo cargar la dieta.</p>}
       {diet.data && (
         <>

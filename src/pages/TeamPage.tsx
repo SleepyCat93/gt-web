@@ -14,6 +14,7 @@ import {
 import { useActingAs } from '../hooks';
 import { getProfile } from '../api/profile';
 import { Accounts, NewAccount } from '../components/TeamAccounts';
+import Loading from '../components/Loading';
 
 function serverMessage(err: unknown): string {
   if (err instanceof ApiError && err.status === 400 && err.body && typeof err.body === 'object') {
@@ -143,7 +144,7 @@ export default function TeamPage() {
         <p className="muted">Pulsa «Volver a mi cuenta» arriba para asignar clientes.</p>
       </section>
     );
-  if (members.isLoading) return <p className="muted">Cargando…</p>;
+  if (members.isLoading) return <Loading />;
   if (members.data === null)
     return (
       <section className="card">

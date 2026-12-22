@@ -36,7 +36,7 @@ export default function ClientsPage() {
       <header className="topbar">
         <h1 className="sr-only">Mis clientes</h1>
       </header>
-      {clients.isLoading && <Loading cards={1} />}
+      {clients.isLoading && <Loading small />}
       {clients.isError && <p className="error">No se pudo cargar la lista de clientes.</p>}
       {clients.data === null && <p className="muted">Esta sección es para entrenadores.</p>}
       {clients.data?.length === 0 && (
